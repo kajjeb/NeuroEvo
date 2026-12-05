@@ -53,3 +53,22 @@ struct MockSerial {
 inline MockSerial Serial;
 
 inline uint32_t uxTaskGetStackHighWaterMark(void*) { return 4096; }
+
+// FreeRTOS pieces used by the dual-core timing test. On the PC the "task"
+// runs to completion inside xTaskCreatePinnedToCore, so the code still works.
+typedef void* TaskHandle_t;
+typedef int* SemaphoreHandle_t;
+typedef int BaseType_t;
+#define portMAX_DELAY 0xFFFFFFFFu
+#define pdPASS 1
+inline SemaphoreHandle_t xSemaphoreCreateBinary() { return new int(0); }
+inline void xSemaphoreGive(SemaphoreHandle_t s) { *s = 1; }
+inline BaseType_t xSemaphoreTake(SemaphoreHandle_t s, uint32_t) { int v = *s; *s = 0; return v; }
+inline void vSemaphoreDelete(SemaphoreHandle_t s) { delete s; }
+inline BaseType_t xTaskCreatePinnedToCore(void (*fn)(void*), const char*, uint32_t, void* arg, int,
+                                          TaskHandle_t*, int) {
+    fn(arg);
+    return pdPASS;
+}
+inline void vTaskDelete(TaskHandle_t) {}
+inline int xPortGetCoreID() { return 1; }

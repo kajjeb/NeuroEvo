@@ -46,3 +46,22 @@ What to do with the result:
 
 Bigger networks later (Bobiverse 9-6-3 is even smaller; the NDT CNN is a separate track)
 do not change this. esp-nn and esp-dl matter for the NDT CNN, not for the evolution engine.
+
+## Dual-core retry (D key)
+The old `fast.ino` split fitness over both cores and ran about 14x slower on the device
+(0.1 against 1.4 generations per second), cause never found. Press **D** while training: the
+Cardputer runs one generation's 32 fitness calls on core 1, then 16 on each core. The
+second core gets its own copy of the `Context` (59 KB, internal RAM, freed afterwards), so
+the cores share no writable memory. The status line shows `1c <ms> 2c <ms> x<speedup>` and
+the serial monitor prints a `[dual]` line with each core's time. `BAD` means the two runs
+gave different fitness sums, which would be a bug.
+
+Compare the three methods, in each phase:
+1. Training rate on screen (gen/s): today's single-core training, everything included.
+2. **T**: how much of the fitness time is the network (the esp-nn question).
+3. **D**: what two cores would give for the fitness part.
+
+If D shows a speed-up near x2, putting it into `Evolution` is worth doing (a hook that
+scores children in two batches, with the plain loop kept for the PC tests). If it shows
+a slowdown, the per-core timings say whether core 0 itself is slow or the two cores slow
+each other down.
