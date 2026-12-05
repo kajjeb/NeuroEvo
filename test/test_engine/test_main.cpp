@@ -166,6 +166,29 @@ static void test_seeded_init_keeps_the_seed_as_a_parent() {
     TEST_ASSERT_EQUAL_MEMORY(seed.w, evo.champion().w, 32);
 }
 
+// Scores in reverse order, as a stand-in for two cores finishing out of order.
+static void reverseBatch(Genome<32>* c, int n, void* ctx) {
+    for (int i = n - 1; i >= 0; i--) c[i].fitness = toyFitness(c[i], ctx);
+}
+
+static void test_batch_scorer_gives_the_same_run() {
+    Rng r1(13), r2(13);
+    int e1 = 0, e2 = 0;
+    Evolution<32, 8, 32> plain(toyFitness, &e1, r1), batched(toyFitness, &e2, r2);
+    batched.setBatchScorer(reverseBatch, &e2);
+    plain.init();
+    batched.init();
+    for (int gen = 0; gen < 200; gen++) {
+        plain.step();
+        batched.step();
+    }
+    TEST_ASSERT_EQUAL(e1, e2);
+    for (int i = 0; i < 8; i++) {
+        TEST_ASSERT_EQUAL_INT32(plain.parent(i).fitness, batched.parent(i).fitness);
+        TEST_ASSERT_EQUAL_MEMORY(plain.parent(i).w, batched.parent(i).w, 32);
+    }
+}
+
 // --- Persistence ----------------------------------------------------------------
 
 static void test_persistence_round_trip_and_rejections() {
@@ -206,6 +229,7 @@ int main() {
     RUN_TEST(test_evolution_improves_and_is_elitist);
     RUN_TEST(test_children_win_ties);
     RUN_TEST(test_seeded_init_keeps_the_seed_as_a_parent);
+    RUN_TEST(test_batch_scorer_gives_the_same_run);
     RUN_TEST(test_persistence_round_trip_and_rejections);
     return UNITY_END();
 }

@@ -81,7 +81,7 @@ static int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
 // ---------------------------------------------------------------------------
 // Move pickers
 
-uint32_t netEvalCount = 0;
+std::atomic<uint32_t> netEvalCount(0);
 
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     uint8_t active[9];   // inputs that are 1: j for my piece on j, 9 + j for the opponent's
@@ -93,7 +93,7 @@ int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
         else empty |= 1u << j;
     }
     int32_t out[9];
-    netEvalCount++;
+    netEvalCount.fetch_add(1, std::memory_order_relaxed);
     Net::forwardBinary(g, active, na, out, empty);   // occupied squares are not computed
     int32_t best = INT32_MIN;
     int n = 0;

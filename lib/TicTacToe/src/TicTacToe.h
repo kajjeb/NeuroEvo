@@ -4,6 +4,8 @@
 // Cardputer trainer, the ESP-NOW nodes and the PC tests.
 #include <stdint.h>
 
+#include <atomic>
+
 #include <NeuroEvo.h>
 
 namespace ttt {
@@ -38,8 +40,9 @@ int boardCode(const int8_t* b);
 void setup(Context& c);
 
 // Network evaluations so far (every netTiedMoves call). Only for profiling:
-// it tells how much of a fitness call is the forward pass.
-extern uint32_t netEvalCount;
+// it tells how much of a fitness call is the forward pass. Atomic because two
+// cores may score children at the same time.
+extern std::atomic<uint32_t> netEvalCount;
 
 // Every legal move tied for the highest logit; returns the count.
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv);
