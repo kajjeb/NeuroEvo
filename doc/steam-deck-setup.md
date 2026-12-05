@@ -58,7 +58,7 @@ cat > ~/.local/share/applications/dev-konsole.desktop <<'EOF'
 Type=Application
 Name=Konsole (dev box)
 Comment=Terminal inside the dev Distrobox
-Exec=konsole --workdir /home/deck/dev/Tic-tac-toe/NeuroEvo -e distrobox enter dev
+Exec=konsole --workdir /home/deck/dev/NeuroEvo -e distrobox enter dev
 Icon=utilities-terminal
 Terminal=false
 Categories=Development;System;
@@ -123,11 +123,11 @@ gh auth setup-git
 
 ```bash
 mkdir -p ~/dev && cd ~/dev
-git clone https://github.com/kajjeb/Tic-tac-toe.git
-code ~/dev/Tic-tac-toe/NeuroEvo
+git clone https://github.com/kajjeb/NeuroEvo.git
+code ~/dev/NeuroEvo
 ```
 
-Open the **NeuroEvo** subfolder, not the repository root, just like on the PC.
+The repository root is the project folder (the one with `platformio.ini`), just like on the PC.
 
 ### 2.7 PlatformIO
 
@@ -157,7 +157,7 @@ Results on Karl's Deck, 2026-12-05: T1 to T6 passed (flash and serial monitor wo
 - [ ] **T5 Flash it.** `pio run -e cardputer_ttt -t upload --upload-port PORT` (always name the port, so the controller is never flashed). Expect `Hard resetting` and the trainer starts on its screen. The champion in NVS is kept.
 - [ ] **T6 Serial monitor.** `pio device monitor -p PORT` (exit with Ctrl+C). Expect the usual training lines; generation speed should be the same as on the PC (about 7.4 gen/s phase 1, 2.5 phase 2), since that is measured on the board.
 - [ ] **T7 Git round trip.** `git pull` says up to date, and `gh auth status` says logged in.
-- [ ] **T8 Claude desktop.** Sign in, open the NeuroEvo project, and when a thread asks for a folder on this computer, allow `~/dev/Tic-tac-toe/NeuroEvo`.
+- [ ] **T8 Claude desktop.** Sign in, open the NeuroEvo project, and when a thread asks for a folder on this computer, allow `~/dev/NeuroEvo`.
 
 Tell Claude in the thread which ones passed and paste any error.
 

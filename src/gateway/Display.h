@@ -1,7 +1,7 @@
 #pragma once
 // ILI9341 2.8" panel on the N16R8 gateway, driven by LovyanGFX on the SPI2
 // bus. Pins come from the AliExpress buyer comment quoted in
-// "Artificial Neural Network/ESP32-S3/README.md" and match androidcrypto's
+// "Artificial Neural Network/ESP32-S3/README.md" (kajjeb/Tic-tac-toe repo) and match androidcrypto's
 // TFT_eSPI setup for this board (Setup802 in kajjeb/ESP32_S3_Development_Board_Ultimate_Guide).
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
