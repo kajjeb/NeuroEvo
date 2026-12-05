@@ -62,6 +62,18 @@ microcontroland's site is a possible pattern:
 - [yolov5](https://github.com/kajjeb/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection.
 - esp32-ai (above): the memory split for models larger than SRAM.
 
+## From Karl's Chrome bookmarks (AI folder)
+Links saved in Chrome that the repo survey above did not cover. Microcontrôland, the androidcrypto guide and the Bobiverse map are in there too, and already covered above.
+- Step 1, engine: [espressif/esp-nn](https://github.com/espressif/esp-nn) has Espressif's int8 kernels optimised for the S3 (fully connected layers included). They might speed up the `Mlp` forward pass. Measure on the board first: our PC speed tests have misled us before.
+- Steps 2b and 2d, ESP-NOW: the official [ESP_NOW_Serial example](https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP_NOW/examples/ESP_NOW_Serial/ESP_NOW_Serial.ino) uses the `ESP_NOW` class from arduino-esp32 v3. Check `lib/TttLink` against that API before writing the node firmware. Also see the [ESP-IDF ESP-NOW reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/network/esp_now.html).
+- Every hardware step: [GPIOViewer](https://www.hackster.io/news/charles-giguere-s-gpioviewer-library-gives-you-x-ray-vision-into-espressif-esp32-based-proj) shows live pin states in a browser over WiFi. It helps when touch or SPI pins misbehave on the gateway. Use it only in a debug build, because it needs WiFi.
+- Project 3, NDT:
+  - [Hena et al. 2023, Sensors](https://pmc.ncbi.nlm.nih.gov/articles/PMC10181732/): U-Net on 512x512 crops of digital X-rays of aluminium plates, about 2,700 images, mean IoU around 0.95. The model worked less well on image quality it had not been trained on, so the training data must cover the image quality seen in the field.
+  - [arXiv 2506.22513](https://arxiv.org/abs/2506.22513): a modified U-Net trained on 223 aircraft weld radiographs plus synthetic defects. Small datasets can work if they are augmented.
+  - [espressif/esp-dl](https://github.com/espressif/esp-dl): Espressif's int8 deep-learning runtime. It is the alternative to TFLite Micro for running the small CNN.
+  - Both papers segment the whole image on a PC. On the S3, a small classifier on tiles fits better. The open questions (image size, classes, labelled data) still decide this.
+- Not used: VeerDev-hub/Play-Tic-Tac-Toe-ESP32 (one board serving phones over WiFi, with no ESP-NOW and no network), FrozenAssassine/NeuralNetwork-Arduino and Diwa (float networks trained by backpropagation), voice and LLM robots (ElatoAI, Project_Emily, tiny-engineer, ScriptO, PycoClaw).
+
 ## Not used
 PycoClaw and pycoclaw-Jetpax (LLM agents that need a cloud model), hello-world, skills-communicate-using-markdown.
 
