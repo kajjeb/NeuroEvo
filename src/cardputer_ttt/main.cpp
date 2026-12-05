@@ -135,6 +135,10 @@ static void runBenchmark() {
     }
     r.games = 2 * kBenchGamesPerSide;
     lastBench = r;
+    int n = r.games;
+    Serial.printf("[bench] gen %lu  %d games  random W/D/L %d/%d/%d%%  heuristic W/D/L %d/%d/%d%%  perfect lose %d%% draw %d%%\n",
+                  (unsigned long)evo.generations(), n, r.rndW * 100 / n, r.rndD * 100 / n, r.rndL * 100 / n,
+                  r.heuW * 100 / n, r.heuD * 100 / n, r.heuL * 100 / n, r.mmL * 100 / n, r.mmD * 100 / n);
 }
 
 // ---------------------------------------------------------------------------
@@ -620,6 +624,24 @@ static void logMemory() {
                   (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL));
 }
 
+// Training progress on the serial port once a minute, so long runs can be logged
+// on the PC without watching the screen. Same numbers as the training panel.
+static void logTraining() {
+    static uint32_t lastLogMs = 0;
+    uint32_t now = millis();
+    if (lastLogMs != 0 && now - lastLogMs < 60000) return;
+    lastLogMs = now;
+    const ttt::Genome& champ = evo.champion();
+    int mm = ttt::defenceScore(champ, ctx);
+    int rs = ttt::randomScore(champ, ctx);
+    Serial.printf("[train] t %lus  gen %lu  phase %d  fitness %ld  loses to perfect %d.%02d%%  vs random %d.%d%%"
+                  "  stall %lu  %lu.%lu gens/s\n",
+                  (unsigned long)(now / 1000), (unsigned long)evo.generations(), ctx.phase,
+                  (long)champ.fitness, (ttt::kDefenceScale - mm) / 100, (ttt::kDefenceScale - mm) % 100, rs / 10,
+                  rs % 10, (unsigned long)evo.generationsSinceImprovement(), (unsigned long)(gensRate10 / 10),
+                  (unsigned long)(gensRate10 % 10));
+}
+
 void setup() {
     auto cfg = M5.config();
     M5Cardputer.begin(cfg, true);
@@ -674,7 +696,10 @@ void loop() {
 
     if (evo.step()) unsavedImprovement = true;
     // Save a phase change at once: waiting for the 30 s autosave let a quick reset lose it.
-    if (ttt::maybeAdvancePhase(evo, ctx)) saveChampion();
+    if (ttt::maybeAdvancePhase(evo, ctx)) {
+        saveChampion();
+        Serial.printf("[phase] phase 2 at gen %lu\n", (unsigned long)evo.generations());
+    }
     maybeAutosave();
 
     uint32_t now = millis();
@@ -687,4 +712,5 @@ void loop() {
         drawTrainPanel();
     }
     logMemory();
+    logTraining();
 }
