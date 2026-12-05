@@ -177,7 +177,9 @@ static void scoreTwoCores(ttt::Genome* children, int count, void*) {
 
 // Called after ttt::setup(). Falls back to one core if memory or the task is missing.
 static void startDualCore() {
-#if TTT_DUAL_CORE
+// Single-core chips (ESP32-S2, C3, C6) keep the plain loop: a second task would
+// only share the one core and cost 59 KB.
+#if TTT_DUAL_CORE && portNUM_PROCESSORS > 1
     ctx2 = (ttt::Context*)malloc(sizeof(ttt::Context));
     workStart = xSemaphoreCreateBinary();
     workDone = xSemaphoreCreateBinary();
