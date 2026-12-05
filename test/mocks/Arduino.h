@@ -63,6 +63,7 @@ typedef int* SemaphoreHandle_t;
 typedef int BaseType_t;
 #define portMAX_DELAY 0xFFFFFFFFu
 #define pdPASS 1
+#define portNUM_PROCESSORS 2
 inline SemaphoreHandle_t xSemaphoreCreateBinary() { return new int(0); }
 inline void xSemaphoreGive(SemaphoreHandle_t s) { *s = 1; }
 inline BaseType_t xSemaphoreTake(SemaphoreHandle_t s, uint32_t) { int v = *s; *s = 0; return v; }
