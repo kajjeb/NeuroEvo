@@ -66,7 +66,7 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [ ] Feasibility study (image format, defect classes, labelled data, required accuracy).
 
 ## Ideas and references
-`doc/ideas-from-related-repos.md` maps Karl's related GitHub repos and forks to each step, with what to borrow. Highlights:
+`doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
 - **microcontroland** is the closest existing model: an N16R8 gateway and S3 nodes over ESP-NOW, an hourly TICK, small networks on each node, and a nightly newspaper the gateway publishes to GitHub Pages.
 - **ESP-NOW** (steps b, d): encrypted unicast and chunked transfers with CRC32 and ACK, from M5PORKCHOP's PigSync.
 - **Gateway display** (step a): androidcrypto's dev board guide uses the same pins; keep its potentiometer and DHT11 jumpers off GPIO 1 and 2.
