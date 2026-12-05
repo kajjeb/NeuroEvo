@@ -1,5 +1,6 @@
 // Tic-Tac-Toe on the engine: rules, solver, opponents, exact fitness, curriculum.
 #include <stdio.h>
+#include <string.h>
 
 #include <NeuroEvo.h>
 #include <TicTacToe.h>
@@ -153,6 +154,32 @@ static void test_fitness_counts_net_evaluations() {
     TEST_ASSERT_GREATER_THAN_UINT32(0, ttt::netEvalCount - before);
 }
 
+// Two-core training gives each core its own Context copy. Scoring with two
+// copies, alternating, must give the same run as one Context.
+static ttt::Context ctxB;
+static void twoContextBatch(ttt::Genome* c, int n, void*) {
+    ctxB.phase = ctx.phase;
+    for (int i = n - 1; i >= 0; i--) c[i].fitness = ttt::fitness(c[i], (i & 1) ? &ctxB : &ctx);
+}
+
+static void test_two_contexts_give_the_same_run() {
+    memcpy(&ctxB, &ctx, sizeof ctx);
+    ctx.phase = 2;   // phase 2 uses the DP scratch, the part that must not be shared
+    neuroevo::Rng r1(21), r2(21);
+    ttt::Evo plain(ttt::fitness, &ctx, r1, ttt::randomInit), batched(ttt::fitness, &ctx, r2, ttt::randomInit);
+    batched.setBatchScorer(twoContextBatch);
+    plain.init();
+    batched.init();
+    for (int gen = 0; gen < 15; gen++) {
+        plain.step();
+        batched.step();
+    }
+    for (int i = 0; i < ttt::kMu; i++) {
+        TEST_ASSERT_EQUAL_INT32(plain.parent(i).fitness, batched.parent(i).fitness);
+        TEST_ASSERT_EQUAL_MEMORY(plain.parent(i).w, batched.parent(i).w, ttt::Net::kParams);
+    }
+}
+
 int main() {
     ttt::setup(ctx);
     UNITY_BEGIN();
@@ -166,5 +193,6 @@ int main() {
     RUN_TEST(test_phase_two_starts_at_the_threshold);
     RUN_TEST(test_short_training_run_learns_defence);
     RUN_TEST(test_fitness_counts_net_evaluations);
+    RUN_TEST(test_two_contexts_give_the_same_run);
     return UNITY_END();
 }

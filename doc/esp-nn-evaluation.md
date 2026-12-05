@@ -91,3 +91,12 @@ What this says:
   63 KB of heap at its peak (the second Context).
 - For the same 16 children, core 0 took 82 ms and core 1 took 132 ms. Core 0 used a
   malloc'd Context and core 1 the static one. Why core 0 is faster is not known yet.
+
+## Two-core training (branch step1-dual-core)
+`Evolution::setBatchScorer()` lets the firmware score a generation's children itself. The
+engine draws all mutations first, in the same order as before, so the run is identical
+as long as fitness draws no random numbers (tested: `test_batch_scorer_gives_the_same_run`,
+`test_two_contexts_give_the_same_run`). The Cardputer starts a worker on core 0 with its
+own Context. Both cores take the next unscored child from a shared counter, so the faster
+core does more. `TTT_DUAL_CORE 0` builds the one-core version. **C** (key or serial)
+switches between one and two cores while training, to compare gens/s directly.

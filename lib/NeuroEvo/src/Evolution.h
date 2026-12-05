@@ -21,12 +21,18 @@ public:
     using FitnessFn = int32_t (*)(const G&, void* ctx);
     using InitFn = void (*)(G&, Rng&, void* ctx);   // random start for one genome
     using TickFn = void (*)(void* ctx);              // called between evaluations (keyboard, watchdog)
+    // Scores children[0..count) by setting each one's fitness, e.g. spread over
+    // two cores. Every child must get the score the fitness callback would give.
+    using BatchFn = void (*)(G* children, int count, void* user);
 
     Evolution(FitnessFn fitness, void* ctx, Rng& rng, InitFn init = nullptr)
         : fitness_(fitness), ctx_(ctx), rng_(rng), init_(init) {}
 
     void setMutation(const MutationConfig& cfg) { mutation_ = &cfg; }
     void setTick(TickFn tick) { tick_ = tick; }
+    // nullptr = score children one by one with the fitness callback (the default).
+    // With a batch scorer the tick is not called; the scorer may call it itself.
+    void setBatchScorer(BatchFn fn, void* user = nullptr) { batch_ = fn; batchUser_ = user; }
 
     // seed == nullptr: random start. Otherwise parent 0 is the seed and the
     // other parents are mutated copies of it (resume from a saved champion).
@@ -55,11 +61,22 @@ public:
 
     // One generation. Returns true when the champion improved on the best seen so far.
     bool step() {
-        for (int i = 0; i < LAMBDA; i++) {
-            pool_[i] = parents_[rng_.range(0, MU)];
-            mutate(pool_[i], rng_, *mutation_);
-            pool_[i].fitness = fitness_(pool_[i], ctx_);
-            if (tick_) tick_(ctx_);
+        if (batch_) {
+            // All mutations first, then all scoring. The random draws happen in
+            // the same order as below, so as long as fitness draws no random
+            // numbers from rng_ the result is identical.
+            for (int i = 0; i < LAMBDA; i++) {
+                pool_[i] = parents_[rng_.range(0, MU)];
+                mutate(pool_[i], rng_, *mutation_);
+            }
+            batch_(pool_, LAMBDA, batchUser_);
+        } else {
+            for (int i = 0; i < LAMBDA; i++) {
+                pool_[i] = parents_[rng_.range(0, MU)];
+                mutate(pool_[i], rng_, *mutation_);
+                pool_[i].fitness = fitness_(pool_[i], ctx_);
+                if (tick_) tick_(ctx_);
+            }
         }
         for (int i = 0; i < MU; i++) pool_[LAMBDA + i] = parents_[i];
 
@@ -104,6 +121,8 @@ private:
     Rng& rng_;
     InitFn init_;
     TickFn tick_ = nullptr;
+    BatchFn batch_ = nullptr;
+    void* batchUser_ = nullptr;
     const MutationConfig* mutation_ = &defaultMutation();
 
     G parents_[MU];

@@ -5,7 +5,8 @@
 // Keys:  W = toggle TRAIN / WATCH   B = run sampled benchmark   S = save now
 //        T = time one generation's fitness and the forward pass inside it
 //        D = time one generation's fitness on one core, then split over both cores
-//        T, D, B and S also work as characters sent over the serial port
+//        C = switch training between two cores and one (compare the speed)
+//        T, D, B, S and C also work as characters sent over the serial port
 //        R = reset training (press twice to confirm; wipes the saved champion)
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -16,6 +17,14 @@
 #include <esp_random.h>   // ESP-IDF 5 (Arduino core 3); core 2 declares esp_random() via Arduino.h
 #endif
 #include <stdarg.h>
+
+#include <atomic>
+
+// 1 = score each generation's children on both cores (about 1.7x faster, same
+// results; costs a second 59 KB Context). 0 = one core, as before.
+#ifndef TTT_DUAL_CORE
+#define TTT_DUAL_CORE 1
+#endif
 
 // Cardputer is 240x135 in landscape. 0 is right on this unit (checked on the device).
 #define DISPLAY_ROTATION 0
@@ -60,7 +69,7 @@ static BenchResult lastBench = {};
 static WatchState watch;
 
 // Keyboard sets flags; they run at safe points between generations.
-static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false, cmdDual = false;
+static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false, cmdDual = false, cmdCores = false;
 static uint32_t resetArmedMs = 0;
 static char statusMsg[40] = "";
 static uint32_t statusUntil = 0;
@@ -126,6 +135,66 @@ static void runBenchmark() {
     }
     r.games = 2 * kBenchGamesPerSide;
     lastBench = r;
+}
+
+// ---------------------------------------------------------------------------
+// Two-core training. Core 0 runs a worker with its own Context copy (the solved
+// table is read-only after setup; the DP scratch must not be shared). Both cores
+// take the next unscored child from a shared counter, so the faster core simply
+// does more. Each child's fitness does not depend on who scores it.
+
+static ttt::Context* ctx2 = nullptr;   // core 0's Context; nullptr = one core
+static bool dualOn = false;            // C toggles, to compare speeds without reflashing
+static SemaphoreHandle_t workStart = nullptr, workDone = nullptr;
+static ttt::Genome* workChildren = nullptr;
+static int workCount = 0;
+static std::atomic<int> workNext(0);
+
+static void scoreShared(ttt::Context* c, bool tick) {
+    for (int i; (i = workNext.fetch_add(1)) < workCount;) {
+        workChildren[i].fitness = ttt::fitness(workChildren[i], c);
+        if (tick) pollInput(nullptr);
+    }
+}
+
+static void trainWorker(void*) {
+    for (;;) {
+        xSemaphoreTake(workStart, portMAX_DELAY);
+        scoreShared(ctx2, false);
+        xSemaphoreGive(workDone);
+    }
+}
+
+static void scoreTwoCores(ttt::Genome* children, int count, void*) {
+    ctx2->phase = ctx.phase;
+    workChildren = children;
+    workCount = count;
+    workNext.store(0);
+    xSemaphoreGive(workStart);
+    scoreShared(&ctx, true);   // the loop core keeps polling the keyboard
+    xSemaphoreTake(workDone, portMAX_DELAY);
+}
+
+// Called after ttt::setup(). Falls back to one core if memory or the task is missing.
+static void startDualCore() {
+#if TTT_DUAL_CORE
+    ctx2 = (ttt::Context*)malloc(sizeof(ttt::Context));
+    workStart = xSemaphoreCreateBinary();
+    workDone = xSemaphoreCreateBinary();
+    if (ctx2 && workStart && workDone) {
+        memcpy(ctx2, &ctx, sizeof(ttt::Context));
+        // Stack: fitness recursion is at most 9 moves deep with small frames.
+        if (xTaskCreatePinnedToCore(trainWorker, "train0", 8192, nullptr, 1, nullptr, 0) == pdPASS) {
+            evo.setBatchScorer(scoreTwoCores);
+            dualOn = true;
+            Serial.println("[boot] training on two cores");
+            return;
+        }
+    }
+    free(ctx2);
+    ctx2 = nullptr;
+    Serial.println("[boot] two cores unavailable, training on one");
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -231,21 +300,25 @@ static void dualPhase(char* msg, size_t msgLen) {
     const ttt::Genome& g = evo.champion();
 
     // Internal RAM, not PSRAM: the Cardputer has none, and PSRAM would be slower.
-    ttt::Context* ctx2 = (ttt::Context*)malloc(sizeof(ttt::Context));
+    // Reuse the training worker's Context when there is one (training is paused
+    // while this runs); otherwise borrow 59 KB for the test.
+    bool own = ctx2 == nullptr;
+    ttt::Context* c2 = own ? (ttt::Context*)malloc(sizeof(ttt::Context)) : ctx2;
     SemaphoreHandle_t done = xSemaphoreCreateBinary();
-    if (!ctx2 || !done) {
-        free(ctx2);
+    if (!c2 || !done) {
+        if (own) free(c2);
         if (done) vSemaphoreDelete(done);
         snprintf(msg, msgLen, "no memory ");
         return;
     }
-    memcpy(ctx2, &ctx, sizeof(ttt::Context));   // solved table is read-only after setup
+    if (own) memcpy(c2, &ctx, sizeof(ttt::Context));   // solved table is read-only after setup
+    c2->phase = ctx.phase;
 
     uint32_t t0 = micros();
     int64_t oneSum = fitnessBatch(g, &ctx, kChildren);
     uint32_t oneUs = micros() - t0;
 
-    DualJob job = {&g, ctx2, kChildren / 2, 0, 0, done};
+    DualJob job = {&g, c2, kChildren / 2, 0, 0, done};
     t0 = micros();
     // Same priority as the loop task (1). Core 0 is otherwise idle: WiFi is off.
     bool started = xTaskCreatePinnedToCore(dualWorker, "fit0", 8192, &job, 1, NULL, 0) == pdPASS;
@@ -255,7 +328,7 @@ static void dualPhase(char* msg, size_t msgLen) {
     uint32_t twoUs = micros() - t0;
 
     vSemaphoreDelete(done);
-    free(ctx2);
+    if (own) free(c2);
     if (!started) {
         snprintf(msg, msgLen, "no task ");
         return;
@@ -318,7 +391,8 @@ static void drawTrainPanel() {
     drawLine(5, 5, ORANGE, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
     drawLine(5, 22, CYAN, "GEN   : %lu", (unsigned long)evo.generations());
-    drawLine(5, 33, CYAN, "SPEED : %lu.%lu gens/s", (unsigned long)(gensRate10 / 10), (unsigned long)(gensRate10 % 10));
+    drawLine(5, 33, CYAN, "SPEED : %lu.%lu gens/s  %s", (unsigned long)(gensRate10 / 10),
+             (unsigned long)(gensRate10 % 10), dualOn ? "2 cores" : "1 core");
     // Heap now and its low-water mark since boot: the build report only counts static RAM.
     drawLine(5, 44, CYAN, "STALL : %lu  RAM %luK min %luK", (unsigned long)evo.generationsSinceImprovement(),
              (unsigned long)(ESP.getFreeHeap() / 1024), (unsigned long)(ESP.getMinFreeHeap() / 1024));
@@ -343,7 +417,7 @@ static void drawTrainPanel() {
     }
 
     if ((int32_t)(statusUntil - millis()) > 0) drawLine(5, 124, WHITE, "%s", statusMsg);
-    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset T D");
+    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset T D C");
 }
 
 static void watchNewGame() {
@@ -416,6 +490,7 @@ static void handleKey(char c) {
     else if (c == 's' || c == 'S') cmdSave = true;
     else if (c == 't' || c == 'T') cmdProfile = true;
     else if (c == 'd' || c == 'D') cmdDual = true;
+    else if (c == 'c' || c == 'C') cmdCores = true;
     else if (c == 'r' || c == 'R') {
         if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
         else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
@@ -433,7 +508,8 @@ static void handleKeyboard() {
 static void handleSerial() {
     while (Serial.available() > 0) {
         int c = Serial.read();
-        if (c == 't' || c == 'T' || c == 'd' || c == 'D' || c == 'b' || c == 'B' || c == 's' || c == 'S')
+        if (c == 't' || c == 'T' || c == 'd' || c == 'D' || c == 'b' || c == 'B' || c == 's' || c == 'S' ||
+            c == 'c' || c == 'C')
             handleKey((char)c);
     }
 }
@@ -498,6 +574,20 @@ static void processCommands() {
         runDualProfile();
         if (!watchMode) drawTrainPanel();
     }
+    if (cmdCores) {
+        cmdCores = false;
+        if (ctx2) {
+            dualOn = !dualOn;
+            evo.setBatchScorer(dualOn ? scoreTwoCores : nullptr);
+            Serial.printf("[cores] training on %d core(s)\n", dualOn ? 2 : 1);
+            setStatus(dualOn ? "training on 2 cores" : "training on 1 core");
+        } else {
+            setStatus("two cores not available");
+        }
+        rateMarkGens = evo.generations();   // restart the speed reading
+        rateMarkMs = millis();
+        if (!watchMode) drawTrainPanel();
+    }
     if (cmdSave) {
         cmdSave = false;
         saveChampion();
@@ -521,8 +611,9 @@ static void logMemory() {
     uint32_t now = millis();
     if (lastLogMs != 0 && now - lastLogMs < 10000) return;
     lastLogMs = now;
-    Serial.printf("[mem] gen %lu  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu\n",
-                  (unsigned long)evo.generations(), (unsigned long)ESP.getFreeHeap(),
+    Serial.printf("[mem] gen %lu  %lu.%lu gens/s on %d core(s)  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu\n",
+                  (unsigned long)evo.generations(), (unsigned long)(gensRate10 / 10),
+                  (unsigned long)(gensRate10 % 10), dualOn ? 2 : 1, (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)ESP.getMinFreeHeap(), (unsigned long)ESP.getMaxAllocHeap(),
                   (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL));
 }
@@ -540,6 +631,7 @@ void setup() {
     rng.reseed(esp_random());
     ttt::setup(ctx);
     evo.setTick(pollInput);
+    startDualCore();
 
     ttt::Genome saved;
     neuroevo::ChampionMeta meta = {};
@@ -571,7 +663,7 @@ void loop() {
 
     if (watchMode) {
         waitMs(watch.over ? kWatchEndMs : kWatchMoveMs);
-        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile || cmdDual) return;   // handled next loop
+        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile || cmdDual || cmdCores) return;   // handled next loop
         if (watch.over) watchNewGame();
         else watchStep();
         drawWatch();
