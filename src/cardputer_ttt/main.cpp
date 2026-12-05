@@ -274,7 +274,7 @@ static void dualPhase(char* msg, size_t msgLen) {
 
 static void runDualProfile() {
     int saved = ctx.phase;
-    char m1[20], m2[20], msg[48];   // setStatus keeps the first 39 chars
+    char m1[48], m2[48], msg[104];   // roomy so gcc sees no truncation; setStatus keeps 39 chars
     ctx.phase = 1;
     dualPhase(m1, sizeof m1);
     ctx.phase = 2;

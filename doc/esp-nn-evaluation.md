@@ -68,3 +68,26 @@ If D shows a speed-up near x2, putting it into `Evolution` is worth doing (a hoo
 scores children in two batches, with the plain loop kept for the PC tests). If it shows
 a slowdown, the per-core timings say whether core 0 itself is slow or the two cores slow
 each other down.
+
+## Results on the Cardputer (2026-12-05, commit 2152ea1, champion at gen 6174)
+| | Phase 1 | Phase 2 |
+|---|---|---|
+| Fitness, 32 children, one core | 231 ms | 588 ms |
+| Net evaluations per generation | 9,056 | about 24,300 |
+| Forward pass share (T) | 50% | 53% |
+| One forward pass | 12.9 us | 12.9 us |
+| DP table clears | none | 5 ms (under 1%) |
+| Fitness on two cores (D) | 132 ms, x1.7 | 335 ms, x1.7 |
+| Two-core results equal to one core | yes | yes |
+
+What this says:
+- My PC-based guess (forward pass 10 to 15%) was wrong. It is about half the fitness time.
+  A forward pass costs about 3,000 cycles for about 150 additions and multiply-adds,
+  which looks slow. The same pass measured 10.7 us in an earlier build of the profiler,
+  so code placement in flash (instruction cache) may matter.
+- The DP-table clears are not the phase-2 cost, as was assumed before. Phase 2 is slower
+  because it evaluates the network about 2.7x as often.
+- Two cores work this time: x1.7 with identical results. The dual-core test takes about
+  63 KB of heap at its peak (the second Context).
+- For the same 16 children, core 0 took 82 ms and core 1 took 132 ms. Core 0 used a
+  malloc'd Context and core 1 the static one. Why core 0 is faster is not known yet.
