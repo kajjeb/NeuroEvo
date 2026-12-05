@@ -149,9 +149,9 @@ static void test_fitness_counts_net_evaluations() {
     neuroevo::Rng r(5);
     ttt::Genome g;
     ttt::Net::randomize(g, r);
-    uint32_t before = ttt::netEvalCount;
+    uint32_t before = ctx.netEvals;
     ttt::fitness(g, &ctx);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, ttt::netEvalCount - before);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, ctx.netEvals - before);
 }
 
 // Two-core training gives each core its own Context copy. Scoring with two

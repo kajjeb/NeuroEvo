@@ -4,8 +4,6 @@
 // Cardputer trainer, the ESP-NOW nodes and the PC tests.
 #include <stdint.h>
 
-#include <atomic>
-
 #include <NeuroEvo.h>
 
 namespace ttt {
@@ -32,17 +30,15 @@ struct Context {
     int8_t solved[kPositions];   // value for the player to move: +1 win, 0 draw, -1 loss
     int16_t dpMemo[kPositions];  // scratch for the random-opponent score
     int phase;                   // 1 = defence only, 2 = defence + random-opponent score
+    // Network evaluations made by fitness calls with this Context. Only for
+    // profiling. Per Context, so two cores never write the same counter.
+    uint32_t netEvals;
 };
 
 Status status(const int8_t* b);
 int boardCode(const int8_t* b);
 // Solves the game and sets phase 1. Run once before anything below that takes a Context.
 void setup(Context& c);
-
-// Network evaluations so far (every netTiedMoves call). Only for profiling:
-// it tells how much of a fitness call is the forward pass. Atomic because two
-// cores may score children at the same time.
-extern std::atomic<uint32_t> netEvalCount;
 
 // Every legal move tied for the highest logit; returns the count.
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv);

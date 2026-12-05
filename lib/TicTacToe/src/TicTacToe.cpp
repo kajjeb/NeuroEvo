@@ -55,6 +55,7 @@ static int8_t solve(Context& c, int8_t* b, int player) {
 
 void setup(Context& c) {
     memset(c.solved, kUnsolved, sizeof(c.solved));
+    c.netEvals = 0;
     int8_t b[9] = {0};
     solve(c, b, 1);
     c.phase = 1;
@@ -81,8 +82,6 @@ static int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
 // ---------------------------------------------------------------------------
 // Move pickers
 
-std::atomic<uint32_t> netEvalCount(0);
-
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     uint8_t active[9];   // inputs that are 1: j for my piece on j, 9 + j for the opponent's
     int na = 0;
@@ -93,7 +92,6 @@ int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
         else empty |= 1u << j;
     }
     int32_t out[9];
-    netEvalCount.fetch_add(1, std::memory_order_relaxed);
     Net::forwardBinary(g, active, na, out, empty);   // occupied squares are not computed
     int32_t best = INT32_MIN;
     int n = 0;
@@ -154,7 +152,13 @@ static constexpr uint32_t kUnit = 1u << 24;
 static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, bool netFirst, uint32_t w) {
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
-    int n = netTurn ? netTiedMoves(g, b, player, mv) : perfectMoves(c, b, player, mv);
+    int n;
+    if (netTurn) {
+        c.netEvals++;
+        n = netTiedMoves(g, b, player, mv);
+    } else {
+        n = perfectMoves(c, b, player, mv);
+    }
     uint32_t loss = 0;
     uint32_t wc = w / n;
     for (int k = 0; k < n; k++) {
@@ -187,8 +191,10 @@ static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool net
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
     int n = 0;
-    if (netTurn) n = netTiedMoves(g, b, player, mv);
-    else
+    if (netTurn) {
+        c.netEvals++;
+        n = netTiedMoves(g, b, player, mv);
+    } else
         for (int i = 0; i < 9; i++)
             if (b[i] == 0) mv[n++] = i;
     long sum = 0;
