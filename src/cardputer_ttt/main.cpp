@@ -3,6 +3,7 @@
 // training itself lives in lib/TicTacToe; this file is only screen, keys and flash.
 //
 // Keys:  W = toggle TRAIN / WATCH   B = run sampled benchmark   S = save now
+//        T = time one generation's fitness and the forward pass inside it
 //        R = reset training (press twice to confirm; wipes the saved champion)
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -31,6 +32,7 @@ static ttt::Context ctx;   // solved table and DP scratch, about 59 KB
 static neuroevo::Rng rng;
 static neuroevo::PreferencesStorage storage(kNamespace);
 static void pollInput(void*);
+static void setStatus(const char* msg);
 static ttt::Evo evo(ttt::fitness, &ctx, rng, ttt::randomInit);
 
 struct BenchResult {
@@ -56,7 +58,7 @@ static BenchResult lastBench = {};
 static WatchState watch;
 
 // Keyboard sets flags; they run at safe points between generations.
-static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false;
+static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false;
 static uint32_t resetArmedMs = 0;
 static char statusMsg[40] = "";
 static uint32_t statusUntil = 0;
@@ -122,6 +124,60 @@ static void runBenchmark() {
     }
     r.games = 2 * kBenchGamesPerSide;
     lastBench = r;
+}
+
+// ---------------------------------------------------------------------------
+// Profile: is the forward pass worth speeding up (esp-nn)? On-device numbers
+// only, because PC timings have misled us before. Prints to Serial and the status line.
+
+static void runProfile() {
+    const int kChildren = ttt::kLambda;   // one generation's worth of fitness calls
+    const ttt::Genome& g = evo.champion();
+
+    uint32_t evals0 = ttt::netEvalCount;
+    uint32_t t0 = micros();
+    volatile int32_t sink = 0;
+    for (int i = 0; i < kChildren; i++) sink = sink + ttt::fitness(g, &ctx);
+    uint32_t fitUs = micros() - t0;
+    uint32_t evals = ttt::netEvalCount - evals0;
+
+    // The same number of forward passes alone, on a typical mid-game input:
+    // 5 pieces on the board, 4 empty squares scored (averages seen in training).
+    uint8_t active[5] = {0, 4, 9 + 2, 9 + 6, 8};
+    const uint32_t mask = (1u << 1) | (1u << 3) | (1u << 5) | (1u << 7);
+    int32_t out[9];
+    t0 = micros();
+    for (uint32_t i = 0; i < evals; i++) {
+        active[0] = (uint8_t)(i & 1);   // vary the input a little
+        ttt::Net::forwardBinary(g, active, 5, out, mask);
+        asm volatile("" ::: "memory");  // keep the call inside the loop
+        sink = sink + out[3];
+    }
+    uint32_t fwdUs = micros() - t0;
+
+    // Phase 2 clears the DP table twice per child.
+    uint32_t memUs = 0;
+    if (ctx.phase == 2) {
+        t0 = micros();
+        for (int i = 0; i < 2 * kChildren; i++) {
+            memset(ctx.dpMemo, 0xff, sizeof(ctx.dpMemo));
+            asm volatile("" ::: "memory");
+        }
+        memUs = micros() - t0;
+    }
+
+    uint32_t fwdPct = fitUs ? (uint32_t)((uint64_t)fwdUs * 100 / fitUs) : 0;
+    uint32_t memPct = fitUs ? (uint32_t)((uint64_t)memUs * 100 / fitUs) : 0;
+    Serial.printf("[prof] phase %d  fitness x%d %lu us  net evals %lu  forward %lu us (%lu%%, %lu ns each)"
+                  "  memset %lu us (%lu%%)\n",
+                  ctx.phase, kChildren, (unsigned long)fitUs, (unsigned long)evals, (unsigned long)fwdUs,
+                  (unsigned long)fwdPct, (unsigned long)(evals ? (uint64_t)fwdUs * 1000 / evals : 0),
+                  (unsigned long)memUs, (unsigned long)memPct);
+    char msg[40];
+    snprintf(msg, sizeof msg, "fit %lums fwd %lu%% mem %lu%%", (unsigned long)(fitUs / 1000),
+             (unsigned long)fwdPct, (unsigned long)memPct);
+    setStatus(msg);
+    statusUntil = millis() + 10000;
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +312,7 @@ static void handleKeyboard() {
         if (c == 'w' || c == 'W') cmdToggle = true;
         else if (c == 'b' || c == 'B') cmdBench = true;
         else if (c == 's' || c == 'S') cmdSave = true;
+        else if (c == 't' || c == 'T') cmdProfile = true;
         else if (c == 'r' || c == 'R') {
             if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
             else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
@@ -308,6 +365,11 @@ static void processCommands() {
         if (!watchMode) drawTrainPanel();
         runBenchmark();
         setStatus("benchmark done");
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdProfile) {
+        cmdProfile = false;
+        runProfile();
         if (!watchMode) drawTrainPanel();
     }
     if (cmdSave) {
@@ -383,7 +445,7 @@ void loop() {
 
     if (watchMode) {
         waitMs(watch.over ? kWatchEndMs : kWatchMoveMs);
-        if (cmdToggle || cmdBench || cmdSave || cmdReset) return;   // handled next loop
+        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile) return;   // handled next loop
         if (watch.over) watchNewGame();
         else watchStep();
         drawWatch();

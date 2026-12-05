@@ -143,6 +143,16 @@ static void test_short_training_run_learns_defence() {
     TEST_ASSERT_TRUE_MESSAGE(evo.champion().fitness > start + 1000, msg);
 }
 
+// The profile key on the Cardputer relies on this count.
+static void test_fitness_counts_net_evaluations() {
+    neuroevo::Rng r(5);
+    ttt::Genome g;
+    ttt::Net::randomize(g, r);
+    uint32_t before = ttt::netEvalCount;
+    ttt::fitness(g, &ctx);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, ttt::netEvalCount - before);
+}
+
 int main() {
     ttt::setup(ctx);
     UNITY_BEGIN();
@@ -155,5 +165,6 @@ int main() {
     RUN_TEST(test_phase_two_starts_after_a_stall);
     RUN_TEST(test_phase_two_starts_at_the_threshold);
     RUN_TEST(test_short_training_run_learns_defence);
+    RUN_TEST(test_fitness_counts_net_evaluations);
     return UNITY_END();
 }

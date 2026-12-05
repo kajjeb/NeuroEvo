@@ -1,0 +1,48 @@
+# Does esp-nn speed up the engine?
+
+Step 1 idea from [ideas-from-related-repos.md](ideas-from-related-repos.md): use
+[espressif/esp-nn](https://github.com/espressif/esp-nn) (checked at commit 9f16d67, Dec 2026)
+for the `Mlp` forward pass on the ESP32-S3.
+
+## Short answer
+Probably not worth it for Tic-Tac-Toe. Press **T** on the Cardputer to measure before deciding.
+
+## Why esp-nn fits badly
+- `esp_nn_fully_connected_s8` writes **int8** outputs after a requantisation step
+  (multiplier and shift). Our hidden layer keeps int32 sums after ReLU, and the output
+  logits are int32 compared for ties. Squeezing both to int8 changes which moves tie and
+  so changes training results: `test_reference_match` would no longer hold.
+- Our layers are tiny (18 -> 16 -> 9). esp-nn's own source says the requantisation
+  "per row costs more than the MACs of a short row". Its fast S3 path wants rows of
+  16 bytes or more and 16-byte aligned data; our rows are 18 and 16 bytes long, with the
+  bias stored inside each row, so every genome would have to be copied into a new layout.
+- Training calls `forwardBinary`, which skips the first layer's multiplications: inputs are
+  0 or 1, so it only adds the weights of the 4 to 6 occupied squares. esp-nn would do all
+  18 multiplications for every hidden neuron.
+
+## How big the forward pass is (PC count, random networks)
+| | net evaluations per child | per generation (32 children) |
+|---|---|---|
+| Phase 1 (defence) | about 160 | about 5,200 |
+| Phase 2 (+ random opponent) | about 630 | about 20,000 |
+
+Each evaluation is about 80 additions and 70 multiply-adds. A rough guess for 240 MHz is
+1 to 3 us each, so 5 to 15 ms of the 135 ms phase-1 generation and 20 to 60 ms of the
+400 ms phase-2 generation. That guess is the reason to measure first: even a free forward
+pass would only save that share.
+
+## Measuring on the device
+Press **T** while training. The Cardputer times one generation's worth of fitness calls
+(32 x the current champion), then the same number of forward passes alone, then (in phase 2)
+the 64 DP-table clears. The status line shows `fit <ms> fwd <%> mem <%>` for 10 s and the
+serial monitor prints a `[prof]` line with the raw numbers.
+
+What to do with the result:
+- `fwd` under about 30%: leave the forward pass alone and look at the search code
+  (`lossMass`, `randomDp`, `status`, `boardCode`) instead.
+- `fwd` above about 50%: try a hand-written S3 path for the output layer first (16 int32
+  x int8 multiply-adds), behind a compile-time switch, with the plain C++ path kept for
+  the PC tests. esp-nn is still unlikely to help at these sizes.
+
+Bigger networks later (Bobiverse 9-6-3 is even smaller; the NDT CNN is a separate track)
+do not change this. esp-nn and esp-dl matter for the NDT CNN, not for the evolution engine.

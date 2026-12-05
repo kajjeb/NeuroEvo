@@ -24,6 +24,11 @@ inline uint32_t millis() {
     static const auto t0 = steady_clock::now();
     return (uint32_t)duration_cast<milliseconds>(steady_clock::now() - t0).count() + mock::fakeMillisOffset;
 }
+inline uint32_t micros() {
+    using namespace std::chrono;
+    static const auto t0 = steady_clock::now();
+    return (uint32_t)duration_cast<microseconds>(steady_clock::now() - t0).count();
+}
 inline uint32_t esp_random() { return mock::rng.next(); }
 inline void delay(uint32_t) {}
 inline void yield() {}
