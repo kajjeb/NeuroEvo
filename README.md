@@ -7,9 +7,15 @@ Neuroevolution of small integer neural networks on ESP32, starting from a Tic-Ta
 2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
 3. **NDT radiograph evaluation**: offline, portable, on an ESP32-S3 N16R8. Separate track; likely a small int8 CNN trained on the PC rather than neuroevolution.
 
+## Getting the code
+```bash
+git clone https://github.com/kajjeb/NeuroEvo.git
+```
+Open the cloned `NeuroEvo` folder in VS Code (it is the repository root). Until 2026-12-05 this code lived in the `NeuroEvo/` subfolder of [kajjeb/Tic-tac-toe](https://github.com/kajjeb/Tic-tac-toe); its history came along. The older sketches stay in Tic-tac-toe under `Artificial Neural Network/`.
+
 ## Folder layout
 ```
-NeuroEvo/
+NeuroEvo/               repository root
   README.md
   Handoff.md            full background and decisions (export of the handoff doc)
   platformio.ini
@@ -17,7 +23,7 @@ NeuroEvo/
   lib/TicTacToe/src/    rules, solver, exact fitness, curriculum (hardware-free)
   lib/TttLink/src/      ESP-NOW messages for project 1 and retry helpers (hardware-free)
   lib/GatewayUi/src/    gateway screen: referee state, board layout and drawing, touch mapping (hardware-free)
-  doc/                  specs (espnow-protocol.md, gateway-display.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck)
+  doc/                  specs (espnow-protocol.md, gateway-display.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
   src/cardputer_ttt/    Cardputer trainer firmware on the library
   src/gateway/          N16R8 gateway firmware (one firmware per board type; src/node/ comes in step 2c)
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
@@ -39,7 +45,7 @@ NeuroEvo/
 - [x] Free RAM at run time (training, before any benchmark): heap 302 KB total, 257 KB free, lowest 251 KB, largest block 208 KB; loop task stack 4.0 KB of 8 KB never used. Logged as `[mem]` on USB serial every 10 s (needs `-DARDUINO_USB_CDC_ON_BOOT=1`, set in platformio.ini).
 
 ### Project 1: Tic-Tac-Toe nodes and gateway
-Steps follow `Artificial Neural Network/ESP32-S3/README.md`.
+Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo.
 - [x] ESP-NOW message spec: `doc/espnow-protocol.md`, code in `lib/TttLink/` (5 message types, sequence numbers and retries, tested over a simulated lossy link). Decided with Karl: nodes found by broadcast at boot; an illegal or missing move loses the game; status reports on a timer; end-of-game notices and the tournament summary on by default (a gateway setting can turn them off). Still to check on the boards: retry timing, channel scan, ESP-NOW after the hourly WiFi upload.
 - [ ] a. Gateway display: board and stats on the 2.8" ILI9341 screen with XPT2046 touch (display and touch on separate SPI buses). Written (`src/gateway/`, `lib/GatewayUi/`, `doc/gateway-display.md`) with DEMO and TOUCH stand-in players; not yet checked on the board (rotation and touch pressure still to check; touch is calibrated on the device).
 - [ ] b. Gateway ESP-NOW: receive moves, reply with next turn and result.

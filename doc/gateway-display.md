@@ -12,7 +12,7 @@ Firmware: `src/gateway/` (env `gateway`). Screen logic: `lib/GatewayUi/` (tested
 - Serial (115200, native USB port) prints every tap with raw and screen coordinates, the calibration, and every result.
 
 ## Pins
-From the buyer comment in `Artificial Neural Network/ESP32-S3/README.md`; the same pins are in androidcrypto's TFT_eSPI setup and sketches for this board (`Setup802_ESP32_S3_DEV_ILI9341_240x320.h` in kajjeb/ESP32_S3_Development_Board_Ultimate_Guide).
+From the buyer comment in [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo; the same pins are in androidcrypto's TFT_eSPI setup and sketches for this board (`Setup802_ESP32_S3_DEV_ILI9341_240x320.h` in kajjeb/ESP32_S3_Development_Board_Ultimate_Guide).
 
 | Display (SPI2, LovyanGFX) | GPIO | Touch (bit-banged, own pins) | GPIO |
 |---|---|---|---|
