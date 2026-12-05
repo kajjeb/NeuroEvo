@@ -205,12 +205,12 @@ static void profilePhase(uint32_t& fwdPctOut, uint32_t& memPctOut) {
     const int kChildren = ttt::kLambda;   // one generation's worth of fitness calls
     const ttt::Genome& g = evo.champion();
 
-    uint32_t evals0 = ttt::netEvalCount;
+    uint32_t evals0 = ctx.netEvals;
     uint32_t t0 = micros();
     volatile int32_t sink = 0;
     for (int i = 0; i < kChildren; i++) sink = sink + ttt::fitness(g, &ctx);
     uint32_t fitUs = micros() - t0;
-    uint32_t evals = ttt::netEvalCount - evals0;
+    uint32_t evals = ctx.netEvals - evals0;
 
     // The same number of forward passes alone, on a typical mid-game input:
     // 5 pieces on the board, 4 empty squares scored (averages seen in training).
