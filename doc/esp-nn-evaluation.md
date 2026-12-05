@@ -100,3 +100,23 @@ as long as fitness draws no random numbers (tested: `test_batch_scorer_gives_the
 own Context. Both cores take the next unscored child from a shared counter, so the faster
 core does more. `TTT_DUAL_CORE 0` builds the one-core version. **C** (key or serial)
 switches between one and two cores while training, to compare gens/s directly.
+
+## Compiler flags and code placement (branch step1-forward-speed)
+Reading the compiled code showed three things: the framework's `-Os` came after our `-O2`
+and won; the atomic evaluation counter became a library call per evaluation (the build
+turns hardware atomics off); and the fitness code runs from flash through the cache.
+
+| Cardputer, phase 2 | before (31fa941) | -O2 + per-Context counter | same + code in IRAM |
+|---|---|---|---|
+| gens/s, two cores | 3.1-3.2 | 4.9-5.1 | 4.9-5.0 |
+| gens/s, one core | 1.4-1.5 | 2.2 | 2.2 |
+| one forward pass | 12.9 us | 9.35 us | 9.35 us |
+| fitness x32, phase 1 / 2 | 237 / 590 ms | 186 / 411 ms | 186 / 410 ms |
+
+IRAM gave nothing (the hot code already fits in the cache) and cost 1.5 KB of RAM, so it
+was dropped. `-O2` everywhere costs about 52 KB of flash and shows one framework warning
+(`USBMSC.cpp _lun may be used uninitialized`), not from our code.
+
+The forward pass is still about half of fitness at about 2,200 cycles. The hidden layer
+is plain int8 x int32 multiply-adds; the S3's SIMD instructions are the next option, at the
+cost of hand-written assembly that the PC cannot test.

@@ -3,15 +3,6 @@
 #include <limits.h>
 #include <string.h>
 
-// TTT_HOT_IRAM (ESP32 builds) puts the fitness code in internal instruction RAM
-// instead of running it from flash through the cache. Only a section name: the
-// library still has no ESP32 includes, and on the PC the macro is empty.
-#ifdef TTT_HOT_IRAM
-#define TTT_HOT __attribute__((section(".iram1.ttt")))
-#else
-#define TTT_HOT
-#endif
-
 namespace ttt {
 
 using neuroevo::Rng;
@@ -19,7 +10,7 @@ using neuroevo::Rng;
 static const int8_t kWinLines[8][3] = {
     {0, 1, 2}, {3, 4, 5}, {6, 7, 8}, {0, 3, 6}, {1, 4, 7}, {2, 5, 8}, {0, 4, 8}, {2, 4, 6}};
 
-TTT_HOT Status status(const int8_t* b) {
+Status status(const int8_t* b) {
     for (int i = 0; i < 8; i++) {
         int s = b[kWinLines[i][0]] + b[kWinLines[i][1]] + b[kWinLines[i][2]];
         if (s == 3) return kXWins;
@@ -30,7 +21,7 @@ TTT_HOT Status status(const int8_t* b) {
     return kDraw;
 }
 
-TTT_HOT int boardCode(const int8_t* b) {
+int boardCode(const int8_t* b) {
     int k = 0;
     for (int i = 0; i < 9; i++) k = k * 3 + (b[i] == 0 ? 0 : (b[i] == 1 ? 1 : 2));
     return k;
@@ -41,7 +32,7 @@ TTT_HOT int boardCode(const int8_t* b) {
 
 static constexpr int8_t kUnsolved = 127;
 
-static TTT_HOT int8_t solve(Context& c, int8_t* b, int player) {
+static int8_t solve(Context& c, int8_t* b, int player) {
     int k = boardCode(b);
     if (c.solved[k] != kUnsolved) return c.solved[k];
     Status st = status(b);
@@ -71,7 +62,7 @@ void setup(Context& c) {
 }
 
 // All moves that keep the best achievable result for `player`.
-static TTT_HOT int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
+static int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
     int vals[9];
     int best = -2;
     for (int i = 0; i < 9; i++) {
@@ -91,7 +82,7 @@ static TTT_HOT int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
 // ---------------------------------------------------------------------------
 // Move pickers
 
-TTT_HOT int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
+int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     uint8_t active[9];   // inputs that are 1: j for my piece on j, 9 + j for the opponent's
     int na = 0;
     uint32_t empty = 0;
@@ -158,7 +149,7 @@ static constexpr uint32_t kUnit = 1u << 24;
 
 // Probability mass (out of w) of games the network loses to a perfect player
 // that picks uniformly among its optimal moves; network ties branch uniformly too.
-static TTT_HOT uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, bool netFirst, uint32_t w) {
+static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, bool netFirst, uint32_t w) {
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
     int n;
@@ -185,7 +176,7 @@ static TTT_HOT uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int pla
     return loss;
 }
 
-TTT_HOT int defenceScore(const Genome& g, Context& c) {
+int defenceScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
     uint32_t l1 = lossMass(g, c, b, 1, true, kUnit);
     uint32_t l2 = lossMass(g, c, b, 1, false, kUnit);
@@ -194,7 +185,7 @@ TTT_HOT int defenceScore(const Genome& g, Context& c) {
 }
 
 // Expected score x1000 (win 1000, draw 500, loss 0), by dynamic programming over positions.
-static TTT_HOT int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
+static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
     int k = boardCode(b);
     if (c.dpMemo[k] >= 0) return c.dpMemo[k];
     bool netTurn = (player == 1) == netFirst;
@@ -221,7 +212,7 @@ static TTT_HOT int randomDp(const Genome& g, Context& c, int8_t* b, int player, 
     return c.dpMemo[k];
 }
 
-TTT_HOT int randomScore(const Genome& g, Context& c) {
+int randomScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
     int total = 0;
     for (int side = 0; side < 2; side++) {
@@ -233,7 +224,7 @@ TTT_HOT int randomScore(const Genome& g, Context& c) {
 
 // Phase 2 adds 0..1000 for attack on top of 0..10000 for defence, so defence
 // stays weighted about 10x and is not traded away.
-TTT_HOT int32_t fitness(const Genome& g, void* ctx) {
+int32_t fitness(const Genome& g, void* ctx) {
     Context& c = *(Context*)ctx;
     int32_t f = defenceScore(g, c);
     if (c.phase == 2) f += randomScore(g, c);
