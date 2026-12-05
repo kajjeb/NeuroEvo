@@ -44,6 +44,10 @@ NeuroEvo/               repository root
 - [x] Champion saved to NVS (namespace `ttt_v4`) at most every 30 s after an improvement and at once on the phase change; a v3 sketch champion is imported on first boot.
 - [x] Free RAM at run time (training, before any benchmark): heap 302 KB total, 257 KB free, lowest 251 KB, largest block 208 KB; loop task stack 4.0 KB of 8 KB never used. Logged as `[mem]` on USB serial every 10 s (needs `-DARDUINO_USB_CDC_ON_BOOT=1`, set in platformio.ini).
 
+### Tooling and repository (done)
+- [x] Own repository [kajjeb/NeuroEvo](https://github.com/kajjeb/NeuroEvo) since 2026-12-05, moved out of the `NeuroEvo/` subfolder of kajjeb/Tic-tac-toe with its history. Re-clone steps in `doc/repo-move.md`.
+- [x] Steam Deck as a second dev machine: Distrobox Ubuntu box with VS Code, PlatformIO and Claude desktop. Guide in `doc/steam-deck-setup.md`; checks T1 to T8 passed on 2026-12-05 (native tests, both builds, flash and serial monitor of the Cardputer, git, Claude folder access).
+
 ### Project 1: Tic-Tac-Toe nodes and gateway
 Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo.
 - [x] ESP-NOW message spec: `doc/espnow-protocol.md`, code in `lib/TttLink/` (5 message types, sequence numbers and retries, tested over a simulated lossy link). Decided with Karl: nodes found by broadcast at boot; an illegal or missing move loses the game; status reports on a timer; end-of-game notices and the tournament summary on by default (a gateway setting can turn them off). Still to check on the boards: retry timing, channel scan, ESP-NOW after the hourly WiFi upload.
