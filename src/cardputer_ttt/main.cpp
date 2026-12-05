@@ -132,7 +132,7 @@ static void runBenchmark() {
 // Profile: is the forward pass worth speeding up (esp-nn)? On-device numbers
 // only, because PC timings have misled us before. Prints to Serial and the status line.
 
-static void runProfile() {
+static void profilePhase(uint32_t& fwdPctOut, uint32_t& memPctOut) {
     const int kChildren = ttt::kLambda;   // one generation's worth of fitness calls
     const ttt::Genome& g = evo.champion();
 
@@ -175,9 +175,23 @@ static void runProfile() {
                   ctx.phase, kChildren, (unsigned long)fitUs, (unsigned long)evals, (unsigned long)fwdUs,
                   (unsigned long)fwdPct, (unsigned long)(evals ? (uint64_t)fwdUs * 1000 / evals : 0),
                   (unsigned long)memUs, (unsigned long)memPct);
+    fwdPctOut = fwdPct;
+    memPctOut = memPct;
+}
+
+// Times both curriculum phases on the current champion by switching the
+// phase for the test only, so no reset (and no lost champion) is needed.
+static void runProfile() {
+    int saved = ctx.phase;
+    uint32_t f1, m1, f2, m2;
+    ctx.phase = 1;
+    profilePhase(f1, m1);
+    ctx.phase = 2;
+    profilePhase(f2, m2);
+    ctx.phase = saved;
     char msg[40];
-    snprintf(msg, sizeof msg, "fit %lums fwd %lu%% mem %lu%%", (unsigned long)(fitUs / 1000),
-             (unsigned long)fwdPct, (unsigned long)memPct);
+    snprintf(msg, sizeof msg, "fwd P1 %lu%% P2 %lu%% mem %lu%%", (unsigned long)f1, (unsigned long)f2,
+             (unsigned long)m2);
     setStatus(msg);
     statusUntil = millis() + 10000;
 }
@@ -212,7 +226,7 @@ static void dualWorker(void* arg) {
     vTaskDelete(NULL);
 }
 
-static void runDualProfile() {
+static void dualPhase(char* msg, size_t msgLen) {
     const int kChildren = ttt::kLambda;
     const ttt::Genome& g = evo.champion();
 
@@ -222,7 +236,7 @@ static void runDualProfile() {
     if (!ctx2 || !done) {
         free(ctx2);
         if (done) vSemaphoreDelete(done);
-        setStatus("dual test: out of memory");
+        snprintf(msg, msgLen, "no memory ");
         return;
     }
     memcpy(ctx2, &ctx, sizeof(ttt::Context));   // solved table is read-only after setup
@@ -243,7 +257,7 @@ static void runDualProfile() {
     vSemaphoreDelete(done);
     free(ctx2);
     if (!started) {
-        setStatus("dual test: no task");
+        snprintf(msg, msgLen, "no task ");
         return;
     }
 
@@ -254,10 +268,19 @@ static void runDualProfile() {
                   ctx.phase, kChildren, (unsigned long)oneUs, (unsigned long)twoUs, (unsigned long)myUs,
                   (unsigned long)job.us, (unsigned long)(speedup10 / 10), (unsigned long)(speedup10 % 10),
                   same ? "same" : "DIFFER");
-    char msg[40];
-    snprintf(msg, sizeof msg, "1c %lums 2c %lums x%lu.%lu%s", (unsigned long)(oneUs / 1000),
-             (unsigned long)(twoUs / 1000), (unsigned long)(speedup10 / 10), (unsigned long)(speedup10 % 10),
-             same ? "" : " BAD");
+    snprintf(msg, msgLen, "P%d x%lu.%lu%s ", ctx.phase, (unsigned long)(speedup10 / 10),
+             (unsigned long)(speedup10 % 10), same ? "" : " BAD");
+}
+
+static void runDualProfile() {
+    int saved = ctx.phase;
+    char m1[20], m2[20], msg[48];   // setStatus keeps the first 39 chars
+    ctx.phase = 1;
+    dualPhase(m1, sizeof m1);
+    ctx.phase = 2;
+    dualPhase(m2, sizeof m2);
+    ctx.phase = saved;
+    snprintf(msg, sizeof msg, "2 cores %s%s", m1, m2);
     setStatus(msg);
     statusUntil = millis() + 10000;
 }

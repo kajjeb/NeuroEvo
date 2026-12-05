@@ -56,6 +56,9 @@ the cores share no writable memory. The status line shows `1c <ms> 2c <ms> x<spe
 the serial monitor prints a `[dual]` line with each core's time. `BAD` means the two runs
 gave different fitness sums, which would be a bug.
 
+T and D time both phases each time, on the current champion: they switch the phase for
+the test only, so no reset is needed and the saved champion is kept.
+
 Compare the three methods, in each phase:
 1. Training rate on screen (gen/s): today's single-core training, everything included.
 2. **T**: how much of the fitness time is the network (the esp-nn question).
