@@ -117,6 +117,6 @@ IRAM gave nothing (the hot code already fits in the cache) and cost 1.5 KB of RA
 was dropped. `-O2` everywhere costs about 52 KB of flash and shows one framework warning
 (`USBMSC.cpp _lun may be used uninitialized`), not from our code.
 
-The forward pass is still about half of fitness at about 2,200 cycles. The hidden layer
-is plain int8 x int32 multiply-adds; the S3's SIMD instructions are the next option, at the
+The forward pass is still about half of fitness at about 2,200 cycles. The output
+layer is plain int32 x int8 multiply-adds (16 per empty square); the S3's SIMD instructions are the next option, at the
 cost of hand-written assembly that the PC cannot test.
