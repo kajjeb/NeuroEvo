@@ -3,6 +3,9 @@
 // training itself lives in lib/TicTacToe; this file is only screen, keys and flash.
 //
 // Keys:  W = toggle TRAIN / WATCH   B = run sampled benchmark   S = save now
+//        T = time one generation's fitness and the forward pass inside it
+//        D = time one generation's fitness on one core, then split over both cores
+//        T, D, B and S also work as characters sent over the serial port
 //        R = reset training (press twice to confirm; wipes the saved champion)
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -31,6 +34,7 @@ static ttt::Context ctx;   // solved table and DP scratch, about 59 KB
 static neuroevo::Rng rng;
 static neuroevo::PreferencesStorage storage(kNamespace);
 static void pollInput(void*);
+static void setStatus(const char* msg);
 static ttt::Evo evo(ttt::fitness, &ctx, rng, ttt::randomInit);
 
 struct BenchResult {
@@ -56,7 +60,7 @@ static BenchResult lastBench = {};
 static WatchState watch;
 
 // Keyboard sets flags; they run at safe points between generations.
-static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false;
+static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false, cmdDual = false;
 static uint32_t resetArmedMs = 0;
 static char statusMsg[40] = "";
 static uint32_t statusUntil = 0;
@@ -125,6 +129,163 @@ static void runBenchmark() {
 }
 
 // ---------------------------------------------------------------------------
+// Profile: is the forward pass worth speeding up (esp-nn)? On-device numbers
+// only, because PC timings have misled us before. Prints to Serial and the status line.
+
+static void profilePhase(uint32_t& fwdPctOut, uint32_t& memPctOut) {
+    const int kChildren = ttt::kLambda;   // one generation's worth of fitness calls
+    const ttt::Genome& g = evo.champion();
+
+    uint32_t evals0 = ttt::netEvalCount;
+    uint32_t t0 = micros();
+    volatile int32_t sink = 0;
+    for (int i = 0; i < kChildren; i++) sink = sink + ttt::fitness(g, &ctx);
+    uint32_t fitUs = micros() - t0;
+    uint32_t evals = ttt::netEvalCount - evals0;
+
+    // The same number of forward passes alone, on a typical mid-game input:
+    // 5 pieces on the board, 4 empty squares scored (averages seen in training).
+    uint8_t active[5] = {0, 4, 9 + 2, 9 + 6, 8};
+    const uint32_t mask = (1u << 1) | (1u << 3) | (1u << 5) | (1u << 7);
+    int32_t out[9];
+    t0 = micros();
+    for (uint32_t i = 0; i < evals; i++) {
+        active[0] = (uint8_t)(i & 1);   // vary the input a little
+        ttt::Net::forwardBinary(g, active, 5, out, mask);
+        asm volatile("" ::: "memory");  // keep the call inside the loop
+        sink = sink + out[3];
+    }
+    uint32_t fwdUs = micros() - t0;
+
+    // Phase 2 clears the DP table twice per child.
+    uint32_t memUs = 0;
+    if (ctx.phase == 2) {
+        t0 = micros();
+        for (int i = 0; i < 2 * kChildren; i++) {
+            memset(ctx.dpMemo, 0xff, sizeof(ctx.dpMemo));
+            asm volatile("" ::: "memory");
+        }
+        memUs = micros() - t0;
+    }
+
+    uint32_t fwdPct = fitUs ? (uint32_t)((uint64_t)fwdUs * 100 / fitUs) : 0;
+    uint32_t memPct = fitUs ? (uint32_t)((uint64_t)memUs * 100 / fitUs) : 0;
+    Serial.printf("[prof] phase %d  fitness x%d %lu us  net evals %lu  forward %lu us (%lu%%, %lu ns each)"
+                  "  memset %lu us (%lu%%)\n",
+                  ctx.phase, kChildren, (unsigned long)fitUs, (unsigned long)evals, (unsigned long)fwdUs,
+                  (unsigned long)fwdPct, (unsigned long)(evals ? (uint64_t)fwdUs * 1000 / evals : 0),
+                  (unsigned long)memUs, (unsigned long)memPct);
+    fwdPctOut = fwdPct;
+    memPctOut = memPct;
+}
+
+// Times both curriculum phases on the current champion by switching the
+// phase for the test only, so no reset (and no lost champion) is needed.
+static void runProfile() {
+    int saved = ctx.phase;
+    uint32_t f1, m1, f2, m2;
+    ctx.phase = 1;
+    profilePhase(f1, m1);
+    ctx.phase = 2;
+    profilePhase(f2, m2);
+    ctx.phase = saved;
+    char msg[40];
+    snprintf(msg, sizeof msg, "fwd P1 %lu%% P2 %lu%% mem %lu%%", (unsigned long)f1, (unsigned long)f2,
+             (unsigned long)m2);
+    setStatus(msg);
+    statusUntil = millis() + 10000;
+}
+
+// Dual-core retry. The old fast.ino split fitness over two cores and ran 14x
+// slower on the device (cause never found). This times the same 32 fitness
+// calls on one core, then 16 on each core, with the second core using its own
+// copy of the Context so the cores share no writable memory. Same fitness sums
+// on both runs check that the split is correct.
+
+struct DualJob {
+    const ttt::Genome* g;
+    ttt::Context* ctx;
+    int count;
+    int64_t sum;
+    uint32_t us;
+    SemaphoreHandle_t done;
+};
+
+static int64_t fitnessBatch(const ttt::Genome& g, ttt::Context* c, int count) {
+    int64_t sum = 0;
+    for (int i = 0; i < count; i++) sum += ttt::fitness(g, c);
+    return sum;
+}
+
+static void dualWorker(void* arg) {
+    DualJob& j = *(DualJob*)arg;
+    uint32_t t0 = micros();
+    j.sum = fitnessBatch(*j.g, j.ctx, j.count);
+    j.us = micros() - t0;
+    xSemaphoreGive(j.done);
+    vTaskDelete(NULL);
+}
+
+static void dualPhase(char* msg, size_t msgLen) {
+    const int kChildren = ttt::kLambda;
+    const ttt::Genome& g = evo.champion();
+
+    // Internal RAM, not PSRAM: the Cardputer has none, and PSRAM would be slower.
+    ttt::Context* ctx2 = (ttt::Context*)malloc(sizeof(ttt::Context));
+    SemaphoreHandle_t done = xSemaphoreCreateBinary();
+    if (!ctx2 || !done) {
+        free(ctx2);
+        if (done) vSemaphoreDelete(done);
+        snprintf(msg, msgLen, "no memory ");
+        return;
+    }
+    memcpy(ctx2, &ctx, sizeof(ttt::Context));   // solved table is read-only after setup
+
+    uint32_t t0 = micros();
+    int64_t oneSum = fitnessBatch(g, &ctx, kChildren);
+    uint32_t oneUs = micros() - t0;
+
+    DualJob job = {&g, ctx2, kChildren / 2, 0, 0, done};
+    t0 = micros();
+    // Same priority as the loop task (1). Core 0 is otherwise idle: WiFi is off.
+    bool started = xTaskCreatePinnedToCore(dualWorker, "fit0", 8192, &job, 1, NULL, 0) == pdPASS;
+    int64_t mySum = fitnessBatch(g, &ctx, kChildren - job.count);
+    uint32_t myUs = micros() - t0;
+    if (started) xSemaphoreTake(done, portMAX_DELAY);
+    uint32_t twoUs = micros() - t0;
+
+    vSemaphoreDelete(done);
+    free(ctx2);
+    if (!started) {
+        snprintf(msg, msgLen, "no task ");
+        return;
+    }
+
+    bool same = mySum + job.sum == oneSum;
+    uint32_t speedup10 = twoUs ? oneUs * 10 / twoUs : 0;
+    Serial.printf("[dual] phase %d  1 core x%d %lu us  2 cores %lu us (core1 %lu us, core0 %lu us)"
+                  "  speedup x%lu.%lu  results %s\n",
+                  ctx.phase, kChildren, (unsigned long)oneUs, (unsigned long)twoUs, (unsigned long)myUs,
+                  (unsigned long)job.us, (unsigned long)(speedup10 / 10), (unsigned long)(speedup10 % 10),
+                  same ? "same" : "DIFFER");
+    snprintf(msg, msgLen, "P%d x%lu.%lu%s ", ctx.phase, (unsigned long)(speedup10 / 10),
+             (unsigned long)(speedup10 % 10), same ? "" : " BAD");
+}
+
+static void runDualProfile() {
+    int saved = ctx.phase;
+    char m1[48], m2[48], msg[104];   // roomy so gcc sees no truncation; setStatus keeps 39 chars
+    ctx.phase = 1;
+    dualPhase(m1, sizeof m1);
+    ctx.phase = 2;
+    dualPhase(m2, sizeof m2);
+    ctx.phase = saved;
+    snprintf(msg, sizeof msg, "2 cores %s%s", m1, m2);
+    setStatus(msg);
+    statusUntil = millis() + 10000;
+}
+
+// ---------------------------------------------------------------------------
 // Display
 
 static void setStatus(const char* msg) {
@@ -182,7 +343,7 @@ static void drawTrainPanel() {
     }
 
     if ((int32_t)(statusUntil - millis()) > 0) drawLine(5, 124, WHITE, "%s", statusMsg);
-    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset");
+    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset T D");
 }
 
 static void watchNewGame() {
@@ -249,17 +410,31 @@ static void drawWatch() {
 // ---------------------------------------------------------------------------
 // Input
 
+static void handleKey(char c) {
+    if (c == 'w' || c == 'W') cmdToggle = true;
+    else if (c == 'b' || c == 'B') cmdBench = true;
+    else if (c == 's' || c == 'S') cmdSave = true;
+    else if (c == 't' || c == 'T') cmdProfile = true;
+    else if (c == 'd' || c == 'D') cmdDual = true;
+    else if (c == 'r' || c == 'R') {
+        if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
+        else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
+    }
+}
+
 static void handleKeyboard() {
     if (!(M5Cardputer.Keyboard.isChange() && M5Cardputer.Keyboard.isPressed())) return;
     Keyboard_Class::KeysState ks = M5Cardputer.Keyboard.keysState();
-    for (char c : ks.word) {
-        if (c == 'w' || c == 'W') cmdToggle = true;
-        else if (c == 'b' || c == 'B') cmdBench = true;
-        else if (c == 's' || c == 'S') cmdSave = true;
-        else if (c == 'r' || c == 'R') {
-            if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
-            else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
-        }
+    for (char c : ks.word) handleKey(c);
+}
+
+// The timing tests can also be started from the serial monitor (or a script on
+// the PC), so they run without touching the device. Reset stays keyboard-only.
+static void handleSerial() {
+    while (Serial.available() > 0) {
+        int c = Serial.read();
+        if (c == 't' || c == 'T' || c == 'd' || c == 'D' || c == 'b' || c == 'B' || c == 's' || c == 'S')
+            handleKey((char)c);
     }
 }
 
@@ -267,6 +442,7 @@ static void handleKeyboard() {
 static void pollInput(void*) {
     M5Cardputer.update();
     handleKeyboard();
+    handleSerial();
     yield();
 }
 
@@ -308,6 +484,18 @@ static void processCommands() {
         if (!watchMode) drawTrainPanel();
         runBenchmark();
         setStatus("benchmark done");
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdProfile) {
+        cmdProfile = false;
+        runProfile();
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdDual) {
+        cmdDual = false;
+        setStatus("dual-core test...");
+        if (!watchMode) drawTrainPanel();
+        runDualProfile();
         if (!watchMode) drawTrainPanel();
     }
     if (cmdSave) {
@@ -383,7 +571,7 @@ void loop() {
 
     if (watchMode) {
         waitMs(watch.over ? kWatchEndMs : kWatchMoveMs);
-        if (cmdToggle || cmdBench || cmdSave || cmdReset) return;   // handled next loop
+        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile || cmdDual) return;   // handled next loop
         if (watch.over) watchNewGame();
         else watchStep();
         drawWatch();

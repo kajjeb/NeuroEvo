@@ -37,6 +37,10 @@ int boardCode(const int8_t* b);
 // Solves the game and sets phase 1. Run once before anything below that takes a Context.
 void setup(Context& c);
 
+// Network evaluations so far (every netTiedMoves call). Only for profiling:
+// it tells how much of a fitness call is the forward pass.
+extern uint32_t netEvalCount;
+
 // Every legal move tied for the highest logit; returns the count.
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv);
 int8_t netPickMove(const Genome& g, const int8_t* b, int player, neuroevo::Rng& rng);
