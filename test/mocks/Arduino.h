@@ -46,6 +46,8 @@ inline MockEsp ESP;
 
 struct MockSerial {
     void begin(unsigned long) {}
+    int available() { return 0; }
+    int read() { return -1; }
     void println(const char* s) { puts(s); }
     template <typename... A>
     void printf(const char* fmt, A... a) { ::printf(fmt, a...); }

@@ -5,6 +5,7 @@
 // Keys:  W = toggle TRAIN / WATCH   B = run sampled benchmark   S = save now
 //        T = time one generation's fitness and the forward pass inside it
 //        D = time one generation's fitness on one core, then split over both cores
+//        T, D, B and S also work as characters sent over the serial port
 //        R = reset training (press twice to confirm; wipes the saved champion)
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -386,19 +387,31 @@ static void drawWatch() {
 // ---------------------------------------------------------------------------
 // Input
 
+static void handleKey(char c) {
+    if (c == 'w' || c == 'W') cmdToggle = true;
+    else if (c == 'b' || c == 'B') cmdBench = true;
+    else if (c == 's' || c == 'S') cmdSave = true;
+    else if (c == 't' || c == 'T') cmdProfile = true;
+    else if (c == 'd' || c == 'D') cmdDual = true;
+    else if (c == 'r' || c == 'R') {
+        if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
+        else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
+    }
+}
+
 static void handleKeyboard() {
     if (!(M5Cardputer.Keyboard.isChange() && M5Cardputer.Keyboard.isPressed())) return;
     Keyboard_Class::KeysState ks = M5Cardputer.Keyboard.keysState();
-    for (char c : ks.word) {
-        if (c == 'w' || c == 'W') cmdToggle = true;
-        else if (c == 'b' || c == 'B') cmdBench = true;
-        else if (c == 's' || c == 'S') cmdSave = true;
-        else if (c == 't' || c == 'T') cmdProfile = true;
-        else if (c == 'd' || c == 'D') cmdDual = true;
-        else if (c == 'r' || c == 'R') {
-            if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
-            else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
-        }
+    for (char c : ks.word) handleKey(c);
+}
+
+// The timing tests can also be started from the serial monitor (or a script on
+// the PC), so they run without touching the device. Reset stays keyboard-only.
+static void handleSerial() {
+    while (Serial.available() > 0) {
+        int c = Serial.read();
+        if (c == 't' || c == 'T' || c == 'd' || c == 'D' || c == 'b' || c == 'B' || c == 's' || c == 'S')
+            handleKey((char)c);
     }
 }
 
@@ -406,6 +419,7 @@ static void handleKeyboard() {
 static void pollInput(void*) {
     M5Cardputer.update();
     handleKeyboard();
+    handleSerial();
     yield();
 }
 
