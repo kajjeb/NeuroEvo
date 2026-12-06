@@ -20,6 +20,7 @@ Open the cloned `NeuroEvo` folder in VS Code (it is the repository root). Until 
 ```
 NeuroEvo/               repository root
   README.md
+  COMMANDS.md           terminal commands to test, build, flash and monitor, per board
   CHANGELOG.md          one line per firmware version (see "Firmware versions")
   Handoff.md            full background and decisions (export of the handoff doc)
   platformio.ini
@@ -122,6 +123,8 @@ pio run -e gateway -t upload        # build and flash the N16R8 gateway
 pio device monitor                  # USB serial log
 ```
 `native` is the default environment. A plain `pio run` (the VS Code Build button) only builds the placeholder in `src/native/`; it does not run the tests. Pick `env:cardputer_ttt` in the status bar to build or flash the Cardputer.
+
+All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next step
 Project 1: check step a on the gateway board (doc/gateway-display.md has the checklist), then step b (gateway ESP-NOW on `lib/TttLink`), which replaces the stand-in players with the nodes.
