@@ -8,6 +8,10 @@
 //        C = switch training between two cores and one (compare the speed)
 //        T, D, B, S and C also work as characters sent over the serial port
 //        R = reset training (press twice to confirm; wipes the saved champion)
+//
+// Short names used here (rndW, mm, gensRate10, ctx2...) are explained in
+// doc/glossary.md. Units at the end of a name: Ms = milliseconds,
+// Us = microseconds; a trailing 10 means "times 10" (one decimal, no float).
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware. Not kDataVersion, which is the saved format.
@@ -34,36 +38,44 @@
 // Cardputer is 240x135 in landscape. 0 is right on this unit (checked on the device).
 #define DISPLAY_ROTATION 0
 
+// Where the champion lives in NVS (the ESP32's key-value flash area):
+// namespace = a named drawer, key = the entry's name inside it.
 static const char* kNamespace = "ttt_v4";   // v4: library record format (v3 was the sketch)
-static const uint16_t kDataVersion = 4;
+static const uint16_t kDataVersion = 4;     // saved-data format, not the firmware version
 static const char* kKey = "champ";
 
 static const uint32_t kSaveMinIntervalMs = 30000;   // at most one automatic flash write per 30 s
-static const uint32_t kPanelRefreshMs = 500;
-static const uint32_t kWatchMoveMs = 450;
-static const uint32_t kWatchEndMs = 1400;
-static const int kBenchGamesPerSide = 100;
+static const uint32_t kPanelRefreshMs = 500;   // training screen redraw
+static const uint32_t kWatchMoveMs = 450;      // pause between moves in WATCH mode
+static const uint32_t kWatchEndMs = 1400;      // pause on the final board
+static const int kBenchGamesPerSide = 100;     // benchmark: games as X, then as O, per opponent
 
-static ttt::Context ctx;   // solved table and DP scratch, about 59 KB
+static ttt::Context ctx;   // ctx = context: solved table and DP scratch, about 59 KB
 static neuroevo::Rng rng;
 static neuroevo::PreferencesStorage storage(kNamespace);
 static void pollInput(void*);
 static void setStatus(const char* msg);
-static ttt::Evo evo(ttt::fitness, &ctx, rng, ttt::randomInit);
+static ttt::Evo evo(ttt::fitness, &ctx, rng, ttt::randomInit);   // the population and its evolution loop
 
+// Benchmark counts (B key): the champion plays sampled games against each opponent.
+// Prefix = opponent: rnd = random, heu = heuristic (win, else block, else
+// random), mm = minimax (the perfect player). Suffix = result for the network:
+// W = win, D = draw, L = loss. So heuL = games lost to the heuristic player.
+// There is no mmW: the perfect player cannot be beaten.
 struct BenchResult {
-    bool valid;
-    uint16_t rndW, rndD, rndL, heuW, heuD, heuL, mmD, mmL, games;
+    bool valid;   // false until the first benchmark has run
+    uint16_t rndW, rndD, rndL, heuW, heuD, heuL, mmD, mmL, games;   // games = per opponent
 };
 
+// WATCH mode (W key): the champion plays one game at a time on screen.
 struct WatchState {
     int8_t board[9];
-    int player;   // +1 = X (moves first), -1 = O
-    bool netFirst;
-    ttt::Opponent opp;
+    int player;   // whose turn: +1 = X (moves first), -1 = O
+    bool netFirst;   // true: the network plays X
+    ttt::Opponent opp;   // opponent this game
     bool over;
     int8_t result;   // +1 net won, 0 draw, -1 net lost
-    uint16_t w, d, l;
+    uint16_t w, d, l;   // wins, draws, losses so far
     uint32_t gameNo;
 };
 
@@ -73,12 +85,14 @@ static bool watchMode = false;
 static BenchResult lastBench = {};
 static WatchState watch;
 
-// Keyboard sets flags; they run at safe points between generations.
+// Keyboard sets flags (cmd = command); they run at safe points between generations.
 static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false, cmdDual = false, cmdCores = false;
 static uint32_t resetArmedMs = 0;
 static char statusMsg[40] = "";
 static uint32_t statusUntil = 0;
 
+// Speed reading: generation count and time at the last reading ("mark"), and
+// generations per second times 10 (25 = 2.5 gens/s).
 static uint32_t lastPanelMs = 0, rateMarkGens = 0, rateMarkMs = 0, gensRate10 = 0;
 
 // ---------------------------------------------------------------------------
@@ -148,12 +162,15 @@ static void runBenchmark() {
 // take the next unscored child from a shared counter, so the faster core simply
 // does more. Each child's fitness does not depend on who scores it.
 
+// FreeRTOS words: a task is a thread; a semaphore is a signal one core waits
+// on (Take) until the other sends it (Give); std::atomic lets both cores bump
+// the same counter without losing a count.
 static ttt::Context* ctx2 = nullptr;   // core 0's Context; nullptr = one core
 static bool dualOn = false;            // C toggles, to compare speeds without reflashing
 static SemaphoreHandle_t workStart = nullptr, workDone = nullptr;
-static ttt::Genome* workChildren = nullptr;
+static ttt::Genome* workChildren = nullptr;   // this generation's children to score
 static int workCount = 0;
-static std::atomic<int> workNext(0);
+static std::atomic<int> workNext(0);          // index of the next unscored child
 
 static void scoreShared(ttt::Context* c, bool tick) {
     for (int i; (i = workNext.fetch_add(1)) < workCount;) {
@@ -205,8 +222,11 @@ static void startDualCore() {
 }
 
 // ---------------------------------------------------------------------------
-// Profile: is the forward pass worth speeding up (esp-nn)? On-device numbers
-// only, because PC timings have misled us before. Prints to Serial and the status line.
+// Profile (= measure where the time goes): is the forward pass worth speeding
+// up (esp-nn)? On-device numbers only, because PC timings have misled us
+// before. Prints to Serial and the status line.
+// fwd = forward pass (running the network), mem = clearing memory (memset),
+// Pct = percent, fitUs = time spent in fitness, in microseconds.
 
 static void profilePhase(uint32_t& fwdPctOut, uint32_t& memPctOut) {
     const int kChildren = ttt::kLambda;   // one generation's worth of fitness calls
@@ -214,6 +234,7 @@ static void profilePhase(uint32_t& fwdPctOut, uint32_t& memPctOut) {
 
     uint32_t evals0 = ctx.netEvals;
     uint32_t t0 = micros();
+    // sink: results are added here so the compiler cannot skip the timed work.
     volatile int32_t sink = 0;
     for (int i = 0; i < kChildren; i++) sink = sink + ttt::fitness(g, &ctx);
     uint32_t fitUs = micros() - t0;
@@ -391,9 +412,9 @@ static void drawLine(int x, int y, uint16_t color, const char* fmt, ...) {
 static void drawTrainPanel() {
     M5Cardputer.Display.setTextSize(1);
     const ttt::Genome& champ = evo.champion();
-    int mm = ttt::defenceScore(champ, ctx);
-    int rs = ttt::randomScore(champ, ctx);
-    int loss = ttt::kDefenceScale - mm;
+    int mm = ttt::defenceScore(champ, ctx);   // vs the minimax (perfect) player, 0..10000
+    int rs = ttt::randomScore(champ, ctx);    // vs the random player, 0..1000
+    int loss = ttt::kDefenceScale - mm;       // in 1/100 of a percent
 
     drawLine(5, 5, ORANGE, "%s  v" FW_VERSION, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
@@ -466,7 +487,7 @@ static void drawWatch() {
     drawLine(5, 5, ORANGE, "WATCH  champion plays");
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
 
-    const int ox = 15, oy = 28, cs = 28;
+    const int ox = 15, oy = 28, cs = 28;   // board origin x, y and cell size, in pixels
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
             int idx = i * 3 + j, x = ox + j * cs, y = oy + i * cs;
@@ -610,8 +631,9 @@ static void processCommands() {
 
 // ---------------------------------------------------------------------------
 // Memory report on the serial monitor, so the run-time numbers can be logged.
+// Heap = RAM handed out while running; "min free" is its lowest point since boot.
 // Largest block matters for later allocations (ESP-NOW buffers); stack left is the
-// loop task's 8 KB minus the deepest use so far.
+// loop task's 8 KB minus the deepest use so far (the "high-water mark").
 
 static void logMemory() {
     static uint32_t lastLogMs = 0;

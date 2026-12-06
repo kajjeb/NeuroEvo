@@ -6,7 +6,7 @@
 
 namespace gwui {
 
-// Raw XPT2046 readings (12 bit) to screen pixels. Which raw axis drives
+// Raw XPT2046 readings (the touch chip's own numbers, 12 bit = 0..4095) to screen pixels. Which raw axis drives
 // screen X, and in which direction, depends on how the panel is mounted and
 // on the display rotation, so the firmware calibrates it with three taps
 // (calibrateTouch below) and keeps the result in flash.
@@ -84,7 +84,7 @@ inline bool calibrateTouch(const int rawX[3], const int rawY[3], int width, int 
     return true;
 }
 
-// The touch has no IRQ line here, so it is polled. A tap fires once, after
+// The touch has no IRQ (interrupt) line here, so it is polled: read again and again. A tap fires once, after
 // kPressSamples pressed samples in a row; it re-arms only after
 // kReleaseSamples released samples, so a held finger or a bounce is one tap.
 class TapDetector {

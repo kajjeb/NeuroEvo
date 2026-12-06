@@ -7,8 +7,13 @@
 
 namespace neuroevo {
 
-// Key-value storage, so the engine does not depend on NVS. On the ESP32 use
+// Persistence = keeping the champion across power-off.
+//
+// Key-value storage, so the engine does not depend on NVS (Non-Volatile
+// Storage, the ESP32's small key-value area in flash). On the ESP32 use
 // PreferencesStorage.h; on the PC use MemoryStorage.h.
+// "virtual ... = 0" makes this an interface: a list of functions that another
+// class fills in, which is how the same engine code runs on both.
 class Storage {
 public:
     virtual ~Storage() {}
@@ -18,22 +23,25 @@ public:
     virtual void clear() = 0;
 };
 
-// Everything a champion record needs besides the weights. `meta` is free for
-// the application (curriculum phase, generation count...).
+// Everything a champion record needs besides the weights ("meta" = data about
+// the data). The application decides what the fields mean (curriculum phase,
+// generation count...).
 struct ChampionMeta {
     uint32_t generations;
     uint8_t phase;
     uint8_t reserved[3];
 };
 
+// "detail" holds helpers the application should not call directly.
 namespace detail {
-constexpr uint32_t kMagic = 0x4F56454Eu;   // "NEVO"
+// Magic number: a fixed value at the start of every record, to recognise our own data.
+constexpr uint32_t kMagic = 0x4F56454Eu;   // "NEVO" in ASCII
 
 struct RecordHeader {
     uint32_t magic;
     uint16_t version;     // application's data version: bump it when the network shape or meaning changes
     uint16_t genomeSize;
-    uint32_t checksum;    // over meta + weights
+    uint32_t checksum;    // over meta + weights: a mismatch on load means the record is damaged
     ChampionMeta meta;
 };
 

@@ -10,15 +10,16 @@
 namespace gwui {
 
 struct Rect {
-    int16_t x, y, w, h;
+    int16_t x, y, w, h;   // top-left corner, width, height, in pixels
     bool contains(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
 
+// Screen positions in pixels. "k" in front of a name marks a constant.
 namespace layout {
 constexpr int kWidth = 320, kHeight = 240;
 constexpr int kCell = 72;                     // 3 x 72 = 216 px board
-constexpr int kBoardX = 6, kBoardY = 12;
-constexpr int kPanelX = 232, kPanelW = kWidth - kPanelX - 4;
+constexpr int kBoardX = 6, kBoardY = 12;      // top-left corner of the board
+constexpr int kPanelX = 232, kPanelW = kWidth - kPanelX - 4;   // score panel left edge and width
 constexpr Rect kNewButton = {kPanelX, 196, 40, 38};
 constexpr Rect kModeButton = {kPanelX + 44, 196, 40, 38};
 }  // namespace layout
