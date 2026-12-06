@@ -22,6 +22,7 @@ The protocol logic never touches the radio or the clock: the firmware passes in 
 |---|---|
 | `gateway` | Screen and touch on (step a), plus ESP-NOW. Moves are paced (0.6 s per move, 2.5 s between games) so the board can be followed. |
 | `gateway_headless` | No screen code at all (`GW_DISPLAY=0`), serial only, no pacing. For a bare N16R8. |
+| `gateway_cardputer` | The headless gateway on the Cardputer (no PSRAM, 8 MB flash), for testing before the N16R8 is ready. |
 | `fake_node` | A stand-in player node for any ESP32-S3. |
 
 The screen is chosen at build time, not detected: an XPT2046 with nothing wired reads random pressure, which would start touch calibration at boot and wait forever.
@@ -30,7 +31,7 @@ The screen is chosen at build time, not detected: an XPT2046 with nothing wired 
 
 Three ways, from least to most hardware. All need only USB serial at 115200.
 
-1. **Gateway alone.** Flash `gateway_headless`, open the serial monitor, send `l` twice (two stand-in players join, "Heuristic" and "Random"), then `t` (tournament now). The stand-ins run inside the gateway on the same `NodeLink` code a node runs; their packets go through memory instead of the air, so this tests the referee and the tournament flow, not the radio.
+1. **Gateway alone.** Flash `gateway_headless` (or `gateway_cardputer` on the Cardputer), open the serial monitor, send `l` twice (two stand-in players join, "Heuristic" and "Random"), then `t` (tournament now). The stand-ins run inside the gateway on the same `NodeLink` code a node runs; their packets go through memory instead of the air, so this tests the referee and the tournament flow, not the radio.
 2. **Gateway plus one spare board** (the Cardputer, a SuperMini or another S3). Flash `fake_node` on it: it scans channels, finds the gateway and joins as a player. Send `l` once on the gateway for the second player, then `t`. This puts real ESP-NOW packets on the air for one player.
 3. **Gateway plus two spare boards**, both with `fake_node`: the full radio path for both players, as the real nodes will use it.
 
