@@ -45,6 +45,27 @@ pio run -e fake_node -t upload          # (PR 11) stand-in player node; runs on 
 pio device monitor -e cardputer_ttt     # serial log ([mem] line every 10 s)
 ```
 
+## Cardputer with M5Launcher (several firmwares side by side)
+[M5Launcher](https://github.com/bmorcelli/Launcher) stays on the Cardputer and keeps several firmwares installed at once, each in its own slot. You pick one at power-on.
+
+**Build the file.** `pio run -e cardputer_ttt` (or the Build button with env `cardputer_ttt`) also writes `launcher/NeuroEvo-TTT-<version>.bin` in the repository folder, for example `launcher/NeuroEvo-TTT-0.0.0.bin`. It is the same file as `.pio/build/cardputer_ttt/firmware.bin`, renamed: the name (before `.bin`, max 20 characters) is what Launcher shows in its list.
+
+Use this app-only file, not a merged image. Launcher keeps its own bootloader and partition table and only needs the app.
+
+**Install it.**
+1. Copy the `.bin` onto the SD card (FAT32), for example into a `bins/` folder.
+2. Put the card in the Cardputer and switch it on. Press Enter on the Launcher start screen.
+3. Choose **SD**, go to the file, press Enter and choose **Install**. Launcher writes it into a free app slot and restarts into it.
+4. Later: switch on, press Enter during the Launcher start screen, and pick the app (or another one) from the list.
+
+On the Cardputer ADV, Launcher's keys are: `;` up, `.` down, `,` left, `/` right, Enter select, `` ` `` or Backspace back.
+
+**The saved champion survives.** All apps share one NVS area (the ESP32's key-value flash store). Launcher only clears its own entries and the Wi-Fi ones (`nvs.net80211`), so the champion in `ttt_v4` is kept when you install, update or switch apps. Other firmwares use their own names in the same 20 KB area.
+
+**Updating.** Installing again adds a second copy if there is room. Delete the old one in Launcher's app list first (select it, then Delete), or pick "Use <slot> partition" when Launcher asks where to put it.
+
+**Do not flash over USB while Launcher is on the Cardputer.** `pio run -e cardputer_ttt -t upload` writes our own bootloader and partition table, which removes Launcher and every installed app (the NVS data stays). `-t erase` wipes everything, NVS included. To go back to Launcher after a USB flash, reinstall it from M5Burner or https://bmorcelli.github.io/Launcher/.
+
 ## ESP32-S3 N16R8 gateway
 Plug into the port labelled **USB** (not COM/UART): serial runs over the native USB port.
 ```
