@@ -80,9 +80,10 @@ Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is),
 **Steps**
 - [ ] a. Feasibility: image format and size, defect classes, amount of labelled data, required accuracy (open, needs Karl's input). Borrow from Karl's [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) and the papers in `doc/ideas-from-related-repos.md`.
 - [ ] b. PC pipeline: dataset preparation, training, int8 quantisation and export, with a native test that the device code gives the same output as the PC model for a few fixed images.
-- [ ] c. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the suspected areas and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
-- [ ] d. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
-- [ ] e. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
+- [ ] c. Comparison, NeuroEvo vs CNN: on the same images and the same train/test split, evolve a small int8 network with `lib/NeuroEvo/` (on downscaled image patches or simple extracted features, since a fully connected net cannot take whole images) and set it against the CNN. Compare missed defects (the key number), false alarms, overall accuracy, model size, training time and time per image on the S3. Run on the PC first, then on the board. This is to see the difference; the CNN stays the main route unless the numbers say otherwise.
+- [ ] d. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the suspected areas and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
+- [ ] e. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
+- [ ] f. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
 
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos and forks to each step, with what to borrow. Highlights:
