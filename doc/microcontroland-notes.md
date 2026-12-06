@@ -71,3 +71,6 @@ Its firmware is not published. Everything below comes from the docs and the data
 ## Open points
 - The firmware is closed, so the ESP-NOW message format, retry timing and learning rule are not known.
 - The citizens' learning rule is not documented. The docs only say the brains "learn". Their study plan (`etudes/programme.en.md`, study 10) puts heredity, mutation and lineages in a later update ("update 5, generations"), so they have not yet done what our engine already does: evolve brains.
+
+## Sharing the engine back
+- 2026-12-06: the note offering NeuroEvo to branbriere for citizen heredity (what fits, what to check, a crossover sketch) is in [microcontroland-sharing-note.md](microcontroland-sharing-note.md), in French and English.
