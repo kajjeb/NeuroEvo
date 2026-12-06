@@ -3,6 +3,9 @@
 Neuroevolution of small integer neural networks on ESP32, starting from a Tic-Tac-Toe player that learns on the device.
 
 ## Projects
+Numbered from 0; firmware versions start with this number (see "Firmware versions").
+
+0. **Engine**: the hardware-free library in `lib/NeuroEvo/`, with the Cardputer trainer as its test bench.
 1. **Tic-Tac-Toe nodes**: one player per ESP32-S3 SuperMini, a gateway (ESP32-S3 N16R8) that referees and displays the board, talking over ESP-NOW. Weights stay on each node; only small messages go over the air.
 2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
 3. **NDT radiograph evaluation**: an offline, portable aid that flags possible defects in radiograph files for a qualified interpreter. A small int8 CNN trained on the PC (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
@@ -17,6 +20,7 @@ Open the cloned `NeuroEvo` folder in VS Code (it is the repository root). Until 
 ```
 NeuroEvo/               repository root
   README.md
+  CHANGELOG.md          one line per firmware version (see "Firmware versions")
   Handoff.md            full background and decisions (export of the handoff doc)
   platformio.ini
   lib/NeuroEvo/src/     engine: Rng.h, Genome.h, Mlp.h, Evolution.h, Persistence.h/.cpp
@@ -91,6 +95,19 @@ Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is),
 - **ESP-NOW** (steps b, d): encrypted unicast and chunked transfers with CRC32 and ACK, from M5PORKCHOP's PigSync.
 - **Gateway display** (step a): androidcrypto's dev board guide uses the same pins; keep its potentiometer and DHT11 jumpers off GPIO 1 and 2.
 - These are ideas only. Each is decided when its step starts.
+
+## Firmware versions
+Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
+- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = NDT.
+- **step**: the step letter as a number, a = 1, b = 2 ... g = 7. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
+- **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
+
+| Firmware | Folder | Version now |
+| --- | --- | --- |
+| Cardputer trainer | `src/cardputer_ttt/` | 0.0.0 |
+| Gateway | `src/gateway/` | 1.1.0 |
+
+`CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
 ## Build and test
 ```

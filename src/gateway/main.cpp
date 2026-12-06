@@ -7,6 +7,11 @@
 // Touch calibration (three taps on crosshairs) runs on the first boot, or
 // when the screen is held while the board starts; it is saved in flash.
 // Serial (115200) prints every tap (raw and screen) and each result.
+
+// Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
+// merged change to this firmware.
+#define FW_VERSION "1.1.0"
+
 #include <Arduino.h>
 #include <GatewayUi.h>
 #include <NeuroEvo.h>
@@ -133,7 +138,7 @@ static void runTouchCalibration() {
 static bool demoMode = true;
 static uint32_t nextDemoMs = 0, lastTouchMs = 0;
 
-static gwui::PanelExtras extras() { return {demoMode ? "DEMO" : "TOUCH", "nodes: none"}; }
+static gwui::PanelExtras extras() { return {demoMode ? "DEMO" : "TOUCH", "nodes: none", "fw " FW_VERSION}; }
 
 static void redrawAll() { gwui::BoardView::drawAll(canvas, match, extras()); }
 
@@ -203,6 +208,7 @@ static void pollTouch() {
 
 void setup() {
     Serial.begin(115200);
+    Serial.println("[boot] gateway " FW_VERSION);
     lcd.init();
     lcd.setRotation(DISPLAY_ROTATION);
     lcd.setBrightness(200);

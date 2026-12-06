@@ -8,6 +8,11 @@
 //        C = switch training between two cores and one (compare the speed)
 //        T, D, B, S and C also work as characters sent over the serial port
 //        R = reset training (press twice to confirm; wipes the saved champion)
+
+// Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
+// merged change to this firmware. Not kDataVersion, which is the saved format.
+#define FW_VERSION "0.0.0"
+
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
 #include <Preferences.h>
@@ -390,7 +395,7 @@ static void drawTrainPanel() {
     int rs = ttt::randomScore(champ, ctx);
     int loss = ttt::kDefenceScale - mm;
 
-    drawLine(5, 5, ORANGE, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
+    drawLine(5, 5, ORANGE, "%s  v" FW_VERSION, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
     drawLine(5, 22, CYAN, "GEN   : %lu", (unsigned long)evo.generations());
     drawLine(5, 33, CYAN, "SPEED : %lu.%lu gens/s  %s", (unsigned long)(gensRate10 / 10),
@@ -624,11 +629,11 @@ void setup() {
     auto cfg = M5.config();
     M5Cardputer.begin(cfg, true);
     Serial.begin(115200);   // USB serial (CDC on boot); not left to M5Unified
-    Serial.println("[boot] cardputer_ttt");
+    Serial.println("[boot] cardputer_ttt " FW_VERSION);
     M5Cardputer.Display.setRotation(DISPLAY_ROTATION);
     M5Cardputer.Display.fillScreen(BLACK);
     M5Cardputer.Display.setTextSize(1);
-    drawLine(5, 5, ORANGE, "Solving minimax table...");
+    drawLine(5, 5, ORANGE, "Solving minimax table...  v" FW_VERSION);
 
     rng.reseed(esp_random());
     ttt::setup(ctx);
