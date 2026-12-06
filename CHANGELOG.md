@@ -48,5 +48,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-05  NeuroEvo #6  `[trainer]` Build with -O2 for real (the framework's -Os was winning): about 5 generations/s in phase 2.
 - 2026-12-05  NeuroEvo #7  `[engine]` Two-core training skipped on single-core chips; no hand-written assembly recorded as a rule.
 - 2026-12-06  NeuroEvo #9  `[docs]` Project 3 NDT plan: S3 N16R8 prototype, then CoreP4X, plus the NeuroEvo vs CNN comparison.
+- 2026-12-06  NeuroEvo #16  `[docs]` M5Launcher: each Cardputer build also writes `launcher/NeuroEvo-TTT-<version>.bin` for the SD card; install steps in COMMANDS.md.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
