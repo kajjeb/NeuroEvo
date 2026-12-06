@@ -107,6 +107,8 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.0 |
 | Gateway | `src/gateway/` | 1.1.0 |
 
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1g-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for NDT, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names.
+
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
 ## Build and test
