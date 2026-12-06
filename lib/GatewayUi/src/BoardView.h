@@ -29,6 +29,7 @@ enum class Button : int8_t { kNone = -1, kNew = 0, kMode = 1 };
 struct PanelExtras {
     const char* mode;    // e.g. "DEMO" or "TOUCH"
     const char* footer;  // e.g. "nodes: none"
+    const char* version = nullptr;  // e.g. "fw 1.1.0"
 };
 
 class BoardView {

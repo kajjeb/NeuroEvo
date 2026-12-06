@@ -1,0 +1,52 @@
+# Changelog
+
+Two parts:
+1. **Firmware versions**: one line per version, `version  date  firmware: what changed`. The scheme is in the README under "Firmware versions".
+2. **Project history**: every merged pull request before version numbers began, oldest first, so the whole story is in one place.
+
+Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the original Arduino sketches, `[trainer]` the Cardputer trainer firmware, `[gateway]` the gateway firmware, `[engine]` the library and tests, `[docs]` documentation and tooling only.
+
+## Firmware versions
+
+### 0: engine and Cardputer trainer (`src/cardputer_ttt`)
+- 0.0.0  2026-12-06  cardputer_ttt: first numbered version. Library engine, two-core training (C key), -O2 build, champion saved at once on the phase change, timing keys T and D. Version shown in the screen header and on serial at boot.
+
+### 1: Tic-Tac-Toe gateway (`src/gateway`)
+- 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
+
+## Project history
+
+### kajjeb/Tic-tac-toe (until 2026-12-05)
+The project started here as Arduino sketches; the NeuroEvo code lived in its `NeuroEvo/` subfolder until it moved to this repository.
+- 2026-11-30  Tic-tac-toe #1   `[sketch]` See mutations on screen.
+- 2026-12-01  Tic-tac-toe #2   `[sketch]` Population array update.
+- 2026-12-01  Tic-tac-toe #3   `[sketch]` Save the highest-fitness genome; alternate the starting player to force varied play; telemetry shows starting-player bias.
+- 2026-12-01  Tic-tac-toe #4   `[sketch]` V2 built on the Diwa libraries (`ANN with Diwa Librairies/`), V3 added, folder structure.
+- 2026-12-03  Tic-tac-toe #5   `[sketch]` Bug fixes: Cardputer sketch V4, and the ESP32-S3 plan (`Artificial Neural Network/ESP32-S3/README.md`: nodes, gateway, steps a to g).
+- 2026-12-04  Tic-tac-toe #6   `[sketch]` Training algorithm rework, the "it actually learns" sketch (`TicTacToe_ANN_M5StackV3_learning.ino`): relative input encoding, exact fitness against fixed opponents, stall recovery, headless training, watch mode, benchmark panel; HANDOFF.md.
+- 2026-12-04  Tic-tac-toe #7   `[engine]` `[trainer]` NeuroEvo PlatformIO project: engine library (Rng, Genome, Mlp, Evolution, Persistence), TicTacToe library, Cardputer trainer bit-identical to the sketch, 24 native tests.
+- 2026-12-04  Tic-tac-toe #8   `[docs]` NeuroEvo README roadmap and status.
+- 2026-12-04  Tic-tac-toe #9   `[trainer]` Free-RAM readout on screen and as `[mem]` on USB serial, champion saved at once on the phase change.
+- 2026-12-04  Tic-tac-toe #10  `[docs]` Merge of the NeuroEvo branch into main (README, platformio.ini and trainer catch-up).
+- 2026-12-04  Tic-tac-toe #11  `[engine]` ESP-NOW message spec (`doc/espnow-protocol.md`) and the TttLink library: 5 message types, sequence numbers, retries, 10 tests.
+- 2026-12-04  Tic-tac-toe #12  `[docs]` Native env builds a stub instead of the Cardputer firmware.
+- 2026-12-04  Tic-tac-toe #13  `[docs]` Mock ESP and Serial so VS Code shows no false errors.
+- 2026-12-04  Tic-tac-toe #14  `[docs]` README refresh.
+- 2026-12-04  Tic-tac-toe #15  `[gateway]` Gateway display on the ILI9341 with XPT2046 touch (step a): GatewayUi library, 9 tests, DEMO and TOUCH players, touch calibration in NVS.
+- 2026-12-04  Tic-tac-toe #16  `[docs]` Ideas from related repos in README and doc.
+- 2026-12-05  Tic-tac-toe #17  `[docs]` Notes on the microcontroland data.
+- 2026-12-05  Tic-tac-toe #18  `[docs]` Steam Deck setup guide.
+- 2026-12-05  Tic-tac-toe #19  `[docs]` Steam Deck guide port tip fix.
+- 2026-12-05  Tic-tac-toe #20  `[docs]` Remove `NeuroEvo/`, now in kajjeb/NeuroEvo.
+
+### kajjeb/NeuroEvo (from 2026-12-05)
+- 2026-12-05  NeuroEvo #1  `[docs]` Own repository: paths, docs and re-clone steps (`doc/repo-move.md`), history carried over.
+- 2026-12-05  NeuroEvo #2  `[docs]` README status: own repo and Steam Deck setup done.
+- 2026-12-05  NeuroEvo #3  `[docs]` Ideas from Karl's AI bookmarks.
+- 2026-12-05  NeuroEvo #4  `[trainer]` Measure the forward pass (T key) and retry dual-core (D key) on the device; esp-nn judged a poor fit.
+- 2026-12-05  NeuroEvo #5  `[engine]` `[trainer]` Train on both ESP32-S3 cores (C key), 2.2x generations per second.
+- 2026-12-05  NeuroEvo #6  `[trainer]` Build with -O2 for real (the framework's -Os was winning): about 5 generations/s in phase 2.
+- 2026-12-05  NeuroEvo #7  `[engine]` Two-core training skipped on single-core chips; no hand-written assembly recorded as a rule.
+- 2026-12-06  NeuroEvo #9  `[docs]` Project 3 NDT plan: S3 N16R8 prototype, then CoreP4X, plus the NeuroEvo vs CNN comparison.
+
+Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).

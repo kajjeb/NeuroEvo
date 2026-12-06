@@ -168,13 +168,15 @@ static void test_layout_fits_the_screen() {
     Match m("Vegeta", "Goku");
     play(m, {4, 0, 8, 2, 6, 1});               // a full-ish board, O wins the top row
     RecordingCanvas c;
-    PanelExtras e = {"TOUCH", "nodes: none"};
+    PanelExtras e = {"TOUCH", "nodes: none", "fw 10.12.345"};   // a long version still fits
     BoardView::drawAll(c, m, e);
     for (int i = 0; i < c.n; i++) {
         const auto& b = c.boxes[i];
         TEST_ASSERT_TRUE_MESSAGE(screen.contains(b.x0, b.y0) && screen.contains(b.x1, b.y1), "drawn off screen");
         // panel text must not spill into the board
         if (b.x0 >= layout::kPanelX) TEST_ASSERT_TRUE(b.x1 < layout::kWidth);
+        // panel text stays above the buttons (the version line is the lowest)
+        if (b.x0 >= layout::kPanelX && b.y0 < layout::kNewButton.y) TEST_ASSERT_TRUE(b.y1 < layout::kNewButton.y);
     }
 }
 

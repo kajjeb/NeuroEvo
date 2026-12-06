@@ -115,6 +115,7 @@ void BoardView::drawPanel(Canvas& c, const Match& m, const PanelExtras& e) {
     snprintf(buf, sizeof buf, "mode %s", e.mode ? e.mode : "");
     c.drawText(x, 148, 1, color::kCyan, buf);
     if (e.footer) c.drawText(x, 162, 1, color::kDarkGrey, e.footer);
+    if (e.version) c.drawText(x, 176, 1, color::kDarkGrey, e.version);
 }
 
 void BoardView::drawAll(Canvas& c, const Match& m, const PanelExtras& e) {
