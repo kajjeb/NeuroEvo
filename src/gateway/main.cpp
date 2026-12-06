@@ -1,247 +1,217 @@
-// Gateway firmware, step 2a: draws the Tic-Tac-Toe board on the 2.8"
-// ILI9341 and reads the XPT2046 touch. Until the ESP-NOW link (step 2b)
-// brings in the player nodes, two stand-in players fill the board:
-//   DEMO  : the built-in heuristic and random players play each other
-//   TOUCH : tap a cell to play the side to move (both sides by hand)
-// Buttons: NEW starts a new game, MODE switches DEMO / TOUCH.
-// Touch calibration (three taps on crosshairs) runs on the first boot, or
-// when the screen is held while the board starts; it is saved in flash.
-// Serial (115200) prints every tap (raw and screen) and each result.
+// Gateway firmware, step b: referees Tic-Tac-Toe between two player nodes
+// over ESP-NOW (spec: doc/espnow-protocol.md). Nodes find the gateway by
+// broadcast at boot; every TICK (an hour) the gateway runs a tournament,
+// asks each node for its moves, checks them, and tells both nodes whose
+// turn it is and how each game and the tournament ended.
+//
+// Two builds (platformio.ini):
+//   env:gateway           board on the ILI9341 + XPT2046 touch (step a)
+//   env:gateway_headless  serial only, for a bare N16R8
+// Serial (115200) logs everything and takes one-letter commands; send h.
+// Without player nodes, `l` adds stand-in players that run inside the
+// gateway (StandIns.h); src/fake_node is a stand-in for a spare board.
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
-// merged change to this firmware.
-#define FW_VERSION "1.1.0"
+// merged change to this firmware; n restarts at 0 on a new step.
+#define FW_VERSION "1.2.0"
 
 #include <Arduino.h>
+#include <Gateway.h>
 #include <GatewayUi.h>
-#include <NeuroEvo.h>
-#include <Preferences.h>
 #include <TicTacToe.h>
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
 #endif
 
-#include "Display.h"
-#include "Xpt2046.h"
+#include "Config.h"
+#include "Screen.h"
+#include "StandIns.h"
 
-// Landscape, 320x240. GUESS: 1 or 3. androidcrypto's sketches run this board
-// upright in portrait with rotation 2, so landscape is 1 or 3 depending on
-// which way the board is turned. Touch needs no change: calibration follows.
-#define DISPLAY_ROTATION 1
+static GatewayRadio radio;
+static tttgw::Gateway* gw = nullptr;
+static const uint16_t kGameChoices[] = {6, 20, 100};
 
-// Touch pins from the buyer comment and androidcrypto's sketches (own bus, bit-banged here).
-namespace tpins {
-constexpr int kClk = 42, kCs = 1, kDin = 2, kDout = 41;
+static const char* macText(const tttlink::Mac& m) {
+    static char buf[18];
+    snprintf(buf, sizeof buf, "%02X:%02X:%02X:%02X:%02X:%02X", m.b[0], m.b[1], m.b[2], m.b[3], m.b[4], m.b[5]);
+    return buf;
 }
 
-static const uint32_t kTouchPollMs = 15;
-static const uint32_t kDemoMoveMs = 700;
-static const uint32_t kDemoEndMs = 2500;
-
-static GatewayLcd lcd;
-static LcdCanvas canvas(lcd);
-static Xpt2046 touch(tpins::kClk, tpins::kCs, tpins::kDin, tpins::kDout);
-static gwui::TapDetector taps;
-static gwui::Match match("Vegeta", "Goku");
-static neuroevo::Rng rng;
-
-static const char* kCalNamespace = "gw_touch";
-// One calibration per rotation: turning the screen changes which raw axis is which.
-#define CAL_KEY_FOR(r) "cal" #r
-#define CAL_KEY_EXPAND(r) CAL_KEY_FOR(r)
-static const char* kCalKey = CAL_KEY_EXPAND(DISPLAY_ROTATION);
-static gwui::TouchCal touchCal;   // replaced by the saved or new calibration in setup()
-
-// ---------------------------------------------------------------------------
-// Touch calibration
-
-static bool loadTouchCal() {
-    Preferences p;
-    if (!p.begin(kCalNamespace, true)) return false;
-    gwui::TouchCal c;
-    bool ok = p.getBytesLength(kCalKey) == sizeof c && p.getBytes(kCalKey, &c, sizeof c) == sizeof c;
-    p.end();
-    // a save from another rotation or an older layout does not fit: recalibrate
-    if (!ok || !c.plausible() || c.width != lcd.width() || c.height != lcd.height()) return false;
-    touchCal = c;
-    return true;
-}
-
-static void saveTouchCal() {
-    Preferences p;
-    if (!p.begin(kCalNamespace, false)) return;
-    p.putBytes(kCalKey, &touchCal, sizeof touchCal);
-    p.end();
-}
-
-// Waits for one firm press and returns its averaged raw position. Samples
-// from the first and last moments of a press are the noisiest, so the
-// middle of the press is used.
-static void waitPressRaw(int& rawX, int& rawY) {
-    for (;;) {
-        long sx = 0, sy = 0;
-        int n = 0, rx, ry, z;
-        while (!touch.read(rx, ry, z)) delay(10);
-        delay(60);   // let the finger settle
-        while (touch.read(rx, ry, z)) {
-            if (n < 32) { sx += rx; sy += ry; n++; }
-            delay(10);
-        }
-        delay(150);   // released: wait out the bounce
-        if (n >= 4) {
-            rawX = (int)(sx / n);
-            rawY = (int)(sy / n);
-            return;
-        }
-    }
-}
-
-static void drawCrosshair(int x, int y, uint16_t c) {
-    lcd.drawFastHLine(x - 12, y, 25, c);
-    lcd.drawFastVLine(x, y - 12, 25, c);
-    lcd.drawCircle(x, y, 6, c);
-}
-
-static void runTouchCalibration() {
-    gwui::CalTargets t = gwui::calTargets(lcd.width(), lcd.height());
-    for (;;) {
-        int rx[3], ry[3];
-        lcd.fillScreen(TFT_BLACK);
-        lcd.setTextSize(2);
-        lcd.setTextColor(TFT_WHITE);
-        lcd.setCursor(40, 100);
-        lcd.print("Touch calibration");
-        lcd.setTextSize(1);
-        lcd.setCursor(40, 124);
-        lcd.print("Tap the centre of each cross.");
-        for (int i = 0; i < 3; i++) {
-            drawCrosshair(t.x[i], t.y[i], TFT_YELLOW);
-            waitPressRaw(rx[i], ry[i]);
-            Serial.printf("cal point %d (%d,%d): raw %d,%d\n", i, t.x[i], t.y[i], rx[i], ry[i]);
-            drawCrosshair(t.x[i], t.y[i], TFT_DARKGREY);
-        }
-        if (gwui::calibrateTouch(rx, ry, lcd.width(), lcd.height(), touchCal)) break;
-        lcd.setTextColor(TFT_RED);
-        lcd.setCursor(40, 140);
-        lcd.print("Taps did not make sense, again...");
-        Serial.println("cal: rejected, retrying");
-        delay(1500);
-    }
-    saveTouchCal();
-    Serial.printf("cal saved: swapXY %d  x %d..%d  y %d..%d\n", touchCal.swapXY, touchCal.xAt0, touchCal.xAtMax,
-                  touchCal.yAt0, touchCal.yAtMax);
+static gwui::PanelExtras extras() {
+    static char footer[24];
+    snprintf(footer, sizeof footer, "nodes: %d/2 ch %u", gw->nodeCount(), (unsigned)GW_CHANNEL);
+    bool on = gw->phase() != tttgw::Phase::Idle;
+    return {on ? "PLAY" : "TRAIN", footer, "fw " FW_VERSION};
 }
 
 // ---------------------------------------------------------------------------
-// Game screen
+// Serial log and screen, driven by what the gateway reports
 
-static bool demoMode = true;
-static uint32_t nextDemoMs = 0, lastTouchMs = 0;
+class Log : public tttgw::Events {
+public:
+    void nodeJoined(int slot, const tttgw::Node& n) override {
+        Serial.printf("[node] %s joined as player %d (%s)\n", n.name, slot + 1, macText(n.mac));
+        screen::drawAll(gw->match(), extras());
+    }
+    void nodeRefused(const tttlink::Mac& mac) override {
+        if (refusedOnce_) return;   // a third node keeps broadcasting: say it once
+        refusedOnce_ = true;
+        Serial.printf("[node] %s refused: both player slots are taken\n", macText(mac));
+    }
+    void statusReceived(int, const tttgw::Node& n) override {
+        const tttlink::StatusReport& s = n.last;
+        Serial.printf("[status] %s %s phase %u gen %lu defence %.2f%% random %.1f%% heap %u KB up %lu s\n", n.name,
+                      s.mode ? "play" : "train", s.phase, (unsigned long)s.generation, s.defence / 100.0,
+                      s.randomScore / 10.0, s.freeHeapKb, (unsigned long)s.uptimeS);
+    }
+    void tournamentStarted(uint16_t id) override {
+        const gwui::Match& m = gw->match();
+        Serial.printf("[tournament %u] start, tick %lu: %s vs %s, up to %u games or %lu min\n", id,
+                      (unsigned long)gw->tick(), m.name(0), m.name(1), gw->settings().games,
+                      (unsigned long)(gw->settings().timeLimitMs / 60000));
+    }
+    void tournamentSkipped(const char* why) override {
+        Serial.printf("[tick %lu] no tournament: %s\n", (unsigned long)gw->tick(), why);
+    }
+    void gameStarted(const gwui::Match& m) override {
+        len_ = snprintf(moves_, sizeof moves_, "[game %u] X %s, O %s:", m.gameId(), m.name(m.playerOf(1)),
+                        m.name(m.playerOf(-1)));
+        screen::drawAll(m, extras());
+    }
+    void moved(const gwui::Match& m, int previousLastMove) override {
+        if (len_ < (int)sizeof moves_ - 4) len_ += snprintf(moves_ + len_, sizeof moves_ - len_, " %d", m.lastMove());
+        screen::drawMove(m, previousLastMove, extras());
+    }
+    void rejected(int slot, tttlink::AckCode code) override {
+        static const char* names[] = {"ok", "illegal move", "stale", "wrong mode"};
+        Serial.printf("[referee] move from %s refused: %s\n", gw->node(slot).name, names[uint8_t(code) & 3]);
+    }
+    void gameEnded(const gwui::Match& m) override {
+        ttt::Status st = m.status();
+        const char* why = m.forfeited() ? " (forfeit)" : "";
+        if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_);
+        else Serial.printf("%s -> %s wins%s\n", moves_, m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
+        screen::drawAll(m, extras());
+    }
+    void tournamentEnded(uint16_t id, bool completed) override {
+        const tttgw::Node& a = gw->node(0);
+        const tttgw::Node& b = gw->node(1);
+        Serial.printf("[tournament %u] %s after %u games: %s %u wins, %s %u wins, %u draws", id,
+                      completed ? "over" : "stopped", gw->gamesPlayed(), a.name, a.wins, b.name, b.wins, a.draws);
+        if (completed) {
+            if (a.rank == b.rank) Serial.print(" -> tie\n");
+            else Serial.printf(" -> %s wins the tournament\n", (a.rank == 1 ? a : b).name);
+        } else {
+            Serial.print(" (a node stopped answering)\n");
+        }
+        Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
+                      (unsigned long)((gw->nextTickMs() - millis()) / 60000));
+        screen::drawAll(gw->match(), extras());
+    }
 
-static gwui::PanelExtras extras() { return {demoMode ? "DEMO" : "TOUCH", "nodes: none", "fw " FW_VERSION}; }
+private:
+    char moves_[96];
+    int len_ = 0;
+    bool refusedOnce_ = false;
+};
 
-static void redrawAll() { gwui::BoardView::drawAll(canvas, match, extras()); }
+static Log events;
 
-static void startGame() {
-    match.newGame();
-    redrawAll();
-    nextDemoMs = millis() + kDemoMoveMs;
+// ---------------------------------------------------------------------------
+// Commands
+
+static void printHelp() {
+    Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
+    Serial.println("          f fuller/minimal messages  g games per tournament   s status   h help");
 }
 
-static void logResult() {
-    ttt::Status st = match.status();
-    if (st == ttt::kPlaying) return;
-    if (st == ttt::kDraw) Serial.printf("game %u: draw\n", match.gameId());
-    else Serial.printf("game %u: %s wins\n", match.gameId(), match.name(match.playerOf(st == ttt::kXWins ? 1 : -1)));
-    Serial.printf("score %s %u, %s %u, draws %u\n", match.name(0), match.wins(0), match.name(1), match.wins(1),
-                  match.draws());
+static void printStatus() {
+    static const char* phases[] = {"idle (nodes train)", "starting", "playing", "between games", "ending"};
+    tttgw::Settings& s = gw->settings();
+    Serial.printf("[gateway] fw %s  mac %s  channel %u  %s\n", FW_VERSION, macText(EspNowRadio::ownMac()),
+                  radio.channel(), phases[uint8_t(gw->phase())]);
+    Serial.printf("[gateway] %u games or %lu min per tournament, %s messages, next tick in %ld s, rx overflows %lu\n",
+                  s.games, (unsigned long)(s.timeLimitMs / 60000), s.fuller ? "fuller" : "minimal",
+                  (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows());
+    for (int i = 0; i < 2; i++) {
+        const tttgw::Node& n = gw->node(i);
+        if (!n.used) Serial.printf("[gateway] player %d: none yet\n", i + 1);
+        else Serial.printf("[gateway] player %d: %s %s, last heard %lu s ago\n", i + 1, n.name, macText(n.mac),
+                           (unsigned long)((millis() - n.lastSeenMs) / 1000));
+    }
 }
 
-static void playCell(int cell) {
-    int before = match.lastMove();
-    if (match.play(cell) != gwui::Match::kOk) return;
-    gwui::BoardView::drawMove(canvas, match, before, extras());
-    logResult();
-}
-
-// Stand-ins for the nodes: player 0 plays the heuristic (win, block, else
-// random), player 1 plays at random, so the score moves and the screen shows
-// wins, losses and draws.
-static void demoStep() {
-    if (match.status() != ttt::kPlaying) {
-        startGame();
+static void addStandIn() {
+    if (gw->nodeCount() + 1 > 2 || !radio.addStandIn(esp_random())) {
+        Serial.println("[stand-in] no free player slot");
         return;
     }
-    int8_t side = match.toMove();
-    int cell = match.playerOf(side) == 0 ? ttt::heuristicPickMove(match.board(), side, rng)
-                                         : ttt::randomPickMove(match.board(), rng);
-    playCell(cell);
-    nextDemoMs = millis() + (match.status() == ttt::kPlaying ? kDemoMoveMs : kDemoEndMs);
+    Serial.printf("[stand-in] added %s; it joins like a node\n", radio.standIns() == 1 ? "Heuristic" : "Random");
 }
 
-static void handleTap(int x, int y) {
-    switch (gwui::BoardView::buttonAt(x, y)) {
-        case gwui::Button::kNew: startGame(); return;
-        case gwui::Button::kMode:
-            demoMode = !demoMode;
-            redrawAll();
-            nextDemoMs = millis() + kDemoMoveMs;
-            return;
+static void handleCommand(char c) {
+    tttgw::Settings& s = gw->settings();
+    switch (c) {
+        case 't':
+            if (!gw->startTournament(millis())) Serial.println("[gateway] cannot start: need two players and no tournament on");
+            break;
+        case 'x': gw->stopTournament(); Serial.println("[gateway] stopping after this game"); break;
+        case 'l': addStandIn(); break;
+        case 'f':
+            s.fuller = !s.fuller;
+            Serial.printf("[gateway] %s messages\n", s.fuller ? "fuller" : "minimal");
+            break;
+        case 'g': {
+            int i = 0;
+            while (i < 2 && kGameChoices[i] != s.games) i++;
+            s.games = kGameChoices[(i + 1) % 3];
+            Serial.printf("[gateway] %u games per tournament\n", s.games);
+            break;
+        }
+        case 's': printStatus(); break;
+        case 'h': case '?': printHelp(); break;
         default: break;
     }
-    if (!demoMode) {
-        int cell = gwui::BoardView::cellAt(x, y);
-        if (cell >= 0) playCell(cell);
-    }
 }
 
-static void pollTouch() {
-    int rawX = 0, rawY = 0, z = 0;
-    bool pressed = touch.read(rawX, rawY, z);
-    if (!taps.feed(pressed)) return;
-    int x, y;
-    touchCal.map(rawX, rawY, x, y);
-    Serial.printf("tap raw %d,%d z %d -> screen %d,%d\n", rawX, rawY, z, x, y);
-    lcd.fillCircle(x, y, 2, TFT_MAGENTA);   // shows where the tap landed, until the next redraw
-    handleTap(x, y);
-}
+// ---------------------------------------------------------------------------
 
 void setup() {
     Serial.begin(115200);
+    uint32_t t0 = millis();
+    while (!Serial && millis() - t0 < 1500) delay(10);   // give the USB serial a moment to open
     Serial.println("[boot] gateway " FW_VERSION);
-    lcd.init();
-    lcd.setRotation(DISPLAY_ROTATION);
-    lcd.setBrightness(200);
-    touch.begin();
-    rng.reseed(esp_random());
+    screen::begin();
 
-    int rx, ry, z;
-    bool held = touch.read(rx, ry, z);   // finger on the screen at power-up: recalibrate
-    if (held || !loadTouchCal()) {
-        if (held) {
-            lcd.fillScreen(TFT_BLACK);
-            lcd.setCursor(40, 110);
-            lcd.setTextColor(TFT_WHITE);
-            lcd.print("Release to calibrate");
-            while (touch.read(rx, ry, z)) delay(10);
-            delay(300);
-        }
-        runTouchCalibration();
-    }
-    redrawAll();
-    nextDemoMs = millis() + kDemoMoveMs;
+    if (!radio.begin(GW_CHANNEL)) Serial.println("[boot] ESP-NOW failed to start");
+    radio.setGatewayMac(EspNowRadio::ownMac());
+
+    tttgw::Settings s;
+    // With a screen, slow down so people can follow; headless, play at link speed.
+    s.moveGapMs = GW_DISPLAY ? 600 : 0;
+    s.gameGapMs = GW_DISPLAY ? 2500 : 100;
+    gw = new tttgw::Gateway(radio, events, s, uint16_t(esp_random()));
+
     // The pio env is based on the 8 MB DevKitC board definition; these show the N16R8 settings took.
-    Serial.printf("gateway: flash %u MB, PSRAM %u KB\n", (unsigned)(ESP.getFlashChipSize() >> 20),
-                  (unsigned)(ESP.getPsramSize() >> 10));
-    Serial.println("gateway: display up; DEMO mode. Tap MODE for TOUCH.");
+    Serial.printf("[boot] flash %u MB, PSRAM %u KB, display %s\n", (unsigned)(ESP.getFlashChipSize() >> 20),
+                  (unsigned)(ESP.getPsramSize() >> 10), GW_DISPLAY ? "on" : "off (headless)");
+    printStatus();
+    printHelp();
+    screen::drawAll(gw->match(), extras());
 }
 
 void loop() {
     uint32_t now = millis();
-    if (now - lastTouchMs >= kTouchPollMs) {
-        lastTouchMs = now;
-        pollTouch();
+    tttlink::Frame f;
+    while (radio.receive(f)) gw->onReceive(f.peer, f.data, f.len, now);
+    radio.pollStandIns(now);
+    gw->poll(now);
+
+    while (Serial.available()) handleCommand((char)Serial.read());
+    switch (screen::pollTap(now)) {
+        case gwui::Button::kNew: handleCommand('t'); break;    // NEW: tournament now
+        case gwui::Button::kMode: handleCommand('l'); break;   // MODE: add a stand-in player
+        default: break;
     }
-    if (demoMode && (int32_t)(now - nextDemoMs) >= 0) demoStep();
     delay(1);
 }

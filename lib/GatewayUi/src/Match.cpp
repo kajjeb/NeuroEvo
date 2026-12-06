@@ -15,6 +15,7 @@ Match::Match(const char* nameA, const char* nameB) : gameId_(0), wins_{0, 0}, dr
     status_ = ttt::kPlaying;
     ply_ = 0;
     lastMove_ = -1;
+    forfeited_ = false;
 }
 
 void Match::setName(int player, const char* name) {
@@ -28,6 +29,7 @@ void Match::newGame() {
     status_ = ttt::kPlaying;
     ply_ = 0;
     lastMove_ = -1;
+    forfeited_ = false;
     gameId_++;
 }
 
@@ -40,12 +42,21 @@ Match::MoveResult Match::play(int cell) {
     ply_++;
     toMove_ = -toMove_;
     status_ = ttt::status(board_);
-    if (status_ != ttt::kPlaying) {
-        finished_++;
-        if (status_ == ttt::kDraw) draws_++;
-        else wins_[playerOf(status_ == ttt::kXWins ? 1 : -1)]++;
-    }
+    if (status_ != ttt::kPlaying) score();
     return kOk;
+}
+
+void Match::forfeit() {
+    if (status_ != ttt::kPlaying) return;
+    status_ = toMove_ == 1 ? ttt::kOWins : ttt::kXWins;
+    forfeited_ = true;
+    score();
+}
+
+void Match::score() {
+    finished_++;
+    if (status_ == ttt::kDraw) draws_++;
+    else wins_[playerOf(status_ == ttt::kXWins ? 1 : -1)]++;
 }
 
 int Match::winLine() const {

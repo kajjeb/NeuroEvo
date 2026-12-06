@@ -3,6 +3,7 @@
 Messages between the gateway (ESP32-S3 N16R8) and the two player nodes (ESP32-S3 SuperMini).
 Code: `lib/TttLink/src/TttMessages.h` (layouts, encode, decode) and `lib/TttLink/src/Reliable.h` (retries, duplicates).
 Tests: `test/test_link/` (`pio test -e native -f test_link`).
+Gateway and node sides of the protocol (step b): `lib/TttGateway/` and `lib/TttLink/src/NodeLink.h`, tested together in `test/test_gateway_link/`; how to run and test them on the boards is in `doc/gateway-espnow.md`, with the choices made where this spec left room.
 
 Items marked **(guess)** are first choices to be checked on the boards. Items marked **(confirmed)** were approved by Karl on 2026-12-05.
 
