@@ -76,6 +76,7 @@ A portable device that reads radiograph files, runs a small convolutional networ
 | --- | --- | --- |
 | Prototype | ESP32-S3 N16R8 with the 2.8" ILI9341 + XPT2046 touch screen (the gateway hardware) | Already on hand and wired; 8 MB PSRAM and 16 MB flash fit a small int8 CNN; ESP-DL and TFLite Micro both support the S3 |
 | Next | M5Stack CoreP4X (ESP32-P4X, 2 x 400 MHz RISC-V, 32 MB PSRAM, 16 MB flash, 2.64" 480x480 touch screen, Ethernet, microSD) | Faster for ESP-DL, room for bigger images and models, sharper screen. It has no radio unless the Stamp-AddOn C6 is fitted, which suits an offline device |
+| Possible later | Raspberry Pi 5 + AI HAT+ (Hailo) + 7" Touch Display 2 in a SmartiPi Touch Pro 3 case | Only if the ESP32 boards fall short on image size or accuracy: gigabytes of RAM, PC-style tools (Python, ONNX/TFLite), room for a full segmentation model. Trade-off: full Linux is much harder to lock down offline. Details in `doc/ideas-from-related-repos.md` |
 
 Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is), so moving from the S3 to the P4 means a new firmware folder, not new model code.
 
@@ -88,6 +89,7 @@ Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is),
 - [ ] d. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the suspected areas and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
 - [ ] e. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
 - [ ] f. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
+- [ ] g. (Possible) Raspberry Pi 5 with an AI HAT+: only if steps a to f show the ESP32 boards are too small. Reuses the step b PC pipeline; needs its own offline hardening plan.
 
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
