@@ -1,0 +1,195 @@
+#pragma once
+// The player node's side of the protocol, hardware-free: finds the gateway
+// by broadcast, answers move requests with a pick from a callback, acks mode
+// commands and end-of-game notices, and reports status on a timer while
+// training. The fake-node firmware and the PC tests use it now; the real
+// node (step c/d) plugs its network in as the pick callback.
+#include <stdint.h>
+#include <string.h>
+
+#include "Radio.h"
+#include "Reliable.h"
+#include "TttMessages.h"
+
+namespace tttlink {
+
+// Spec guesses (doc/espnow-protocol.md): status every 30 s while training,
+// and after 3 messages in a row run out of tries the gateway counts as lost.
+constexpr uint32_t kStatusEveryMs = 30000;
+constexpr uint8_t kLostAfterFailures = 3;
+constexpr uint32_t kSearchPauseMs = 500;
+
+class NodeLink {
+public:
+    // Returns a cell 0..8 for `you` (+1 X, -1 O) on board. ctx is passed back.
+    using PickFn = int (*)(const int8_t* board, int8_t you, void* ctx);
+
+    struct Training {   // what the StatusReport says about the node's training
+        uint8_t phase = 1;
+        uint32_t generation = 0;
+        uint16_t defence = 0, randomScore = 0, freeHeapKb = 0;
+    };
+
+    NodeLink(Radio& radio, const char* name, PickFn pick, void* ctx, uint16_t firstSeq)
+        : radio_(radio), pick_(pick), ctx_(ctx), out_(firstSeq), ackSeq_(uint16_t(firstSeq + 0x8000)) {
+        strncpy(name_, name, sizeof name_);
+    }
+
+    void setTraining(const Training& t) { training_ = t; }
+
+    // Call often. Sends due retries, searches for the gateway, reports status.
+    void poll(uint32_t nowMs) {
+        now_ = nowMs;
+        if (out_.due(nowMs)) {
+            radio_.send(outTo_, out_.buf(), out_.len());
+        } else if (!out_.busy() && out_.failed() && !failSeen_) {
+            failSeen_ = true;   // count each failed message once
+            if (!connected_) {
+                searchRounds_++;
+                nextStatusMs_ = nowMs + kSearchPauseMs;
+            } else if (++failuresInRow_ >= kLostAfterFailures) {
+                connected_ = false;   // spec: rescan, the gateway may have moved channel
+                failuresInRow_ = 0;
+                nextStatusMs_ = nowMs;
+            }
+        }
+        bool statusTime = (int32_t)(nowMs - nextStatusMs_) >= 0;
+        if (!out_.busy() && statusTime && (!connected_ || mode_ == Mode::Train)) postStatus();
+    }
+
+    void onReceive(const Mac& from, const uint8_t* buf, size_t len, uint32_t nowMs) {
+        now_ = nowMs;
+        Header h;
+        if (!peekHeader(buf, len, h)) return;
+        if (h.type == uint8_t(Type::Ack)) {
+            Ack a;
+            if (decode(buf, len, a)) onAck(from, a);
+            return;
+        }
+        if (!connected_ || from != gateway_) return;   // only the gateway gives orders
+        if (inbox_.isRepeat(h.seq)) {
+            radio_.send(gateway_, inbox_.answer(), inbox_.answerLen());
+            return;
+        }
+        MoveRequest r;
+        ModeCommand m;
+        if (decode(buf, len, r)) onMoveRequest(r);
+        else if (decode(buf, len, m)) onModeCommand(m);
+    }
+
+    bool connected() const { return connected_; }
+    const Mac& gateway() const { return gateway_; }
+    Mode mode() const { return mode_; }
+    // Failed broadcast rounds since boot: the firmware moves to the next WiFi
+    // channel each time this goes up.
+    uint32_t searchRounds() const { return searchRounds_; }
+    uint16_t movesPlayed() const { return moves_; }
+    // From end-of-game notices (fuller messages only).
+    uint16_t gamesSeen() const { return games_; }
+    uint16_t wins() const { return wins_; }
+    uint16_t draws() const { return draws_; }
+    uint16_t losses() const { return losses_; }
+    // Last ModeCommand with hasSummary = 1 (fuller messages only).
+    bool hasSummary() const { return summary_.hasSummary != 0; }
+    const ModeCommand& summary() const { return summary_; }
+    AckCode lastVerdict() const { return verdict_; }
+
+private:
+    void postStatus() {
+        StatusReport s = {};
+        s.mode = uint8_t(mode_);
+        s.phase = training_.phase;
+        memcpy(s.name, name_, sizeof s.name);
+        s.generation = training_.generation;
+        s.defence = training_.defence;
+        s.randomScore = training_.randomScore;
+        s.uptimeS = now_ / 1000;
+        s.freeHeapKb = training_.freeHeapKb;
+        post(s);
+        nextStatusMs_ = now_ + kStatusEveryMs;
+    }
+
+    template <typename T>
+    void post(const T& msg) {
+        out_.cancel();
+        outTo_ = connected_ ? gateway_ : Mac::broadcast();
+        out_.post(msg);
+        failSeen_ = false;
+        radio_.send(outTo_, out_.buf(), out_.len());   // first try at once; retries from poll()
+        out_.due(now_);
+    }
+
+    void sendAck(uint16_t seq, Type type, AckCode code) {
+        Ack a = {};
+        a.ackSeq = seq;
+        a.ackType = uint8_t(type);
+        a.code = uint8_t(code);
+        uint8_t buf[sizeof(Ack)];
+        size_t n = encode(a, ackSeq_++, buf, sizeof buf);
+        inbox_.remember(seq, buf, n);
+        radio_.send(gateway_, buf, n);
+    }
+
+    void onAck(const Mac& from, const Ack& a) {
+        if (!out_.answered(a.ackSeq)) return;
+        failuresInRow_ = 0;
+        if (!connected_ && a.ackType == uint8_t(Type::StatusReport)) {
+            connected_ = true;   // discovery: whoever answered the broadcast is the gateway
+            gateway_ = from;
+            radio_.addPeer(from);
+            inbox_.forget();
+        }
+        if (a.ackType == uint8_t(Type::MoveReply)) verdict_ = AckCode(a.code);
+    }
+
+    void onMoveRequest(const MoveRequest& r) {
+        if (r.game != uint8_t(Game::Playing)) {   // end-of-game notice
+            games_++;
+            int8_t winner = r.game == uint8_t(Game::XWins) ? 1 : r.game == uint8_t(Game::OWins) ? -1 : 0;
+            if (winner == 0) draws_++;
+            else if (winner == r.you) wins_++;
+            else losses_++;
+            sendAck(r.h.seq, Type::MoveRequest, AckCode::Ok);
+            return;
+        }
+        // A new request confirms the previous reply (spec), so stop retrying it.
+        // Answered in either mode: the network is always there to pick with.
+        MoveReply m = {};
+        m.reqSeq = r.h.seq;
+        m.gameId = r.gameId;
+        m.ply = r.ply;
+        m.cell = uint8_t(pick_(r.board, r.you, ctx_));
+        moves_++;
+        post(m);
+        inbox_.remember(r.h.seq, out_.buf(), out_.len());
+    }
+
+    void onModeCommand(const ModeCommand& m) {
+        Mode before = mode_;
+        mode_ = Mode(m.mode);
+        if (m.hasSummary) summary_ = m;
+        if (mode_ == Mode::Play) out_.cancel();   // no status reports during a tournament
+        sendAck(m.h.seq, Type::ModeCommand, AckCode::Ok);
+        if (mode_ == Mode::Train && before != Mode::Train) nextStatusMs_ = now_;   // spec: status after a mode change
+    }
+
+    Radio& radio_;
+    PickFn pick_;
+    void* ctx_;
+    char name_[12] = {};
+    Training training_;
+    Outbox out_;
+    Inbox inbox_;
+    Mac outTo_ = Mac::broadcast();
+    Mac gateway_ = Mac::broadcast();
+    uint16_t ackSeq_;
+    uint32_t now_ = 0, nextStatusMs_ = 0, searchRounds_ = 0;
+    uint8_t failuresInRow_ = 0;
+    bool connected_ = false, failSeen_ = true;
+    Mode mode_ = Mode::Train;
+    uint16_t moves_ = 0, games_ = 0, wins_ = 0, draws_ = 0, losses_ = 0;
+    ModeCommand summary_ = {};
+    AckCode verdict_ = AckCode::Ok;
+};
+
+}  // namespace tttlink

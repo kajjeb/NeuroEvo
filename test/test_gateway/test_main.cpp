@@ -70,6 +70,21 @@ static void test_match_rejects_bad_moves_and_counts_draws() {
     TEST_ASSERT_EQUAL(9, m.ply());
 }
 
+static void test_forfeit_scores_a_loss_for_the_side_to_move() {
+    Match m("A", "B");
+    m.newGame();                      // game 1: B is X
+    TEST_ASSERT_EQUAL(Match::kOk, m.play(4));
+    m.forfeit();                      // O (A) to move gives up
+    TEST_ASSERT_EQUAL(ttt::kXWins, m.status());
+    TEST_ASSERT_TRUE(m.forfeited());
+    TEST_ASSERT_EQUAL(1, m.wins(1));
+    TEST_ASSERT_EQUAL(0, m.wins(0));
+    m.forfeit();                      // over already: no second score
+    TEST_ASSERT_EQUAL(1, m.finished());
+    m.newGame();
+    TEST_ASSERT_FALSE(m.forfeited());
+}
+
 static void test_names_are_truncated_safely() {
     Match m("AVeryLongPlayerName", "B");
     TEST_ASSERT_EQUAL_STRING("AVeryLongPl", m.name(0));
@@ -212,6 +227,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_match_scores_a_win_for_the_right_player);
     RUN_TEST(test_match_rejects_bad_moves_and_counts_draws);
+    RUN_TEST(test_forfeit_scores_a_loss_for_the_side_to_move);
     RUN_TEST(test_names_are_truncated_safely);
     RUN_TEST(test_touch_calibration_maps_edges_and_clamps);
     RUN_TEST(test_three_tap_calibration_recovers_the_panel);

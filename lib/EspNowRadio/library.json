@@ -1,0 +1,7 @@
+{
+  "name": "EspNowRadio",
+  "version": "0.1.0",
+  "description": "tttlink::Radio over ESP-NOW (Arduino-ESP32, official esp_now API); ESP32 only, not used by the PC tests",
+  "dependencies": { "TttLink": "*" },
+  "platforms": "espressif32"
+}

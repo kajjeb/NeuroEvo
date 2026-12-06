@@ -1,0 +1,6 @@
+{
+  "name": "TttGateway",
+  "version": "0.1.0",
+  "description": "Tic-Tac-Toe gateway over ESP-NOW: node discovery, tournaments at the TICK, refereeing; hardware-free",
+  "dependencies": { "GatewayUi": "*", "TttLink": "*" }
+}
