@@ -8,6 +8,7 @@
 #include <esp_idf_version.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <atomic>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -69,7 +70,7 @@ public:
     void inject(const tttlink::Mac& from, const uint8_t* buf, size_t len) { push(from.b, buf, len); }
 
     // Packets dropped because loop() fell behind; should stay 0.
-    static uint32_t overflows() { return overflows_; }
+    static uint32_t overflows() { return overflows_.load(std::memory_order_relaxed); }
 
 private:
     static constexpr int kQueueLen = 24;
@@ -77,7 +78,7 @@ private:
     static void push(const uint8_t* mac, const uint8_t* data, int len) {
         tttlink::Frame f;
         if (!queue_ || len <= 0 || !f.set(tttlink::Mac::from(mac), data, size_t(len))) return;
-        if (xQueueSend(queue_, &f, 0) != pdTRUE) overflows_++;
+        if (xQueueSend(queue_, &f, 0) != pdTRUE) overflows_.fetch_add(1, std::memory_order_relaxed);
     }
 
 #if ESP_IDF_VERSION_MAJOR >= 5   // Arduino-ESP32 3.x
@@ -87,5 +88,6 @@ private:
 #endif
 
     static inline QueueHandle_t queue_ = nullptr;
-    static inline volatile uint32_t overflows_ = 0;
+    // Written in the WiFi task, read in loop(): atomic, since ++ on volatile is deprecated in C++20.
+    static inline std::atomic<uint32_t> overflows_{0};
 };
