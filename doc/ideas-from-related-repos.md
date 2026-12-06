@@ -72,6 +72,11 @@ Links saved in Chrome that the repo survey above did not cover. Microcontrôland
   - [arXiv 2506.22513](https://arxiv.org/abs/2506.22513): a modified U-Net trained on 223 aircraft weld radiographs plus synthetic defects. Small datasets can work if they are augmented.
   - [espressif/esp-dl](https://github.com/espressif/esp-dl): Espressif's int8 deep-learning runtime. It is the alternative to TFLite Micro for running the small CNN.
   - Both papers segment the whole image on a PC. On the S3, a small classifier on tiles fits better. The open questions (image size, classes, labelled data) still decide this.
+- Project 3, possible step after the CoreP4X (2026-12-06, not decided): a Raspberry Pi 5 build, if the ESP32 boards are too small for the images or the accuracy needed.
+  - No single package has a Pi 5, an AI HAT+ 2 and a screen. Closest: the [AI HAT+ 2 Starter Kit](https://www.pishop.us/product/raspberry-pi-ai-hat-2-starter-kit/) (Pi 5 8 GB, AI HAT+ 2, case, PSU, cooler, camera, card; about US$462, no screen). Add the official 7" Touch Display 2.
+  - Case: [SmartiPi Touch Pro 3](https://smarticase.com/products/smartipi-touch-pro-3) with the Large 45 mm back cover (US$44.99), made for the Pi 5 and Touch Display 2, with room and mounts for a HAT. No page confirms the AI HAT+ by name; the Pi 5 + Active Cooler + 16 mm stacking header + HAT should fit, but check the CAD files or ask SmartiPi first. The display takes power from the GPIO pins, so an extended GPIO header is needed with a HAT.
+  - [AI HAT+ 2](https://www.raspberrypi.com/products/ai-hat-plus-2/) (Hailo-10H, 8 GB, US$200) mainly adds RAM for generative AI; for vision it performs about like the cheaper 26 TOPS AI HAT+, which is probably enough for NDT.
+  - Gains: far more RAM and speed, same Python/ONNX/TFLite tools as the PC, room for a U-Net like the papers above. Costs: Pi prices rose several times in 2026; full Linux needs its own offline hardening (disk encryption, WiFi and Bluetooth off), with no ESP32-style secure boot out of the box.
 - Not used: VeerDev-hub/Play-Tic-Tac-Toe-ESP32 (one board serving phones over WiFi, with no ESP-NOW and no network), FrozenAssassine/NeuralNetwork-Arduino and Diwa (float networks trained by backpropagation), voice and LLM robots (ElatoAI, Project_Emily, tiny-engineer, ScriptO, PycoClaw).
 
 ## Not used
