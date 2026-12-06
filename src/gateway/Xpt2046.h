@@ -1,5 +1,6 @@
 #pragma once
-// XPT2046 touch controller on its own four pins, read by bit-banging. The
+// XPT2046 touch controller on its own four pins, read by bit-banging (toggling
+// the clock and data pins in code instead of using the chip's SPI hardware). The
 // buyer comment says the touch is not on the display's SPI bus and that
 // bit-bang worked, so no second SPI peripheral is used. T_IRQ is not
 // connected: the chip is polled and pressure (Z) decides "pressed".
@@ -18,7 +19,9 @@ public:
         digitalWrite(clk_, LOW);
     }
 
-    // Raw 12-bit X, Y and a pressure value; returns true if pressed.
+    // Raw 12-bit X, Y and a pressure value (z); returns true if pressed.
+    // The command bytes (0xB0, 0xC0 pressure; 0xD0 X; 0x90 Y) come from the
+    // XPT2046 datasheet.
     // Threshold 300 is the XPT2046_Touchscreen library's; on this board a
     // finger reads about 400..2500 (androidcrypto's calibration log), and the
     // serial log prints z with every tap if this needs tuning.

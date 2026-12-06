@@ -1,6 +1,8 @@
 #pragma once
 // Tic-Tac-Toe messages between the gateway and the player nodes, as packed
-// little-endian structs. Hardware-free: the firmware hands the bytes to
+// little-endian structs. Packed = no padding bytes between fields, so the
+// bytes on the air are exactly the fields listed. Little-endian = a 16- or
+// 32-bit number is sent lowest byte first, as the ESP32 stores it. Hardware-free: the firmware hands the bytes to
 // esp_now_send() and passes received bytes to decode(). Spec: doc/espnow-protocol.md.
 #include <stddef.h>
 #include <stdint.h>
@@ -10,14 +12,14 @@ namespace tttlink {
 
 constexpr uint8_t kMagic = 0x54;     // 'T': drops stray ESP-NOW traffic from other projects
 constexpr uint8_t kVersion = 1;      // bump when any layout or meaning below changes
-constexpr size_t kMaxPayload = 250;  // ESP-NOW v1 limit
+constexpr size_t kMaxPayload = 250;  // ESP-NOW v1 limit; payload = the bytes one packet carries
 
 enum class Type : uint8_t {
     MoveRequest = 1,   // gateway -> node: board; reply with a move if the game is on
     MoveReply = 2,     // node -> gateway: chosen cell
     StatusReport = 3,  // node -> gateway: training progress
     ModeCommand = 4,   // gateway -> node: train or play, plus tournament summary
-    Ack = 5,           // either way: confirms a message by its sequence number
+    Ack = 5,           // acknowledgement, either way: confirms a message by its sequence number
 };
 
 enum class Mode : uint8_t { Train = 0, Play = 1 };
@@ -34,7 +36,7 @@ enum class AckCode : uint8_t {
 
 #pragma pack(push, 1)
 
-// Starts every message. seq counts per sender and is reused unchanged on a
+// Starts every message. seq (sequence number) counts per sender and is reused unchanged on a
 // retry, so the receiver can spot duplicates.
 struct Header {
     uint8_t magic;
@@ -49,7 +51,7 @@ struct Header {
 struct MoveRequest {
     Header h;
     uint16_t gameId;   // counts up per game, wraps
-    uint8_t ply;       // pieces already on the board, 0..9
+    uint8_t ply;       // pieces already on the board, 0..9 (a ply is one move by one player)
     int8_t you;        // +1 = you play X, -1 = you play O
     uint8_t game;      // Game
     int8_t board[9];   // +1 X, -1 O, 0 empty; same encoding as lib/TicTacToe
@@ -109,6 +111,8 @@ static_assert(sizeof(Ack) == 11, "layout is part of the protocol");
 constexpr size_t kMaxMessage = sizeof(StatusReport);
 static_assert(kMaxMessage <= kMaxPayload, "every message must fit one ESP-NOW packet");
 
+// TypeOf<MoveRequest>::value is Type::MoveRequest, and so on: lets encode()
+// and decode() below find the type byte from the struct, with no switch.
 template <typename T> struct TypeOf;
 template <> struct TypeOf<MoveRequest> { static constexpr Type value = Type::MoveRequest; };
 template <> struct TypeOf<MoveReply> { static constexpr Type value = Type::MoveReply; };

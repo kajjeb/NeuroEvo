@@ -3,9 +3,11 @@
 
 namespace neuroevo {
 
-// Small seedable generator (xoshiro128**). Seedable so that runs can be
-// replayed on the PC and compared across seeds; the firmware seeds it from
-// the hardware RNG.
+// RNG = Random Number Generator. xoshiro128** is the name of the recipe
+// (by Blackman and Vigna): small, fast and good quality.
+// A seed is the starting number: the same seed always gives the same
+// sequence, so runs can be replayed on the PC and compared across seeds; the
+// firmware seeds it from the hardware RNG (esp_random) so each boot differs.
 class Rng {
 public:
     explicit Rng(uint32_t seed = 1) { reseed(seed); }
@@ -21,6 +23,8 @@ public:
         }
     }
 
+    // Next raw 32-bit random number. The shifts and XORs (^) are the
+    // published recipe; s_ holds the generator's four state numbers.
     uint32_t next() {
         uint32_t result = rotl(s_[1] * 5, 7) * 9;
         uint32_t t = s_[1] << 9;
@@ -42,6 +46,7 @@ public:
     }
 
 private:
+    // Rotate left: shift bits left by k, and the bits that fall off come back on the right.
     static uint32_t rotl(uint32_t x, int k) { return (x << k) | (x >> (32 - k)); }
     uint32_t s_[4];
 };

@@ -1,5 +1,6 @@
 #pragma once
-// Stop-and-wait delivery over a lossy link: one message in flight per peer,
+// Stop-and-wait delivery over a lossy link (ESP-NOW can drop packets): one
+// message in flight (sent, not yet answered) per peer (the board at the other end),
 // re-sent until the answer arrives or the tries run out. Time is passed in,
 // so the logic runs on the PC. Use one Outbox and one Inbox per peer.
 #include <stddef.h>
@@ -15,6 +16,7 @@ namespace tttlink {
 constexpr uint32_t kRetryMs = 100;
 constexpr uint8_t kMaxTries = 5;
 
+// The sending side: holds one message until it is answered or runs out of tries.
 class Outbox {
 public:
     // Start seq from a random value (esp_random()) so a rebooted sender is
@@ -64,7 +66,8 @@ public:
     size_t len() const { return len_; }
 
 private:
-    uint8_t buf_[kMaxMessage];
+    // Names ending in _ are this class's private variables.
+    uint8_t buf_[kMaxMessage];   // the encoded message, ready to resend
     size_t len_ = 0;
     uint16_t nextSeq_;
     uint16_t seq_ = 0;
@@ -74,7 +77,7 @@ private:
     bool failed_ = false;
 };
 
-// Remembers the last message from a peer and the answer sent to it. A retry
+// The receiving side. Remembers the last message from a peer and the answer sent to it. A retry
 // (same seq) gets the same answer again without being acted on twice, which
 // matters for moves: a second pick could differ when moves tie.
 class Inbox {

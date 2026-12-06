@@ -1,6 +1,9 @@
 #pragma once
 // The few drawing calls the gateway screen needs. The firmware forwards them
-// to LovyanGFX; the PC tests record them. Colours are RGB565.
+// to LovyanGFX; the PC tests record them. Colours are RGB565: 16 bits,
+// 5 for red, 6 for green, 5 for blue (0xF800 = full red).
+// "virtual ... = 0" makes Canvas an interface: the firmware and the tests
+// each fill in these functions their own way.
 #include <stdint.h>
 
 namespace gwui {

@@ -16,6 +16,8 @@ git clone https://github.com/kajjeb/NeuroEvo.git
 ```
 Open the cloned `NeuroEvo` folder in VS Code (it is the repository root). Until 2026-12-05 this code lived in the `NeuroEvo/` subfolder of [kajjeb/Tic-tac-toe](https://github.com/kajjeb/Tic-tac-toe); its history came along. The older sketches stay in Tic-tac-toe under `Artificial Neural Network/`.
 
+New to the code? [doc/glossary.md](doc/glossary.md) explains the short names (`kHiddenStride`, `rndW`, `mm`...), the C++ habits (`kName`, `name_`, templates) and the neural-network and evolution words used in the source.
+
 ## Folder layout
 ```
 NeuroEvo/               repository root
