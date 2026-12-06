@@ -5,7 +5,7 @@ Neuroevolution of small integer neural networks on ESP32, starting from a Tic-Ta
 ## Projects
 1. **Tic-Tac-Toe nodes**: one player per ESP32-S3 SuperMini, a gateway (ESP32-S3 N16R8) that referees and displays the board, talking over ESP-NOW. Weights stay on each node; only small messages go over the air.
 2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
-3. **NDT radiograph evaluation**: offline, portable, on an ESP32-S3 N16R8. Separate track; likely a small int8 CNN trained on the PC rather than neuroevolution.
+3. **NDT radiograph evaluation**: an offline, portable aid that flags possible defects in radiograph files for a qualified interpreter. A small int8 CNN trained on the PC (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
 
 ## Getting the code
 ```bash
@@ -62,8 +62,28 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 ### Project 2: Bobiverse probes
 - [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
 
-### Project 3: NDT
-- [ ] Feasibility study (image format, defect classes, labelled data, required accuracy).
+### Project 3: NDT radiograph evaluation
+A portable device that reads radiograph files, runs a small convolutional network and shows where it suspects a defect. It **aids a qualified interpreter and never replaces one**: a missed defect is the costly error, so results are shown as "look here" hints with a confidence, not as a pass/fail verdict.
+
+**Approach.** Neuroevolution is the wrong main tool here: radiographs are images, and a small fully connected network cannot handle them. The model is a small CNN trained by gradient descent on the PC, quantised to int8, and run on the board with an official Espressif library: ESP-DL (ESP-IDF, made for the S3 and P4) or TFLite Micro (`esp-tflite-micro`). The evolution engine may at most tune a small classifier on extracted features.
+
+**Boards.**
+| Phase | Board | Why |
+| --- | --- | --- |
+| Prototype | ESP32-S3 N16R8 with the 2.8" ILI9341 + XPT2046 touch screen (the gateway hardware) | Already on hand and wired; 8 MB PSRAM and 16 MB flash fit a small int8 CNN; ESP-DL and TFLite Micro both support the S3 |
+| Next | M5Stack CoreP4X (ESP32-P4X, 2 x 400 MHz RISC-V, 32 MB PSRAM, 16 MB flash, 2.64" 480x480 touch screen, Ethernet, microSD) | Faster for ESP-DL, room for bigger images and models, sharper screen. It has no radio unless the Stamp-AddOn C6 is fitted, which suits an offline device |
+
+Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is), so moving from the S3 to the P4 means a new firmware folder, not new model code.
+
+**Offline is not secure.** The device must also protect the files it holds: flash encryption, secure boot, disabled JTAG/USB debug, and no WiFi or Bluetooth started. These burn one-way eFuses, so they are tried on a spare board first and only at the end of a phase.
+
+**Steps**
+- [ ] a. Feasibility: image format and size, defect classes, amount of labelled data, required accuracy (open, needs Karl's input). Borrow from Karl's [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) and the papers in `doc/ideas-from-related-repos.md`.
+- [ ] b. PC pipeline: dataset preparation, training, int8 quantisation and export, with a native test that the device code gives the same output as the PC model for a few fixed images.
+- [ ] c. Comparison, NeuroEvo vs CNN: on the same images and the same train/test split, evolve a small int8 network with `lib/NeuroEvo/` (on downscaled image patches or simple extracted features, since a fully connected net cannot take whole images) and set it against the CNN. Compare missed defects (the key number), false alarms, overall accuracy, model size, training time and time per image on the S3. Run on the PC first, then on the board. This is to see the difference; the CNN stays the main route unless the numbers say otherwise.
+- [ ] d. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the suspected areas and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
+- [ ] e. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
+- [ ] f. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
 
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
