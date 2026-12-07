@@ -69,9 +69,9 @@ public:
 
 #include <esp_idf_version.h>
 #if ESP_IDF_VERSION_MAJOR >= 5
-#include <driver/i2s_std.h>   // Arduino-ESP32 3.x: ESP-IDF 5 I2S driver
+#include <driver/i2s_std.h>   // Arduino-ESP32 3.x and 4.x (Karl's builds: 4.0.0): ESP-IDF 5 I2S driver
 #else
-#include <driver/i2s.h>       // Arduino-ESP32 2.x (PlatformIO's espressif32): ESP-IDF 4 I2S driver
+#include <driver/i2s.h>       // older Arduino-ESP32 2.x: ESP-IDF 4 I2S driver
 #endif
 
 namespace sound {

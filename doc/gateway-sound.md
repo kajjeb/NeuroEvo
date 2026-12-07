@@ -123,7 +123,8 @@ not fit this MIT repo.
 
 ## Not yet checked on the boards
 
-- Built and tested on the PC only (WAV reader and queue: 9 tests). The I2S code is written for both the
-  ESP-IDF 4 driver (Arduino-ESP32 2.x, which PlatformIO's `espressif32` platform uses) and ESP-IDF 5 (3.x).
-- On Arduino-ESP32 3.x, if another library uses the old I2S driver, ESP-IDF stops at boot with a "driver_ng"
-  conflict message. Not expected with this project's libraries.
+- Built on the Steam Deck 2026-12-07 (platform espressif32 9.0.0, Arduino-ESP32 4.0.0 on ESP-IDF 5): all 74
+  native tests pass; `gateway`, `gateway_headless` and `gateway_cardputer` build with no warnings in this code.
+  Not yet played on a board. The I2S code also keeps the older ESP-IDF 4 driver path for Arduino-ESP32 2.x.
+- On ESP-IDF 5, if another library also uses the old I2S driver, ESP-IDF stops at boot with a "driver_ng"
+  conflict message. Not expected with this project's libraries; if the boot log shows it, tell Claude.
