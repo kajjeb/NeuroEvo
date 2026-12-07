@@ -6,10 +6,15 @@
 //   program make <seed> <stallTarget> <maxGens>
 //       Trains from scratch until phase 2 has stalled for stallTarget
 //       generations, then prints the champion as one NEVO line (GenomeText.h).
-//   program run <champion.txt> <off|A|B> <seed> <gens> [every]
+//   program run <champion.txt> <off|A|B> <seed> <gens> [every] [warm]
 //       Restarts from that champion (marked as stalled, like the device's
 //       stall snapshot) with the chosen stall mode and runs <gens> generations.
 //       Prints a progress line every <every> generations (default 1000).
+//       warm > 0: first train with mode off until the stall reaches <warm>
+//       again (a worn-out population, as on the device), then switch to the
+//       mode. Same seed = same warm-up, so off, A and B split from one point.
+//       Needed because loading a champion rebuilds the population, and that
+//       alone often ends a stall.
 //
 // Output lines start with a tag so a script can pick them out:
 //   [prog] mode seed gen fitness lossPct x100 randomScore x10 restarts
@@ -61,7 +66,7 @@ static void report(const char* tag, const char* mode, uint32_t seed, ttt::Evo& e
     fflush(stdout);
 }
 
-static int run(const char* path, const char* mode, uint32_t seed, uint32_t gens, uint32_t every) {
+static int run(const char* path, const char* mode, uint32_t seed, uint32_t gens, uint32_t every, uint32_t warm) {
     FILE* f = fopen(path, "r");
     if (!f) { fprintf(stderr, "cannot open %s\n", path); return 1; }
     static char line[4096];
@@ -83,12 +88,24 @@ static int run(const char* path, const char* mode, uint32_t seed, uint32_t gens,
     ttt::setup(ctx);
     ctx.phase = meta.phase == 2 ? 2 : 1;
     ttt::Evo evo(ttt::fitness, &ctx, rng, ttt::randomInit);
-    evo.setStall(sc);
     evo.setGenerations(meta.generations);
     evo.init(&seedGenome);
-    // The snapshot was taken after a long stall: start the stall count at the
-    // trigger, so A and B act from the first generation, as on the device.
-    evo.markStalled(sc.triggerGens);
+    if (warm > 0) {
+        uint32_t w = 0;
+        while (evo.generationsSinceImprovement() < warm && w < 1000000) {
+            evo.step();
+            ttt::maybeAdvancePhase(evo, ctx);
+            w++;
+        }
+        fprintf(stderr, "warm-up: %u generations until the stall reached %u\n", (unsigned)w, (unsigned)warm);
+        sc.triggerGens = warm;   // the mode acts from the first generation after the split
+        evo.setStall(sc);
+    } else {
+        evo.setStall(sc);
+        // The snapshot was taken after a long stall: start the stall count at the
+        // trigger, so A and B act from the first generation, as on the device.
+        evo.markStalled(sc.triggerGens);
+    }
     uint32_t start = evo.generations();
     long firstImprove = -1;
     report("[start]", mode, seed, evo, start, firstImprove);
@@ -109,10 +126,11 @@ int main(int argc, char** argv) {
                     (uint32_t)strtoul(argv[4], 0, 10));
     if (argc >= 6 && !strcmp(argv[1], "run"))
         return run(argv[2], argv[3], (uint32_t)strtoul(argv[4], 0, 10), (uint32_t)strtoul(argv[5], 0, 10),
-                   argc >= 7 ? (uint32_t)strtoul(argv[6], 0, 10) : 1000);
+                   argc >= 7 ? (uint32_t)strtoul(argv[6], 0, 10) : 1000,
+                   argc >= 8 ? (uint32_t)strtoul(argv[7], 0, 10) : 0);
     fprintf(stderr,
             "usage:\n  %s make <seed> <stallTarget> <maxGens>  > champion.txt\n"
-            "  %s run <champion.txt> <off|A|B> <seed> <gens> [every]\n",
+            "  %s run <champion.txt> <off|A|B> <seed> <gens> [every] [warm]\n",
             argv[0], argv[0]);
     return 2;
 }
