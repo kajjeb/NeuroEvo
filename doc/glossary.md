@@ -33,6 +33,7 @@ files also explain their own names in comments, so you can read either.
 | `S` | seconds (`uptimeS`) |
 | `Kb` | kilobytes (`freeHeapKb`) |
 | `Pct` | percent |
+| `Mv` / `mV` | millivolts, 1/1000 of a volt (`batteryMv = 3900` is 3.9 V) |
 | `10` at the end, like `gensRate10` | the value times 10, so one decimal can be shown without floating point. `gensRate10 = 25` means 2.5 generations per second. |
 | `Permille` | per thousand (1/1000). 5 permille = 0.5 percent. |
 
@@ -80,6 +81,12 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `clampWeight` | Keeps a weight within -127..127. |
 | `randomize` | Gives a genome random small starting weights. |
 | stall (`generationsSinceImprovement`) | How many generations since the champion last got better. |
+| stall-breaker, stall mode (`StallMode`, `StallConfig`) | Something the engine tries once the stall is long (10000 generations by default, `triggerGens`). Mode A (`kBigSteps`): children get bigger mutation steps (`bigMutation`: ±8 to ±64, 2 to 20 percent of the weights) until the champion improves. Mode B (`kRestart`): all parents but the champion are replaced by far-off copies of it, then again every 2000 stalled generations (`restartEvery`). Off (`kOff`) is the old behaviour and the engine's default. On the Cardputer A is the default (`kDefaultStallMode`); `M` key, shown as `[A*]` next to STALL (`*` = acting now). |
+| `markStalled` | Sets the stall count by hand, e.g. to 10000 when training restarts from a stall snapshot. |
+| `restarts` | How many mode B restarts have happened. |
+| stall snapshot | A copy of a stalled champion kept in flash under its own key (`stall`), so off, A and B can each be tried from the same starting point (`K` keeps one, `L L` loads it). |
+| NEVO line (`GenomeText.h`) | A champion written as one line of text, `NEVO <dataVersion> <phase> <generations> <hex>`, to copy it from the board's serial port into the PC bench (`X` key). hex = each weight byte as two hexadecimal digits (0-9, a-f). |
+| stall bench (`src/stall_bench`) | A PC program that starts from a NEVO line and runs off, A or B for a fixed number of generations, to compare them with the same seeds. |
 | `reevaluate` | Score the parents again, used when the fitness rule changes. |
 | `pool_` | Scratch space holding children and parents together while they are sorted. |
 | `tick` (in Evolution) | A function the engine calls between children, so the firmware can read the keyboard. Not the same as the gateway's hourly TICK. |
@@ -156,6 +163,11 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | semaphore (`xSemaphoreTake`/`Give`) | A FreeRTOS signal between the two cores: one waits until the other gives. |
 | task, `xTaskCreatePinnedToCore` | A FreeRTOS thread, here pinned to core 0 to score children while core 1 does the same. |
 | heap, `getMinFreeHeap` | Free RAM now, and the lowest it has been since boot. |
+| `batteryPct`, `batteryMv`, `updateBattery` | Battery level in percent and voltage in millivolts, read by `updateBattery` at most every 10 s (`kBatteryReadMs`). |
+| ADC | Analog-to-digital converter: turns a voltage on a pin into a number. The Cardputer reads its battery voltage this way. |
+| `M5.Power` | M5Unified's power helper. `getBatteryLevel()` gives 0..100 % (negative = no reading), `getBatteryVoltage()` gives mV. |
+| `BAT 87%`, `BAT --` | Battery shown in the header after the version. `--` = no reading. On USB power it reads high: the board cannot tell charging from full. |
+| `PH1`, `PH2` | Training phase 1 (defence) or 2 (attack), shortened in the header so the battery fits. |
 | stack high-water mark | How much of a task's stack was never used. |
 
 ## ESP-NOW messages (lib/TttLink)
@@ -222,3 +234,14 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | native | The PlatformIO environment that builds for the PC instead of an ESP32. |
 | Unity | The small C test library PlatformIO uses. `TEST_ASSERT_...` checks one thing. |
 | mock | A fake stand-in for hardware (Arduino, M5Cardputer, Preferences), so code written for the board compiles on the PC. |
+
+## Boards and tools (doc/hardware.md)
+
+| Name | Meaning |
+|---|---|
+| MAC address | *Media Access Control* address: the six-byte hardware network address burned into each board, e.g. `8c:45:98:0c:1b:88`. ESP-NOW uses it to address a board. Its last 4 hex digits are the board's sticker label. |
+| esptool | Espressif's tool for flashing and reading ESP32 chips. `flash_id` reports chip, flash size, PSRAM and MAC. PlatformIO ships it as `tool-esptoolpy`. |
+| PSRAM | *Pseudo-static RAM*: extra RAM next to the chip, larger and slower than the built-in RAM. |
+| QFN56 | The chip's package: a square 56-pin chip with no legs. |
+| `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
+| `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
