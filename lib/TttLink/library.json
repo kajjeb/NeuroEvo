@@ -1,5 +1,5 @@
 {
   "name": "TttLink",
   "version": "0.1.0",
-  "description": "Tic-Tac-Toe ESP-NOW messages (packed, versioned) and stop-and-wait retry helpers; hardware-free"
+  "description": "Tic-Tac-Toe ESP-NOW messages (packed, versioned), stop-and-wait retry helpers, radio interface and the node side of the protocol; hardware-free"
 }
