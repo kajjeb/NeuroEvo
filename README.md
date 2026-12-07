@@ -32,7 +32,7 @@ NeuroEvo/               repository root
   lib/TttGateway/src/   gateway side of the protocol: discovery, tournaments, refereeing (hardware-free)
   lib/GatewayUi/src/    gateway screen: referee state, board layout and drawing, touch mapping (hardware-free)
   lib/EspNowRadio/src/  the radio interface over ESP-NOW (ESP32 only)
-  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
+  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), hardware.md (boards and parts on hand or planned), repo-move.md (re-cloning after the move out of Tic-tac-toe)
   src/cardputer_ttt/    Cardputer trainer firmware on the library
   src/gateway/          N16R8 gateway firmware (one firmware per board type; src/node/ comes in step 1c)
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
