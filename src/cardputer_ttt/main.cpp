@@ -12,6 +12,7 @@
 //        Stall-breakers (stall = generations since the champion improved):
 //        M = cycle the stall mode: off -> A (bigger mutation steps) -> B (restart
 //            the other parents around the champion) -> off. Kept in flash.
+//            A is the default (it broke stalls fastest in the PC tests, PR 24).
 //        K = keep the current champion as the stall snapshot (also done on its
 //            own the first time the stall reaches 10000)
 //        L = load the stall snapshot and train on from it (press twice), so
@@ -102,6 +103,9 @@ static bool unsavedImprovement = false, savedOnce = false;
 static int32_t savedFitness = INT32_MIN;
 static bool haveSnapshot = false;   // a stall snapshot is in flash
 static neuroevo::StallConfig stallCfg;
+// Used until M picks another mode, and after a reset. A broke stalls fastest
+// in the PC comparison (PR 24); Karl is checking it over longer runs.
+static const neuroevo::StallMode kDefaultStallMode = neuroevo::StallMode::kBigSteps;
 static uint32_t lastSaveMs = 0;
 static bool watchMode = false;
 static BenchResult lastBench = {};
@@ -693,7 +697,7 @@ static void resetTraining() {
     unsavedImprovement = false;
     savedFitness = INT32_MIN;
     haveSnapshot = false;
-    setStallMode(neuroevo::StallMode::kOff, false);   // the stored mode was wiped with the rest
+    setStallMode(kDefaultStallMode, false);   // the stored mode was wiped with the rest
     lastBench.valid = false;
     evo.init();
     rateMarkGens = 0;
@@ -848,6 +852,7 @@ void setup() {
 
     uint8_t storedMode = 0;
     if (storage.read(kModeKey, &storedMode, 1) == 1 && storedMode <= 2) setStallMode((neuroevo::StallMode)storedMode, false);
+    else setStallMode(kDefaultStallMode, false);
     ttt::Genome probe;
     neuroevo::ChampionMeta probeMeta;
     haveSnapshot = neuroevo::loadChampion(storage, kStallKey, kDataVersion, probe, probeMeta);
