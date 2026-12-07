@@ -44,6 +44,16 @@ inline const MutationConfig& defaultMutation() {
     return cfg;
 }
 
+// Bigger jumps for stall mode A (see Evolution.h, StallMode): steps up to 64
+// and up to 20 % of the weights, to climb out of a spot where the normal
+// small changes no longer find anything better.
+inline const MutationConfig& bigMutation() {
+    static const int kSteps[] = {8, 16, 32, 64};
+    static const int kPermille[] = {20, 50, 100, 200};
+    static const MutationConfig cfg = {kSteps, 4, kPermille, 4};
+    return cfg;
+}
+
 // Walks the genome in order. The random draws are made in a fixed sequence,
 // so a run is reproducible from its seed.
 template <size_t N>

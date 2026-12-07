@@ -81,6 +81,12 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `clampWeight` | Keeps a weight within -127..127. |
 | `randomize` | Gives a genome random small starting weights. |
 | stall (`generationsSinceImprovement`) | How many generations since the champion last got better. |
+| stall-breaker, stall mode (`StallMode`, `StallConfig`) | Something the engine tries once the stall is long (10000 generations by default, `triggerGens`). Mode A (`kBigSteps`): children get bigger mutation steps (`bigMutation`: ±8 to ±64, 2 to 20 percent of the weights) until the champion improves. Mode B (`kRestart`): all parents but the champion are replaced by far-off copies of it, then again every 2000 stalled generations (`restartEvery`). Off (`kOff`) is the old behaviour and the engine's default. On the Cardputer A is the default (`kDefaultStallMode`); `M` key, shown as `[A*]` next to STALL (`*` = acting now). |
+| `markStalled` | Sets the stall count by hand, e.g. to 10000 when training restarts from a stall snapshot. |
+| `restarts` | How many mode B restarts have happened. |
+| stall snapshot | A copy of a stalled champion kept in flash under its own key (`stall`), so off, A and B can each be tried from the same starting point (`K` keeps one, `L L` loads it). |
+| NEVO line (`GenomeText.h`) | A champion written as one line of text, `NEVO <dataVersion> <phase> <generations> <hex>`, to copy it from the board's serial port into the PC bench (`X` key). hex = each weight byte as two hexadecimal digits (0-9, a-f). |
+| stall bench (`src/stall_bench`) | A PC program that starts from a NEVO line and runs off, A or B for a fixed number of generations, to compare them with the same seeds. |
 | `reevaluate` | Score the parents again, used when the fitness rule changes. |
 | `pool_` | Scratch space holding children and parents together while they are sorted. |
 | `tick` (in Evolution) | A function the engine calls between children, so the firmware can read the keyboard. Not the same as the gateway's hourly TICK. |
