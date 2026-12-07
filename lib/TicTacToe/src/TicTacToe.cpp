@@ -7,11 +7,13 @@ namespace ttt {
 
 using neuroevo::Rng;
 
+// The 8 lines of three cells: 3 rows, 3 columns, 2 diagonals.
 static const int8_t kWinLines[8][3] = {
     {0, 1, 2}, {3, 4, 5}, {6, 7, 8}, {0, 3, 6}, {1, 4, 7}, {2, 5, 8}, {0, 4, 8}, {2, 4, 6}};
 
 Status status(const int8_t* b) {
     for (int i = 0; i < 8; i++) {
+        // s = sum of the line: +3 means three X, -3 three O
         int s = b[kWinLines[i][0]] + b[kWinLines[i][1]] + b[kWinLines[i][2]];
         if (s == 3) return kXWins;
         if (s == -3) return kOWins;
@@ -21,6 +23,7 @@ Status status(const int8_t* b) {
     return kDraw;
 }
 
+// Reads the board as a base-3 number: empty = 0, X = 1, O = 2 per cell.
 int boardCode(const int8_t* b) {
     int k = 0;
     for (int i = 0; i < 9; i++) k = k * 3 + (b[i] == 0 ? 0 : (b[i] == 1 ? 1 : 2));
@@ -29,8 +32,12 @@ int boardCode(const int8_t* b) {
 
 // ---------------------------------------------------------------------------
 // Solver: memoised negamax over all 3^9 codes (unreachable ones stay unused).
+// Negamax is the classic game solver: my best result is minus my opponent's
+// best result after my move, tried for every move. Memoised = each board's
+// answer is stored in c.solved the first time and reused after that.
+// k = board code, v = value (+1 win, 0 draw, -1 loss), r = value of one move.
 
-static constexpr int8_t kUnsolved = 127;
+static constexpr int8_t kUnsolved = 127;   // marks "not worked out yet"
 
 static int8_t solve(Context& c, int8_t* b, int player) {
     int k = boardCode(b);
@@ -61,7 +68,8 @@ void setup(Context& c) {
     c.phase = 1;
 }
 
-// All moves that keep the best achievable result for `player`.
+// All moves that keep the best achievable result for `player` (what the
+// perfect player picks from). vals = each move's value, -9 = cell taken.
 static int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
     int vals[9];
     int best = -2;
@@ -84,8 +92,8 @@ static int perfectMoves(Context& c, int8_t* b, int player, int8_t* mv) {
 
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     uint8_t active[9];   // inputs that are 1: j for my piece on j, 9 + j for the opponent's
-    int na = 0;
-    uint32_t empty = 0;
+    int na = 0;          // number of active inputs
+    uint32_t empty = 0;  // bit j set = cell j is empty
     for (int j = 0; j < 9; j++) {
         if (b[j] == player) active[na++] = j;
         else if (b[j] == -player) active[na++] = 9 + j;
@@ -94,7 +102,7 @@ int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     int32_t out[9];
     Net::forwardBinary(g, active, na, out, empty);   // occupied squares are not computed
     int32_t best = INT32_MIN;
-    int n = 0;
+    int n = 0;   // how many moves tie for best so far
     for (int o = 0; o < 9; o++) {
         if (!(empty & (1u << o))) continue;
         if (out[o] > best) { best = out[o]; n = 0; mv[n++] = o; }
@@ -111,7 +119,7 @@ int8_t netPickMove(const Genome& g, const int8_t* b, int player, Rng& rng) {
 }
 
 int8_t randomPickMove(const int8_t* b, Rng& rng) {
-    int8_t e[9];
+    int8_t e[9];   // the empty cells
     int n = 0;
     for (int i = 0; i < 9; i++)
         if (b[i] == 0) e[n++] = i;
@@ -145,10 +153,14 @@ int8_t perfectPickMove(Context& c, const int8_t* board, int player, Rng& rng) {
 // ---------------------------------------------------------------------------
 // Exact fitness
 
+// Probabilities are counted in whole numbers: kUnit (2^24) stands for 100 %.
+// No floating point, and the same result on every chip.
 static constexpr uint32_t kUnit = 1u << 24;
 
 // Probability mass (out of w) of games the network loses to a perfect player
 // that picks uniformly among its optimal moves; network ties branch uniformly too.
+// "Mass" = share of all games. w is the share that reached this board; it is
+// split evenly over the n moves (wc each), and the losing shares are added up.
 static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, bool netFirst, uint32_t w) {
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
@@ -178,8 +190,8 @@ static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, boo
 
 int defenceScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
-    uint32_t l1 = lossMass(g, c, b, 1, true, kUnit);
-    uint32_t l2 = lossMass(g, c, b, 1, false, kUnit);
+    uint32_t l1 = lossMass(g, c, b, 1, true, kUnit);    // network plays X
+    uint32_t l2 = lossMass(g, c, b, 1, false, kUnit);   // network plays O
     uint32_t lost = (uint32_t)(((uint64_t)(l1 + l2) * kDefenceScale) >> 25);   // / (2 * kUnit)
     return kDefenceScale - (int)lost;
 }
@@ -215,14 +227,15 @@ static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool net
 int randomScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
     int total = 0;
-    for (int side = 0; side < 2; side++) {
-        memset(c.dpMemo, 0xff, sizeof(c.dpMemo));   // every entry = -1
+    for (int side = 0; side < 2; side++) {   // side 0: network plays X, side 1: O
+        memset(c.dpMemo, 0xff, sizeof(c.dpMemo));   // every entry = -1, "not worked out yet"
         total += randomDp(g, c, b, 1, side == 0);
     }
     return total / 2;
 }
 
-// Phase 2 adds 0..1000 for attack on top of 0..10000 for defence, so defence
+// The curriculum: phase 1 scores defence only (learn not to lose). Phase 2
+// adds 0..1000 for attack on top of 0..10000 for defence, so defence
 // stays weighted about 10x and is not traded away.
 int32_t fitness(const Genome& g, void* ctx) {
     Context& c = *(Context*)ctx;

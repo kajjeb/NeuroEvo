@@ -12,6 +12,15 @@ namespace neuroevo {
 // parents and children together. On equal fitness a child beats a parent,
 // so the search can drift across flat regions instead of freezing.
 //
+// Words: MU (the Greek letter mu) = number of parents kept, 8 by default.
+// LAMBDA (lambda) = number of children made per generation, 32 by default.
+// "(mu + lambda)" is the textbook name: parents and children compete together.
+// "Elitist" = the best genome is never lost, only replaced by a better one.
+// Generation = one round of make children, score them, keep the best.
+// Champion = the best genome so far (parent 0).
+//
+// Evolution<N, MU, LAMBDA> is a template: N is the genome size (Mlp's kParams).
+//
 // The engine knows nothing about the task. Fitness is a callback; anything it
 // needs (solved tables, scenarios, curriculum phase) travels in `ctx`.
 template <size_t N, int MU = 8, int LAMBDA = 32>
@@ -20,6 +29,7 @@ public:
     using G = Genome<N>;
     using FitnessFn = int32_t (*)(const G&, void* ctx);
     using InitFn = void (*)(G&, Rng&, void* ctx);   // random start for one genome
+    // Not the gateway's hourly TICK: just a "let the firmware breathe" call.
     using TickFn = void (*)(void* ctx);              // called between evaluations (keyboard, watchdog)
     // Scores children[0..count) by setting each one's fitness, e.g. spread over
     // two cores. Every child must get the score the fitness callback would give.
@@ -80,7 +90,8 @@ public:
         }
         for (int i = 0; i < MU; i++) pool_[LAMBDA + i] = parents_[i];
 
-        // Stable sort of indices; children come first so they win ties.
+        // Stable sort of indices (idx) instead of moving whole genomes; children
+        // come first in the pool so they win ties.
         int idx[LAMBDA + MU];
         for (int i = 0; i < LAMBDA + MU; i++) idx[i] = i;
         for (int i = 1; i < LAMBDA + MU; i++) {
@@ -116,8 +127,9 @@ private:
         }
     }
 
+    // Names ending in _ are this class's private variables.
     FitnessFn fitness_;
-    void* ctx_;
+    void* ctx_;          // the application's data, handed back to fitness_ untouched
     Rng& rng_;
     InitFn init_;
     TickFn tick_ = nullptr;
@@ -125,10 +137,10 @@ private:
     void* batchUser_ = nullptr;
     const MutationConfig* mutation_ = &defaultMutation();
 
-    G parents_[MU];
-    G pool_[LAMBDA + MU];
-    uint32_t gens_ = 0;
-    uint32_t lastImproveGen_ = 0;
+    G parents_[MU];         // sorted best first: parents_[0] is the champion
+    G pool_[LAMBDA + MU];   // scratch: this generation's children, then the parents, for sorting
+    uint32_t gens_ = 0;     // generations run so far
+    uint32_t lastImproveGen_ = 0;   // generation of the last champion improvement (for the stall count)
     int32_t bestEver_ = 0;
 };
 

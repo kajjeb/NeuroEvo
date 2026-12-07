@@ -5,7 +5,8 @@
 namespace neuroevo {
 namespace detail {
 
-// FNV-1a: tiny and good enough to catch truncated or half-written records.
+// FNV-1a (Fowler-Noll-Vo, a well-known recipe; the two big numbers are its
+// published constants): tiny and good enough to catch truncated or half-written records.
 uint32_t checksum(const void* a, size_t na, const void* b, size_t nb) {
     uint32_t h = 2166136261u;
     const uint8_t* p = (const uint8_t*)a;

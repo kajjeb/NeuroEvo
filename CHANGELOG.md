@@ -10,6 +10,7 @@ Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the origi
 
 ### 0: engine and Cardputer trainer (`src/cardputer_ttt`)
 - 0.0.0  2026-12-06  cardputer_ttt: first numbered version. Library engine, two-core training (C key), -O2 build, champion saved at once on the phase change, timing keys T and D. Version shown in the screen header and on serial at boot.
+- 0.0.1  2026-12-06  cardputer_ttt: M5Cardputer library at 1.1.1 or newer (finds the Cardputer ADV keyboard), and each build also writes `launcher/NeuroEvo-TTT-<version>.bin` for installing from M5Launcher's SD menu (NeuroEvo #16). Game and training unchanged.
 
 ### 1: Tic-Tac-Toe gateway (`src/gateway`)
 - 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
@@ -50,5 +51,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-05  NeuroEvo #6  `[trainer]` Build with -O2 for real (the framework's -Os was winning): about 5 generations/s in phase 2.
 - 2026-12-05  NeuroEvo #7  `[engine]` Two-core training skipped on single-core chips; no hand-written assembly recorded as a rule.
 - 2026-12-06  NeuroEvo #9  `[docs]` Project 3 NDT plan: S3 N16R8 prototype, then CoreP4X, plus the NeuroEvo vs CNN comparison.
+- 2026-12-06  NeuroEvo #16  `[docs]` M5Launcher: each Cardputer build also writes `launcher/NeuroEvo-TTT-<version>.bin` for the SD card; install steps in COMMANDS.md.
+- 2026-12-06  NeuroEvo #17  `[trainer]` cardputer_ttt version 0.0.1 for the PR 16 build changes.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
