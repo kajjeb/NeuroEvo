@@ -3,7 +3,13 @@
 namespace tttnode {
 
 NodeTrainer::NodeTrainer(neuroevo::Storage& storage, uint32_t seed)
-    : storage_(storage), rng_(seed), playRng_(seed ^ 0x9E3779B9u), evo_(ttt::fitness, &ctx_, rng_, ttt::randomInit) {}
+    : storage_(storage), rng_(seed), playRng_(seed ^ 0x9E3779B9u), evo_(ttt::fitness, &ctx_, rng_, ttt::randomInit) {
+    // Stall-breaker A (bigger mutation steps once the champion has not improved
+    // for 10000 generations), the Cardputer trainer's default since PR 24.
+    neuroevo::StallConfig stall;
+    stall.mode = neuroevo::StallMode::kBigSteps;
+    evo_.setStall(stall);
+}
 
 bool NodeTrainer::begin() {
     ttt::setup(ctx_);

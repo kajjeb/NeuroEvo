@@ -52,7 +52,7 @@ NeuroEvo/               repository root
 ### Step 0: engine (done)
 - [x] Cardputer sketch trains to about 4-10 percent loss against a perfect player and about 87-93 percent expected score against random (simulated; about 1.4 generations/s on the device).
 - [x] Engine extracted into `lib/NeuroEvo/` (Tic-Tac-Toe rules and fitness in `lib/TicTacToe/`).
-- [x] Native tests pass on the PC: 72 in all after step 1c (engine 13, Tic-Tac-Toe 11, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 17, player node 6).
+- [x] Native tests pass on the PC: 76 in all after step 1c (engine 17, Tic-Tac-Toe 11, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 17, player node 6).
 - [x] `src/cardputer_ttt/` is bit-identical to the sketch for a given seed.
 - [x] Runs on the Cardputer at about 7.4 generations/s in phase 1 (defence) and about 2.5 in phase 2 (the sketch did about 1.4). Screen layout correct with `DISPLAY_ROTATION` 0. Keys: W train/watch, B benchmark, S save, R R reset.
 - [x] Champion saved to NVS (namespace `ttt_v4`) at most every 30 s after an improvement and at once on the phase change; a v3 sketch champion is imported on first boot.

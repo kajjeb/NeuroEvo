@@ -4,7 +4,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 
 ## How it works
 
-- **Training** (`lib/TttNode/NodeTrainer`): the same engine and two-phase curriculum as the Cardputer trainer: defence against perfect play first, then the score against a random player is added. The champion is saved in flash (NVS namespace `ttt_node`, data version 4) at most every 30 s after an improvement, and at once on the phase change. A rebooted node resumes where it was.
+- **Training** (`lib/TttNode/NodeTrainer`): the same engine and two-phase curriculum as the Cardputer trainer: defence against perfect play first, then the score against a random player is added. The champion is saved in flash (NVS namespace `ttt_node`, data version 4) at most every 30 s after an improvement, and at once on the phase change. A rebooted node resumes where it was. Stall-breaker A (bigger mutation steps after 10000 generations without improvement) is on, as in the Cardputer trainer.
 - **Link** (`lib/TttLink/NodeLink`, written in step b): at boot the node broadcasts its status, trying channels 1 to 13 until the gateway answers, and remembers the channel that worked. It reports status every 30 s while training.
 - **Playing**: the gateway's ModeCommand(play) pauses training; each move request is answered with the champion's move. Taken cells are never picked. ModeCommand(train) resumes training and carries the tournament result.
 - **Answering while training**: the radio is checked between two fitness evaluations (a few ms apart), not only between generations, so a move request or the switch to play never waits for a whole generation.
@@ -31,7 +31,7 @@ Every 10 s a `[train]` line shows the generation, phase, fitness, speed and free
 
 - [ ] `pio run -e node -t upload` on each SuperMini (hold BOOT while plugging in if the upload does not start). Boot log: `[boot] node 1.3.0`.
 - [ ] Name them: `name Vegeta` on one, `name Goku` on the other.
-- [ ] Gateway (`gateway_headless` on the N16R8, or `gateway_cardputer`): both nodes join as players 1 and 2, `[status]` lines every 30 s.
+- [ ] Gateway (`gateway_headless` on the N16R8, or `gateway_cardputer` installed on the Cardputer from M5Launcher, file `launcher/NeuroEvo-GW-1.2.0.bin`): both nodes join as players 1 and 2, `[status]` lines every 30 s.
 - [ ] `t` on the gateway: a tournament completes, no `[referee]` lines, no forfeits; each node logs `[tournament n]` with its result.
 - [ ] Training speed (`[train]` gens/s) and free heap on the SuperMini, phase 1 and phase 2.
 - [ ] Unplug one node and plug it back in: it rejoins the same player slot and resumes its champion.

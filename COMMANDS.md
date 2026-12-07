@@ -2,8 +2,6 @@
 
 PlatformIO commands to test, build, flash and watch each firmware. Run them in the repository root (the VS Code terminal opens there). The same commands work on the Windows PC and on the Steam Deck (inside the Distrobox box).
 
-Envs marked **(PR 11)** exist only on branch `step1b-gateway-espnow` until PR 11 merges into main.
-
 ## Common commands
 ```
 pio run -e ENV                      # build only
@@ -38,20 +36,25 @@ If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
 pio run -e cardputer_ttt -t upload --upload-port $P
 pio device monitor -e cardputer_ttt --port $P
+# as the gateway, installed from M5Launcher (see below): build, copy launcher/NeuroEvo-GW-<version>.bin to the SD card
+pio run -e gateway_cardputer
+pio device monitor -e gateway_cardputer --port $P
 ```
 
 **SuperMini node 1B88**
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
-pio run -e fake_node -t upload --upload-port $P   # (PR 11)
-pio device monitor -e fake_node --port $P
+pio run -e node -t upload --upload-port $P        # player node (step 1c)
+pio device monitor -e node --port $P
+# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
 ```
 
 **SuperMini node 1024**
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
-pio run -e fake_node -t upload --upload-port $P   # (PR 11)
-pio device monitor -e fake_node --port $P
+pio run -e node -t upload --upload-port $P        # player node (step 1c)
+pio device monitor -e node --port $P
+# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
 ```
 
 **Read a board's chip, flash, PSRAM and MAC** (with `P` set as above):
@@ -69,7 +72,7 @@ pio test -e native                  # all PC tests (VS Code: the flask "Test" bu
 pio test -e native -f test_link     # one test folder only
 pio test -e native -v               # also show the tests' printed output
 ```
-Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`.
+Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`, `test_gateway_link`, `test_node`.
 
 `native` is the default environment. A plain `pio run` (the VS Code Build button) only builds the placeholder in `src/native/`; it does not run the tests.
 
@@ -77,8 +80,8 @@ Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_lin
 Shows up as COM22 on the Windows PC.
 ```
 pio run -e cardputer_ttt -t upload      # Tic-Tac-Toe trainer (keys: W train/watch, B benchmark, S save, R R reset)
-pio run -e gateway_cardputer -t upload  # (PR 11) headless gateway on the Cardputer, serial only, for testing
-pio run -e fake_node -t upload          # (PR 11) stand-in player node; runs on any ESP32-S3
+pio run -e gateway_cardputer -t upload  # headless gateway on the Cardputer, serial only, for testing
+pio run -e fake_node -t upload          # stand-in player node; runs on any ESP32-S3
 pio device monitor -e cardputer_ttt     # serial log ([mem] line every 10 s)
 ```
 
@@ -101,27 +104,30 @@ On the Cardputer ADV, Launcher's keys are: `;` up, `.` down, `,` left, `/` right
 
 **Updating.** Installing again adds a second copy if there is room. Delete the old one in Launcher's app list first (select it, then Delete), or pick "Use <slot> partition" when Launcher asks where to put it.
 
+**The gateway on the Cardputer.** `pio run -e gateway_cardputer` writes `launcher/NeuroEvo-GW-<version>.bin` the same way. Install it like the trainer. It keeps no data of its own in NVS, so the trainer's champion is untouched.
+
 **Do not flash over USB while Launcher is on the Cardputer.** `pio run -e cardputer_ttt -t upload` writes our own bootloader and partition table, which removes Launcher and every installed app (the NVS data stays). `-t erase` wipes everything, NVS included. To go back to Launcher after a USB flash, reinstall it from M5Burner or https://bmorcelli.github.io/Launcher/.
 
 ## ESP32-S3 N16R8 gateway
 Plug into the port labelled **USB** (not COM/UART): serial runs over the native USB port.
 ```
 pio run -e gateway -t upload            # gateway with 2.8" ILI9341 screen and XPT2046 touch
-pio run -e gateway_headless -t upload   # (PR 11) same gateway without a screen: everything on serial
+pio run -e gateway_headless -t upload   # same gateway without a screen: everything on serial
 pio device monitor -e gateway
 ```
 The firmware prints the flash and PSRAM sizes at boot. Touch calibration is saved in NVS, so `-t erase` makes it ask again.
 
 ## ESP32-S3 SuperMini player nodes
-The real node firmware (env `node`, folder `src/node/`) comes in step 1c. Until then, flash the stand-in node:
+The node firmware (env `node`, folder `src/node/`) trains its own network and plays for the gateway. On its serial: `s` status, `save`, `name Vegeta`, `reset` (twice). Details: `doc/player-node.md`.
 ```
-pio run -e fake_node -t upload --upload-port PORT   # (PR 11)
-pio device monitor -e fake_node --port PORT
+pio run -e node -t upload --upload-port PORT
+pio device monitor -e node --port PORT
+pio run -e fake_node -t upload --upload-port PORT   # stand-in player instead (heuristic moves, no network)
 ```
 With two nodes and a gateway plugged in, name the port every time (see "Choosing the port").
 
 ## Before a pull request
 ```
 pio test -e native
-pio run -e cardputer_ttt -e gateway     # build several envs in one go
+pio run -e cardputer_ttt -e gateway -e gateway_cardputer -e node -e fake_node   # build several envs in one go
 ```
