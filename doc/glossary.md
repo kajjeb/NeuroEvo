@@ -213,3 +213,14 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | native | The PlatformIO environment that builds for the PC instead of an ESP32. |
 | Unity | The small C test library PlatformIO uses. `TEST_ASSERT_...` checks one thing. |
 | mock | A fake stand-in for hardware (Arduino, M5Cardputer, Preferences), so code written for the board compiles on the PC. |
+
+## Boards and tools (doc/hardware.md)
+
+| Name | Meaning |
+|---|---|
+| MAC address | *Media Access Control* address: the six-byte hardware network address burned into each board, e.g. `8c:45:98:0c:1b:88`. ESP-NOW uses it to address a board. Its last 4 hex digits are the board's sticker label. |
+| esptool | Espressif's tool for flashing and reading ESP32 chips. `flash_id` reports chip, flash size, PSRAM and MAC. PlatformIO ships it as `tool-esptoolpy`. |
+| PSRAM | *Pseudo-static RAM*: extra RAM next to the chip, larger and slower than the built-in RAM. |
+| QFN56 | The chip's package: a square 56-pin chip with no legs. |
+| `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
+| `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
