@@ -1,0 +1,6 @@
+{
+  "name": "GatewaySound",
+  "version": "0.1.0",
+  "description": "Gateway voice clips: WAV header reader and a play-one-after-another queue; hardware-free",
+  "dependencies": {}
+}

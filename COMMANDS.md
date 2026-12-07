@@ -32,7 +32,7 @@ pio test -e native                  # all PC tests (VS Code: the flask "Test" bu
 pio test -e native -f test_link     # one test folder only
 pio test -e native -v               # also show the tests' printed output
 ```
-Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`.
+Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`, `test_gateway_link`, `test_gateway_sound`.
 
 `native` is the default environment. A plain `pio run` (the VS Code Build button) only builds the placeholder in `src/native/`; it does not run the tests.
 
@@ -74,6 +74,7 @@ pio run -e gateway_headless -t upload   # (PR 11) same gateway without a screen:
 pio device monitor -e gateway
 ```
 The firmware prints the flash and PSRAM sizes at boot. Touch calibration is saved in NVS, so `-t erase` makes it ask again.
+Sound: on the serial monitor, `a` plays the arrival clip and `m` turns sound on/off. Wiring and making clips: `doc/gateway-sound.md`.
 
 ## ESP32-S3 SuperMini player nodes
 The real node firmware (env `node`, folder `src/node/`) comes in step 1c. Until then, flash the stand-in node:

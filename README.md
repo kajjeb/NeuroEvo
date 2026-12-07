@@ -32,12 +32,14 @@ NeuroEvo/               repository root
   lib/TttGateway/src/   gateway side of the protocol: discovery, tournaments, refereeing (hardware-free)
   lib/GatewayUi/src/    gateway screen: referee state, board layout and drawing, touch mapping (hardware-free)
   lib/EspNowRadio/src/  the radio interface over ESP-NOW (ESP32 only)
-  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
+  lib/GatewaySound/src/ gateway voice clips: WAV reader and clip queue (hardware-free)
+  data/sounds/          voice clips built into the gateway firmware
+  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md, gateway-sound.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
   src/cardputer_ttt/    Cardputer trainer firmware on the library
   src/gateway/          N16R8 gateway firmware (one firmware per board type; src/node/ comes in step 1c)
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
-  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link
+  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_gateway_sound
   test/mocks/           PC stand-ins for Arduino (incl. ESP, Serial), M5Cardputer and Preferences
   reference/
     TicTacToe_ANN_M5StackV3_learning.ino    the working Cardputer sketch
@@ -48,7 +50,7 @@ NeuroEvo/               repository root
 ### Step 0: engine (done)
 - [x] Cardputer sketch trains to about 4-10 percent loss against a perfect player and about 87-93 percent expected score against random (simulated; about 1.4 generations/s on the device).
 - [x] Engine extracted into `lib/NeuroEvo/` (Tic-Tac-Toe rules and fitness in `lib/TicTacToe/`).
-- [x] Native tests pass on the PC: 65 in all after step 1b (engine 13, Tic-Tac-Toe 11, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 16).
+- [x] Native tests pass on the PC: 74 in all after the step f arrival sound (engine 13, Tic-Tac-Toe 11, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 16, gateway sound 9).
 - [x] `src/cardputer_ttt/` is bit-identical to the sketch for a given seed.
 - [x] Runs on the Cardputer at about 7.4 generations/s in phase 1 (defence) and about 2.5 in phase 2 (the sketch did about 1.4). Screen layout correct with `DISPLAY_ROTATION` 0. Keys: W train/watch, B benchmark, S save, R R reset.
 - [x] Champion saved to NVS (namespace `ttt_v4`) at most every 30 s after an improvement and at once on the phase change; a v3 sketch champion is imported on first boot.
@@ -66,6 +68,7 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [ ] c. Two SuperMini player nodes running the NeuroEvo library.
 - [ ] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries).
 - [ ] e. Nodes keep learning between games.
+- [ ] f. Arrival announcement written (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Placeholder clip until Karl's recording; not yet checked on the board.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a BobNet journal entry). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
 - [ ] g. "Intranet café" results site: free backend (Render, Railway or Supabase) plus a GitHub Pages front end. Idea: the gateway commits each issue straight to GitHub Pages (as microcontroland does), which may make the backend unnecessary.
 

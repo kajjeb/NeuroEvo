@@ -10,13 +10,15 @@
 // Serial (115200) logs everything and takes one-letter commands; send h.
 // Without player nodes, `l` adds stand-in players that run inside the
 // gateway (StandIns.h); src/fake_node is a stand-in for a spare board.
+// Step f (first part): a voice clip plays when a new node joins (Sound.h).
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.6.0"
 
 #include <Arduino.h>
 #include <Gateway.h>
+#include <GatewaySound.h>
 #include <GatewayUi.h>
 #include <TicTacToe.h>
 #if __has_include(<esp_random.h>)
@@ -25,10 +27,13 @@
 
 #include "Config.h"
 #include "Screen.h"
+#include "Sound.h"
 #include "StandIns.h"
 
 static GatewayRadio radio;               // ESP-NOW plus the stand-in players (StandIns.h)
 static tttgw::Gateway* gw = nullptr;     // gw = the gateway logic (lib/TttGateway), made in setup()
+static sound::GatewaySpeaker speaker;    // the speaker picked by GW_SOUND (Sound.h)
+static gwsound::Announcer announcer(speaker);   // plays the clips one after another
 static const uint16_t kGameChoices[] = {6, 20, 100};   // games per tournament, cycled with g
 
 static const char* macText(const tttlink::Mac& m) {
@@ -53,6 +58,9 @@ class Log : public tttgw::Events {
 public:
     void nodeJoined(int slot, const tttgw::Node& n) override {
         Serial.printf("[node] %s joined as player %d (%s)\n", n.name, slot + 1, macText(n.mac));
+        // "A legendary Champion has entered the arena!" Only for a new node: one
+        // that reboots keeps its slot and is not announced again.
+        announcer.play(gwsound::Clip::Arrival);
         screen::drawAll(gw->match(), extras());
     }
     void nodeRefused(const tttlink::Mac& mac) override {
@@ -125,6 +133,7 @@ static Log events;
 static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  g games per tournament   s status   h help");
+    Serial.println("          a play the arrival clip    m sound on/off");
 }
 
 static void printStatus() {
@@ -170,10 +179,33 @@ static void handleCommand(char c) {
             Serial.printf("[gateway] %u games per tournament\n", s.games);
             break;
         }
+        case 'a':
+            if (!announcer.play(gwsound::Clip::Arrival)) Serial.println("[sound] not queued: muted or queue full");
+            break;
+        case 'm':
+            announcer.setMuted(!announcer.muted());
+            Serial.printf("[sound] %s\n", announcer.muted() ? "off" : "on");
+            break;
         case 's': printStatus(); break;
         case 'h': case '?': printHelp(); break;
         default: break;
     }
+}
+
+// Starts the speaker and says on serial what it found.
+static void startSound() {
+    if (GW_SOUND == 0) {
+        Serial.println("[boot] sound off (GW_SOUND=0)");
+        return;
+    }
+    gwsound::WavInfo w;
+    if (!sound::clipWav(gwsound::Clip::Arrival, w)) {
+        Serial.println("[boot] sound: arrival clip is not a 16-bit PCM WAV; it will not play");
+    } else {
+        Serial.printf("[boot] sound: arrival clip %lu ms, %lu Hz, %s\n", (unsigned long)w.durationMs(),
+                      (unsigned long)w.sampleRate, w.channels == 1 ? "mono" : "stereo");
+    }
+    if (!speaker.begin(GW_VOLUME)) Serial.println("[boot] sound: speaker failed to start");
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +216,7 @@ void setup() {
     while (!Serial && millis() - t0 < 1500) delay(10);   // give the USB serial a moment to open
     Serial.println("[boot] gateway " FW_VERSION);
     screen::begin();
+    startSound();
 
     if (!radio.begin(GW_CHANNEL)) Serial.println("[boot] ESP-NOW failed to start");
     radio.setGatewayMac(EspNowRadio::ownMac());
@@ -208,6 +241,7 @@ void loop() {
     while (radio.receive(f)) gw->onReceive(f.peer, f.data, f.len, now);
     radio.pollStandIns(now);
     gw->poll(now);
+    announcer.poll();
 
     while (Serial.available()) handleCommand((char)Serial.read());
     switch (screen::pollTap(now)) {

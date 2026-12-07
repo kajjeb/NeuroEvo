@@ -15,6 +15,7 @@ Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the origi
 ### 1: Tic-Tac-Toe gateway (`src/gateway`)
 - 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
 - 1.2.0  2026-12-06  gateway: step b, ESP-NOW. Nodes found by broadcast, tournament every hour (or `t` on serial), each move refereed and acked with the result and next turn, fuller end-of-game and end-of-tournament messages, 3 missed games in a row stop a tournament. New `gateway_headless` build (serial only), stand-in players inside the gateway (`l`), serial commands. The DEMO and TOUCH players of 1.1.0 are replaced by the stand-ins (NEW starts a tournament, MODE adds a stand-in). Not yet checked on the board.
+- 1.6.0  2026-12-07  gateway: step f begins. A voice clip plays when a new node joins (not when a node reboots): MAX98357A I2S amplifier on GPIO 4/5/6 on the N16R8, the Cardputer's own speaker in `gateway_cardputer`. Clip built into the firmware from `data/sounds/arrival_ttt.wav` (placeholder fanfare until Karl's recording). Serial `a` plays it, `m` mutes. Not yet checked on the board.
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
 
 ## Project history
