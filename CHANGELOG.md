@@ -54,5 +54,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-06  NeuroEvo #9  `[docs]` Project 3 NDT plan: S3 N16R8 prototype, then CoreP4X, plus the NeuroEvo vs CNN comparison.
 - 2026-12-06  NeuroEvo #16  `[docs]` M5Launcher: each Cardputer build also writes `launcher/NeuroEvo-TTT-<version>.bin` for the SD card; install steps in COMMANDS.md.
 - 2026-12-06  NeuroEvo #17  `[trainer]` cardputer_ttt version 0.0.1 for the PR 16 build changes.
+- 2026-12-07  NeuroEvo #23  `[trainer]` Battery level in the Cardputer header after the version (cardputer_ttt 0.0.2).
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
