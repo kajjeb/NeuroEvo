@@ -33,6 +33,7 @@ files also explain their own names in comments, so you can read either.
 | `S` | seconds (`uptimeS`) |
 | `Kb` | kilobytes (`freeHeapKb`) |
 | `Pct` | percent |
+| `Mv` / `mV` | millivolts, 1/1000 of a volt (`batteryMv = 3900` is 3.9 V) |
 | `10` at the end, like `gensRate10` | the value times 10, so one decimal can be shown without floating point. `gensRate10 = 25` means 2.5 generations per second. |
 | `Permille` | per thousand (1/1000). 5 permille = 0.5 percent. |
 
@@ -156,6 +157,11 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | semaphore (`xSemaphoreTake`/`Give`) | A FreeRTOS signal between the two cores: one waits until the other gives. |
 | task, `xTaskCreatePinnedToCore` | A FreeRTOS thread, here pinned to core 0 to score children while core 1 does the same. |
 | heap, `getMinFreeHeap` | Free RAM now, and the lowest it has been since boot. |
+| `batteryPct`, `batteryMv`, `updateBattery` | Battery level in percent and voltage in millivolts, read by `updateBattery` at most every 10 s (`kBatteryReadMs`). |
+| ADC | Analog-to-digital converter: turns a voltage on a pin into a number. The Cardputer reads its battery voltage this way. |
+| `M5.Power` | M5Unified's power helper. `getBatteryLevel()` gives 0..100 % (negative = no reading), `getBatteryVoltage()` gives mV. |
+| `BAT 87%`, `BAT --` | Battery shown in the header after the version. `--` = no reading. On USB power it reads high: the board cannot tell charging from full. |
+| `PH1`, `PH2` | Training phase 1 (defence) or 2 (attack), shortened in the header so the battery fits. |
 | stack high-water mark | How much of a task's stack was never used. |
 
 ## ESP-NOW messages (lib/TttLink)

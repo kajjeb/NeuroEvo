@@ -15,7 +15,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware. Not kDataVersion, which is the saved format.
-#define FW_VERSION "0.0.1"
+#define FW_VERSION "0.0.2"
 
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -48,6 +48,7 @@ static const uint32_t kSaveMinIntervalMs = 30000;   // at most one automatic fla
 static const uint32_t kPanelRefreshMs = 500;   // training screen redraw
 static const uint32_t kWatchMoveMs = 450;      // pause between moves in WATCH mode
 static const uint32_t kWatchEndMs = 1400;      // pause on the final board
+static const uint32_t kBatteryReadMs = 10000;  // battery changes slowly: read it every 10 s, not every redraw
 static const int kBenchGamesPerSide = 100;     // benchmark: games as X, then as O, per opponent
 
 static ttt::Context ctx;   // ctx = context: solved table and DP scratch, about 59 KB
@@ -387,6 +388,38 @@ static void runDualProfile() {
 }
 
 // ---------------------------------------------------------------------------
+// Battery
+//
+// The Cardputer (and ADV) measures its battery through a voltage divider on an
+// ADC pin (ADC = analog-to-digital converter: turns a voltage into a number).
+// M5Unified's Power class reads it: getBatteryVoltage() in mV (millivolts),
+// getBatteryLevel() as 0..100 %, worked out from the voltage (about 3.3 V = 0 %,
+// 4.15 V = 100 %), or a negative number when there is no reading.
+// The board has no charger status line, so "charging" cannot be shown; while USB
+// is plugged in the voltage rises and the level reads high (often 100 %).
+
+static int32_t batteryPct = -1;    // last level, -1 = not read yet / no reading
+static int32_t batteryMv = 0;      // last voltage in millivolts
+static uint32_t batteryReadMs = 0; // when it was last read
+
+// Reads the battery at most every kBatteryReadMs; cheap to call on every redraw.
+static void updateBattery(bool force = false) {
+    uint32_t now = millis();
+    if (!force && batteryReadMs != 0 && now - batteryReadMs < kBatteryReadMs) return;
+    batteryReadMs = now;
+    batteryPct = M5.Power.getBatteryLevel();
+    batteryMv = M5.Power.getBatteryVoltage();
+}
+
+// Writes the battery as text, e.g. "BAT 87%", or "BAT --" when there is no reading.
+static const char* batteryText() {
+    static char buf[12];
+    if (batteryPct < 0) snprintf(buf, sizeof buf, "BAT --");
+    else snprintf(buf, sizeof buf, "BAT %d%%", (int)batteryPct);
+    return buf;
+}
+
+// ---------------------------------------------------------------------------
 // Display
 
 static void setStatus(const char* msg) {
@@ -416,7 +449,11 @@ static void drawTrainPanel() {
     int rs = ttt::randomScore(champ, ctx);    // vs the random player, 0..1000
     int loss = ttt::kDefenceScale - mm;       // in 1/100 of a percent
 
-    drawLine(5, 5, ORANGE, "%s  v" FW_VERSION, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
+    updateBattery();
+    // Header: mode, firmware version, then battery. "PH" = phase, kept short so
+    // everything fits the 39 characters of one line.
+    drawLine(5, 5, ORANGE, "TRAIN PH%d %s  v" FW_VERSION "  %s", ctx.phase,
+             ctx.phase == 1 ? "DEFENCE" : "ATTACK", batteryText());
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
     drawLine(5, 22, CYAN, "GEN   : %lu", (unsigned long)evo.generations());
     drawLine(5, 33, CYAN, "SPEED : %lu.%lu gens/s  %s", (unsigned long)(gensRate10 / 10),
@@ -640,11 +677,12 @@ static void logMemory() {
     uint32_t now = millis();
     if (lastLogMs != 0 && now - lastLogMs < 10000) return;
     lastLogMs = now;
-    Serial.printf("[mem] gen %lu  %lu.%lu gens/s on %d core(s)  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu\n",
+    Serial.printf("[mem] gen %lu  %lu.%lu gens/s on %d core(s)  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu  battery %ld%% %ld mV\n",
                   (unsigned long)evo.generations(), (unsigned long)(gensRate10 / 10),
                   (unsigned long)(gensRate10 % 10), dualOn ? 2 : 1, (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)ESP.getMinFreeHeap(), (unsigned long)ESP.getMaxAllocHeap(),
-                  (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL),
+                  (long)batteryPct, (long)batteryMv);
 }
 
 void setup() {
@@ -652,10 +690,12 @@ void setup() {
     M5Cardputer.begin(cfg, true);
     Serial.begin(115200);   // USB serial (CDC on boot); not left to M5Unified
     Serial.println("[boot] cardputer_ttt " FW_VERSION);
+    updateBattery(true);
+    Serial.printf("[boot] battery %ld%%  %ld mV\n", (long)batteryPct, (long)batteryMv);
     M5Cardputer.Display.setRotation(DISPLAY_ROTATION);
     M5Cardputer.Display.fillScreen(BLACK);
     M5Cardputer.Display.setTextSize(1);
-    drawLine(5, 5, ORANGE, "Solving minimax table...  v" FW_VERSION);
+    drawLine(5, 5, ORANGE, "Solving minimax...  v" FW_VERSION "  %s", batteryText());
 
     rng.reseed(esp_random());
     ttt::setup(ctx);

@@ -11,6 +11,7 @@ Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the origi
 ### 0: engine and Cardputer trainer (`src/cardputer_ttt`)
 - 0.0.0  2026-12-06  cardputer_ttt: first numbered version. Library engine, two-core training (C key), -O2 build, champion saved at once on the phase change, timing keys T and D. Version shown in the screen header and on serial at boot.
 - 0.0.1  2026-12-06  cardputer_ttt: M5Cardputer library at 1.1.1 or newer (finds the Cardputer ADV keyboard), and each build also writes `launcher/NeuroEvo-TTT-<version>.bin` for installing from M5Launcher's SD menu (NeuroEvo #16). Game and training unchanged.
+- 0.0.2  2026-12-07  cardputer_ttt: battery level after the version in the screen header (`BAT 87%`, read every 10 s), also on serial at boot and in each `[mem]` line. Header shortened to `TRAIN PH1 DEFENCE` so it fits. Game and training unchanged.
 
 ### 1: Tic-Tac-Toe gateway (`src/gateway`)
 - 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
