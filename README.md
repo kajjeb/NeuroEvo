@@ -18,6 +18,8 @@ Open the cloned `NeuroEvo` folder in VS Code (it is the repository root). Until 
 
 New to the code? [doc/glossary.md](doc/glossary.md) explains the short names (`kHiddenStride`, `rndW`, `mm`...), the C++ habits (`kName`, `name_`, templates) and the neural-network and evolution words used in the source.
 
+Boards and parts on hand or planned, with prices: [doc/hardware.md](doc/hardware.md).
+
 ## Folder layout
 ```
 NeuroEvo/               repository root
