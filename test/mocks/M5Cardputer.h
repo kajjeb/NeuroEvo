@@ -33,7 +33,15 @@ struct Keyboard_Class {
 };
 
 struct MockConfig {};
-struct MockM5 { MockConfig config() { return MockConfig(); } };
+// Power = M5Unified's battery reader. The PC has no battery: report a full one.
+struct MockPower {
+    int32_t getBatteryLevel() { return 100; }     // percent
+    int16_t getBatteryVoltage() { return 4150; }  // millivolts
+};
+struct MockM5 {
+    MockPower Power;
+    MockConfig config() { return MockConfig(); }
+};
 
 struct MockCardputer {
     MockDisplay Display;
