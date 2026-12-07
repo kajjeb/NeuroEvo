@@ -16,6 +16,29 @@ Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 
 | M5Stack CoreP4X (ESP32-P4X) | 3: NDT, after the S3 prototype | | planned | | | 32 MB PSRAM, 480x480 touch, no radio. Not for nodes or gateways (no ESP-NOW with official firmware) |
 | Raspberry Pi 5 | 3: NDT, step g | | maybe | | | Only if the ESP32 boards fall short |
 
+## Identified boards
+
+One row per physical board, read with esptool. **Label** = last 4 hex digits of the MAC (MAC = the board's hardware network address, also its ESP-NOW address); write it on a sticker on the board.
+
+| Label | Board | Role | Chip | Flash | PSRAM | MAC | Read on |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1B88 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 |
+| 1024 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 |
+| E170 | M5Stack Cardputer ADV | 0: trainer and test bench | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 |
+
+### How to identify a board
+
+1. Plug the board in with a USB cable that carries data. A charge-only or bad cable gives "write timeout" or no port at all (a bad cable caused the timeouts on 2026-12-07).
+2. Find its port: `/dev/ttyACM0`, `/dev/ttyACM1`, ... on Linux and the Steam Deck, `COMx` on Windows (Device Manager, or `pio device list`).
+3. Read chip, flash, PSRAM and MAC (esptool = Espressif's flashing tool, shipped with PlatformIO):
+
+   ```
+   pio pkg exec -p tool-esptoolpy -- esptool.py --port /dev/ttyACM0 flash_id
+   ```
+
+4. On the Steam Deck, if it says "permission denied", run `sudo chmod a+rw /dev/ttyACM0` (lasts until the board is unplugged).
+5. Add a row above and stick the label on the board.
+
 ## Displays, audio and other parts
 
 | Item | Role / project | Qty | Status | Where bought | Price | Notes |
