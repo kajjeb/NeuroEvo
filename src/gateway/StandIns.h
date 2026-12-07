@@ -19,7 +19,7 @@ public:
     static constexpr int kMax = 2;
 
     struct StandIn : tttlink::Radio {
-        GatewayRadio* hub = nullptr;
+        GatewayRadio* hub = nullptr;   // the gateway's radio, where this stand-in's packets go
         tttlink::Mac mac;
         tttlink::NodeLink* link = nullptr;
         neuroevo::Rng rng;
@@ -55,6 +55,8 @@ public:
         if (used_ >= kMax) return false;
         StandIn& s = standIns_[used_];
         s.hub = this;
+        // A made-up address: 02 as the first byte marks it "locally administered",
+        // a range no real board ships with, so it never clashes with a node.
         s.mac = tttlink::Mac{{0x02, 0x00, 0x5A, 0x00, 0x00, uint8_t(used_ + 1)}};   // locally administered
         s.random = used_ == 1;
         s.rng.reseed(seed);

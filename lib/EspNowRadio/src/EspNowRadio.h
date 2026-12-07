@@ -1,4 +1,6 @@
 #pragma once
+// ESP-NOW is Espressif's direct board-to-board radio link: short packets (up
+// to 250 bytes) over the WiFi hardware, with no router.
 // tttlink::Radio over ESP-NOW, with the official esp_now API of the
 // Arduino-ESP32 core (2.x or 3.x). The receive callback runs in the WiFi
 // task, so it only copies the packet into a FreeRTOS queue; loop() takes
@@ -16,7 +18,8 @@
 
 class EspNowRadio : public tttlink::Radio {
 public:
-    // WiFi in station mode without joining a router, on `channel` (1..13).
+    // WiFi in station mode (STA: a client, as opposed to an access point)
+    // without joining a router, on `channel` (1..13).
     bool begin(uint8_t channel) {
         queue_ = xQueueCreate(kQueueLen, sizeof(tttlink::Frame));
         WiFi.mode(WIFI_STA);
@@ -37,13 +40,14 @@ public:
         esp_now_peer_info_t p = {};
         memcpy(p.peer_addr, mac.b, 6);
         p.channel = 0;   // 0 = whatever channel the radio is on now, so a channel change keeps peers working
-        p.ifidx = WIFI_IF_STA;
+        p.ifidx = WIFI_IF_STA;   // ifidx = which WiFi interface sends: the station one
         p.encrypt = false;
         esp_now_add_peer(&p);
     }
 
     // ESP-NOW has no channel of its own: it uses the WiFi channel. Without a
-    // router connection the channel can only be set in promiscuous mode.
+    // router connection the channel can only be set in promiscuous mode
+    // (listen-to-everything mode, switched on just long enough to change it).
     void setChannel(uint8_t channel) {
         esp_wifi_set_promiscuous(true);
         esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
@@ -75,6 +79,7 @@ public:
 private:
     static constexpr int kQueueLen = 24;
 
+    // The queue is a FreeRTOS mailbox: the WiFi task puts packets in, loop() takes them out.
     static void push(const uint8_t* mac, const uint8_t* data, int len) {
         tttlink::Frame f;
         if (!queue_ || len <= 0 || !f.set(tttlink::Mac::from(mac), data, size_t(len))) return;

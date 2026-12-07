@@ -233,6 +233,9 @@ void Gateway::endTournament(bool completed) {
     postMode(Mode::Train, settings_.fuller && completed);
 }
 
+// The tournament cycle, one step per call. "(int32_t)(nowMs - nextMs) >= 0"
+// means "the time has come"; written this way it stays right when millis()
+// wraps back to 0 after about 49 days.
 void Gateway::poll(uint32_t nowMs) {
     now_ = nowMs;
     for (Node& n : nodes_)
