@@ -24,6 +24,43 @@ pio device monitor -e ENV --port PORT
 - **Windows PC:** `PORT` is a COM port, for example `COM22` (the Cardputer). Find the others with `pio device list` or Device Manager.
 - **Steam Deck:** `/dev/ttyACM0` is the Deck's own controller, so never flash it. Use the board's fixed name from `ls /dev/serial/by-id/`, or `/dev/serial/by-id/usb-Espressif*` while only one Espressif board is plugged in. See `doc/steam-deck-setup.md`.
 
+### Commands per board (Steam Deck / Linux)
+Each board has a fixed port name under `/dev/serial/by-id/` built from its MAC address, so it stays the same when you replug (the `ttyACMx` number does not). Check what is plugged in with:
+```
+ls -l /dev/serial/by-id/
+```
+On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyACM1` = Cardputer E170, `ttyACM2` = node 1B88, `ttyACM3` = node 1024. Those numbers can change; the names below do not. Labels and MACs are listed in `doc/hardware.md`, "Identified boards".
+
+If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
+
+**Cardputer ADV E170**
+```
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
+pio run -e cardputer_ttt -t upload --upload-port $P
+pio device monitor -e cardputer_ttt --port $P
+```
+
+**SuperMini node 1B88**
+```
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
+pio run -e fake_node -t upload --upload-port $P   # (PR 11)
+pio device monitor -e fake_node --port $P
+```
+
+**SuperMini node 1024**
+```
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
+pio run -e fake_node -t upload --upload-port $P   # (PR 11)
+pio device monitor -e fake_node --port $P
+```
+
+**Read a board's chip, flash, PSRAM and MAC** (with `P` set as above):
+```
+pio pkg exec -p tool-esptoolpy -- esptool.py --port $P flash_id
+```
+
+`P=...` only lasts for that terminal; set it again in a new one. Each board's `P` is set in its own terminal, so you can monitor two boards side by side.
+
 If an upload cannot connect, hold **BOOT** (G0 on the Cardputer) while plugging the board in, then upload again.
 
 ## PC (native tests)

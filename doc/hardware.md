@@ -20,24 +20,26 @@ Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 
 
 One row per physical board, read with esptool. **Label** = last 4 hex digits of the MAC (MAC = the board's hardware network address, also its ESP-NOW address); write it on a sticker on the board.
 
-| Label | Board | Role | Chip | Flash | PSRAM | MAC | Read on |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1B88 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 |
-| 1024 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 |
-| E170 | M5Stack Cardputer ADV | 0: trainer and test bench | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 |
+| Label | Board | Role | Chip | Flash | PSRAM | MAC | Read on | Port name on Linux / Steam Deck (`/dev/serial/by-id/...`) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1B88 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00` |
+| 1024 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
+| E170 | M5Stack Cardputer ADV | 0: trainer and test bench | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
 
 ### How to identify a board
 
 1. Plug the board in with a USB cable that carries data. A charge-only or bad cable gives "write timeout" or no port at all (a bad cable caused the timeouts on 2026-12-07).
-2. Find its port: `/dev/ttyACM0`, `/dev/ttyACM1`, ... on Linux and the Steam Deck, `COMx` on Windows (Device Manager, or `pio device list`).
+2. Find its port.
+   - **Linux and the Steam Deck:** `ls -l /dev/serial/by-id/`. Each ESP32-S3 shows up as `usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00`, pointing at a `ttyACMx` number. The by-id name never changes; the `ttyACMx` number can change every time you replug, so use the by-id path in commands. **On the Deck, `/dev/ttyACM0` is the Deck's own controller (`usb-Valve_Software_Steam_Deck_Controller...`): never flash it.**
+   - **Windows:** `COMx` (Device Manager, or `pio device list`, which also shows the MAC in the hardware ID).
 3. Read chip, flash, PSRAM and MAC (esptool = Espressif's flashing tool, shipped with PlatformIO):
 
    ```
-   pio pkg exec -p tool-esptoolpy -- esptool.py --port /dev/ttyACM0 flash_id
+   pio pkg exec -p tool-esptoolpy -- esptool.py --port /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00 flash_id
    ```
 
-4. On the Steam Deck, if it says "permission denied", run `sudo chmod a+rw /dev/ttyACM0` (lasts until the board is unplugged).
-5. Add a row above and stick the label on the board.
+4. On the Steam Deck, if it says "permission denied", run `sudo chmod a+rw /dev/ttyACM*` (lasts until the board is unplugged).
+5. Add a row above and stick the label on the board. Ready-to-copy flash and monitor commands per board are in `COMMANDS.md`, "Commands per board".
 
 ## Displays, audio and other parts
 

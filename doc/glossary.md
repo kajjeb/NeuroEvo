@@ -223,3 +223,4 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | PSRAM | *Pseudo-static RAM*: extra RAM next to the chip, larger and slower than the built-in RAM. |
 | QFN56 | The chip's package: a square 56-pin chip with no legs. |
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
+| `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
