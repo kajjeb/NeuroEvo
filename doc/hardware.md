@@ -23,8 +23,8 @@ Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 
 | 2.8" ILI9341 TFT with XPT2046 touch | 1: gateway screen; 3: NDT prototype screen | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mtYurcJ) | | Screen and touch on separate SPI buses. Wiring in `doc/gateway-display.md` |
 | Board to mount the display on the ESP32-S3 N16R8 | 1: gateway; 3: NDT prototype | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mr98y0F) | | |
 | MAX98357A I2S amplifier breakout | 1f: gateway arrival sound | | ordered | [AliExpress](https://a.aliexpress.com/_mP9VDx5) | | Wiring in `doc/gateway-sound.md` (BCLK GPIO 4, LRC 5, DIN 6) |
-| Speaker, 1 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
-| Speaker, 3 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 1 W one |
+| Speaker, 2 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
+| Speaker, 3 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 2 W one |
 | M5Stack Glass2 Unit (1.51" transparent OLED) | not assigned yet | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mMLk7yB) | | Official M5Stack unit |
 | Breadboards | prototyping (for example the I2S amp) | 2 | owned | | | [Same kind on AliExpress](https://a.aliexpress.com/_mKoI6iJ). Quantity "a couple" |
 | USB hub | powers and connects the boards | 1 | owned | | | [Similar one on AliExpress](https://a.aliexpress.com/_m01Z7A3) |
