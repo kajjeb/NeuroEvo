@@ -1,5 +1,6 @@
 #pragma once
-// Build switches for the gateway, set per environment in platformio.ini.
+// Build switches for the gateway, set per environment in platformio.ini
+// (-D GW_DISPLAY=0 there wins; #ifndef below only gives the default).
 
 // 1: draw the board on the ILI9341 and read touch (env:gateway).
 // 0: headless, serial only (env:gateway_headless), for a bare N16R8.
