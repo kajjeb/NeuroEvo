@@ -27,9 +27,9 @@
 #include "Screen.h"
 #include "StandIns.h"
 
-static GatewayRadio radio;
-static tttgw::Gateway* gw = nullptr;
-static const uint16_t kGameChoices[] = {6, 20, 100};
+static GatewayRadio radio;               // ESP-NOW plus the stand-in players (StandIns.h)
+static tttgw::Gateway* gw = nullptr;     // gw = the gateway logic (lib/TttGateway), made in setup()
+static const uint16_t kGameChoices[] = {6, 20, 100};   // games per tournament, cycled with g
 
 static const char* macText(const tttlink::Mac& m) {
     static char buf[18];
@@ -37,6 +37,7 @@ static const char* macText(const tttlink::Mac& m) {
     return buf;
 }
 
+// The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
 static gwui::PanelExtras extras() {
     static char footer[24];
     snprintf(footer, sizeof footer, "nodes: %d/2 ch %u", gw->nodeCount(), (unsigned)GW_CHANNEL);
@@ -47,6 +48,7 @@ static gwui::PanelExtras extras() {
 // ---------------------------------------------------------------------------
 // Serial log and screen, driven by what the gateway reports
 
+// Fills in tttgw::Events: each function runs when the gateway reports that event.
 class Log : public tttgw::Events {
 public:
     void nodeJoined(int slot, const tttgw::Node& n) override {
@@ -110,7 +112,7 @@ public:
     }
 
 private:
-    char moves_[96];
+    char moves_[96];   // this game's moves as text, printed when it ends
     int len_ = 0;
     bool refusedOnce_ = false;
 };

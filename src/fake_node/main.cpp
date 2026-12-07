@@ -25,6 +25,8 @@ static bool randomPlayer = false;
 static char name[12];
 static uint8_t channel = 1;
 
+// NodeLink calls this when the gateway asks for a move: return a cell 0..8.
+// you = the side this node plays: +1 X, -1 O.
 static int pick(const int8_t* board, int8_t you, void*) {
     return randomPlayer ? ttt::randomPickMove(board, rng) : ttt::heuristicPickMove(board, you, rng);
 }
@@ -70,6 +72,7 @@ void loop() {
     node->poll(now);
 
     // No answer on this channel: try the next one (spec: WiFi channel).
+    // channel % 13 + 1 counts 1, 2, ... 13, then back to 1.
     if (node->searchRounds() != rounds) {
         rounds = node->searchRounds();
         channel = channel % 13 + 1;

@@ -32,6 +32,8 @@ static uint32_t lastPollMs = 0;
 
 static const char* kCalNamespace = "gw_touch";
 // One calibration per rotation: turning the screen changes which raw axis is which.
+// The two macros turn the number into text, giving the key "cal1" for rotation 1
+// (#r makes text of r; the extra step makes it use the value, not the word).
 #define CAL_KEY_FOR(r) "cal" #r
 #define CAL_KEY_EXPAND(r) CAL_KEY_FOR(r)
 static const char* kCalKey = CAL_KEY_EXPAND(DISPLAY_ROTATION);

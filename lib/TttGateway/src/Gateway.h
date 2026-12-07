@@ -14,6 +14,7 @@ namespace tttgw {
 using tttlink::Mac;
 
 struct Settings {
+    // fuller = send the extra messages; false = "minimal" (spec: end-of-game messages)
     bool fuller = true;                   // end-of-game notices + summary in ModeCommand(train)
     uint16_t games = 20;                  // games per tournament
     uint32_t timeLimitMs = 15UL * 60000;  // or stop after this long (checked between games)
@@ -24,8 +25,10 @@ struct Settings {
     uint8_t maxMissedInRow = 3;           // games lost by silence in a row that stop the tournament
 };
 
+// One of the two player places ("slots": 0 = player 1, 1 = player 2), held
+// by the first two nodes heard. A slot is a place, not a board: whoever holds it.
 struct Node {
-    bool used = false;
+    bool used = false;   // a node holds this slot
     Mac mac = {};
     char name[13] = {};                   // from the StatusReport, NUL-terminated here
     tttlink::StatusReport last = {};      // latest status
@@ -33,10 +36,11 @@ struct Node {
     uint16_t games = 0, wins = 0, draws = 0, losses = 0;   // this tournament
     uint8_t rank = 0;
     uint8_t missedInRow = 0;              // games lost by not answering, in a row
-    tttlink::Outbox out;
-    tttlink::Inbox in;
+    tttlink::Outbox out;   // our message to this node, until it is answered
+    tttlink::Inbox in;     // this node's last message and our answer, to repeat on a retry
 };
 
+// Where the gateway is in the tournament cycle. Not the curriculum phase of training.
 enum class Phase : uint8_t {
     Idle,      // nodes train; waiting for the TICK
     Starting,  // ModeCommand(play) sent, waiting for both acks
@@ -45,7 +49,10 @@ enum class Phase : uint8_t {
     Ending,    // ModeCommand(train) sent, waiting for both acks
 };
 
-// What happened, for the serial log and the screen. All optional.
+// What happened, for the serial log and the screen. All optional: each
+// function has an empty body, and the firmware overrides the ones it wants.
+// /*slot*/ is a parameter name left in a comment, so the compiler does not
+// warn that the empty body never uses it.
 class Events {
 public:
     virtual ~Events() {}
@@ -100,6 +107,8 @@ private:
     bool bothIdle() const { return !nodes_[0].out.busy() && !nodes_[1].out.busy(); }
     int moverSlot() const { return match_.playerOf(match_.toMove()); }
 
+    // Names ending in _ are this class's private variables. Times ending in Ms
+    // are millis() values; "next...Ms" is when something is due.
     tttlink::Radio& radio_;
     Events& events_;
     Settings settings_;
@@ -110,7 +119,7 @@ private:
     uint32_t nextTickMs_ = 0, tournamentStartMs_ = 0, nextActionMs_ = 0;
     uint32_t tick_ = 0;
     uint16_t tournamentId_ = 0, gamesThisTournament_ = 0;
-    uint16_t ackSeq_;
+    uint16_t ackSeq_;              // seq for our own Acks, counted apart from the Outbox seqs
     bool awaitingMove_ = false;    // a MoveRequest is out, waiting for its MoveReply
     bool requestPending_ = false;  // the next MoveRequest goes out at nextActionMs_
     bool stopRequested_ = false, completed_ = false;
