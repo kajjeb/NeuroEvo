@@ -1,0 +1,6 @@
+{
+  "name": "TttNode",
+  "version": "0.1.0",
+  "description": "Tic-Tac-Toe player node: trains its own network between tournaments, keeps the champion in storage, picks moves for the gateway; hardware-free",
+  "dependencies": { "NeuroEvo": "*", "TicTacToe": "*", "TttLink": "*" }
+}

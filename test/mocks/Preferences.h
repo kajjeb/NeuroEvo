@@ -33,6 +33,10 @@ public:
     size_t putUInt(const char* key, uint32_t v) { return putBytes(key, &v, 4); }
     uint32_t getUInt(const char* key, uint32_t def = 0) { uint32_t v = def; getBytes(key, &v, 4); return v; }
 
+    // Strings are stored with their NUL, as on the ESP32.
+    size_t putString(const char* key, const char* v) { return putBytes(key, v, strlen(v) + 1); }
+    size_t getString(const char* key, char* buf, size_t maxLen) { return getBytes(key, buf, maxLen); }
+
     static void wipeAll() { store().clear(); }
 
 private:

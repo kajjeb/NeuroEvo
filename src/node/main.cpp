@@ -1,0 +1,223 @@
+// Player node firmware, step c (with the ESP-NOW link of step d), for the
+// ESP32-S3 SuperMini. Each node trains its own network with the NeuroEvo
+// engine (lib/TttNode, same curriculum as the Cardputer trainer) and plays
+// for it when the gateway runs a tournament. Weights never leave the board:
+// only the board and the chosen cell go over the air (doc/espnow-protocol.md).
+//
+// Train mode: evolve, report status to the gateway every 30 s.
+// Play mode (gateway's ModeCommand): stop evolving, answer move requests
+// with the champion (the best network so far), until told to train again.
+// Move requests are answered in either mode, between two fitness
+// evaluations (every few ms), so a node never makes the gateway wait.
+//
+// Serial (115200), type a command and press Enter:
+//   s            status            save    save the champion now
+//   name Vegeta  set the player name (kept in flash; 11 letters at most)
+//   reset        twice within 5 s: forget the champion and start over
+
+// Firmware version <project>.<step>.<n>, see CHANGELOG.md.
+#define FW_VERSION "1.3.0"
+
+#include <Arduino.h>
+#include <EspNowRadio.h>
+#include <Preferences.h>
+#include <PreferencesStorage.h>
+#include <TttNode.h>
+#if __has_include(<esp_random.h>)
+#include <esp_random.h>
+#endif
+
+// NVS (flash key-value) namespaces. The champion has its own, because
+// reset clears the whole namespace and must keep the name and channel.
+static const char* kChampNamespace = "ttt_node";
+static const char* kLinkNamespace = "ttt_link";   // keys: "name", "ch" (last channel that worked)
+static const uint32_t kLogEveryMs = 10000;
+
+static neuroevo::PreferencesStorage storage(kChampNamespace);
+static tttnode::NodeTrainer* trainer = nullptr;   // ~60 KB, allocated once in setup()
+static EspNowRadio radio;
+static tttlink::NodeLink* nodeLink = nullptr;
+static char name[12];
+static uint8_t channel = 1;
+
+static int pick(const int8_t* board, int8_t you, void*) { return trainer->pick(board, you); }
+
+static uint16_t freeHeapKb() { return uint16_t(ESP.getFreeHeap() >> 10); }
+
+// ---------------------------------------------------------------------------
+// Name and channel, kept in flash
+
+static void loadLinkSettings() {
+    tttlink::Mac m = EspNowRadio::ownMac();
+    snprintf(name, sizeof name, "Node-%02X%02X", m.b[4], m.b[5]);   // until a name is set
+    Preferences p;
+    if (!p.begin(kLinkNamespace, true)) return;
+    if (p.isKey("name")) p.getString("name", name, sizeof name);
+    uint8_t ch = p.getUChar("ch", 1);
+    channel = ch >= 1 && ch <= 13 ? ch : 1;
+    p.end();
+}
+
+static void saveLinkSetting(const char* key, const char* text, uint8_t number) {
+    Preferences p;
+    if (!p.begin(kLinkNamespace, false)) return;
+    if (text) p.putString(key, text);
+    else p.putUChar(key, number);
+    p.end();
+}
+
+// ---------------------------------------------------------------------------
+// Radio: called from loop() and between fitness evaluations (the engine's tick)
+
+static void reportChanges() {
+    static uint32_t rounds = 0;
+    static bool wasConnected = false;
+    static tttlink::Mode lastMode = tttlink::Mode::Train;
+    static uint16_t lastGames = 0, lastTournament = 0;
+
+    // No answer from a gateway on this channel: try the next (spec: WiFi channel).
+    if (nodeLink->searchRounds() != rounds) {
+        rounds = nodeLink->searchRounds();
+        channel = channel % 13 + 1;
+        radio.setChannel(channel);
+        Serial.printf("[link] no gateway heard, trying channel %u\n", channel);
+    }
+    if (nodeLink->connected() != wasConnected) {
+        wasConnected = nodeLink->connected();
+        Serial.printf("[link] %s on channel %u\n", wasConnected ? "found the gateway" : "lost the gateway", channel);
+        if (wasConnected) saveLinkSetting("ch", nullptr, channel);   // try this one first next boot
+    }
+    if (nodeLink->mode() != lastMode) {
+        lastMode = nodeLink->mode();
+        Serial.printf("[link] mode %s\n", lastMode == tttlink::Mode::Play ? "play: tournament on, training paused"
+                                                                          : "train: tournament over, training");
+    }
+    if (nodeLink->gamesSeen() != lastGames) {
+        lastGames = nodeLink->gamesSeen();
+        Serial.printf("[game] over: %u wins, %u draws, %u losses since boot\n", nodeLink->wins(), nodeLink->draws(),
+                      nodeLink->losses());
+    }
+    if (nodeLink->hasSummary() && nodeLink->summary().tournamentId != lastTournament) {
+        const tttlink::ModeCommand& s = nodeLink->summary();
+        lastTournament = s.tournamentId;
+        Serial.printf("[tournament %u] %u games: %u wins, %u draws, %u losses, rank %u\n", s.tournamentId, s.games,
+                      s.wins, s.draws, s.losses, s.rank);
+    }
+}
+
+static void serviceRadio() {
+    uint32_t now = millis();
+    tttlink::Frame f;
+    while (radio.receive(f)) nodeLink->onReceive(f.peer, f.data, f.len, now);
+    nodeLink->setTraining(trainer->training(freeHeapKb()));
+    nodeLink->poll(now);
+    reportChanges();
+}
+
+// The engine calls this between two fitness evaluations, with its own
+// context pointer, which is not needed here.
+static void tick(void*) { serviceRadio(); }
+
+// ---------------------------------------------------------------------------
+// Serial commands
+
+static void printStatus() {
+    tttlink::Mac m = EspNowRadio::ownMac();
+    tttlink::NodeLink::Training t = trainer->training(freeHeapKb());
+    Serial.printf("[node] %s fw %s mac %02X:%02X:%02X:%02X:%02X:%02X channel %u, %s, mode %s\n", name, FW_VERSION,
+                  m.b[0], m.b[1], m.b[2], m.b[3], m.b[4], m.b[5], channel,
+                  nodeLink->connected() ? "connected" : "searching for the gateway",
+                  nodeLink->mode() == tttlink::Mode::Play ? "play" : "train");
+    Serial.printf("[node] gen %lu phase %u defence %.2f%% random %.1f%% %s, moves played %u\n",
+                  (unsigned long)t.generation, t.phase, t.defence / 100.0, t.randomScore / 10.0,
+                  trainer->unsaved() ? "unsaved" : "saved", nodeLink->movesPlayed());
+}
+
+static void runCommand(char* line) {
+    static uint32_t resetArmedMs = 0;
+    if (strcmp(line, "s") == 0) {
+        printStatus();
+    } else if (strcmp(line, "save") == 0) {
+        trainer->save(millis());
+        Serial.println("[node] champion saved");
+    } else if (strncmp(line, "name ", 5) == 0 && line[5]) {
+        strncpy(name, line + 5, sizeof name - 1);
+        name[sizeof name - 1] = 0;
+        nodeLink->setName(name);
+        saveLinkSetting("name", name, 0);
+        Serial.printf("[node] name is now %s (the gateway sees it with the next status report)\n", name);
+    } else if (strcmp(line, "reset") == 0) {
+        if (resetArmedMs && millis() - resetArmedMs < 5000) {
+            trainer->reset();
+            resetArmedMs = 0;
+            Serial.println("[node] champion forgotten, training from scratch");
+        } else {
+            resetArmedMs = millis();
+            Serial.println("[node] type reset again within 5 s to forget the champion");
+        }
+    } else if (line[0]) {
+        Serial.println("[node] commands: s, save, name <name>, reset");
+    }
+}
+
+static void handleSerial() {
+    static char line[24];
+    static int len = 0;
+    while (Serial.available()) {
+        char c = (char)Serial.read();
+        if (c == '\r' || c == '\n') {
+            line[len] = 0;
+            runCommand(line);
+            len = 0;
+        } else if (len < (int)sizeof line - 1) {
+            line[len++] = c;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+void setup() {
+    Serial.begin(115200);
+    uint32_t t0 = millis();
+    while (!Serial && millis() - t0 < 1500) delay(10);   // give the USB serial a moment to open
+    Serial.println("[boot] node " FW_VERSION);
+
+    trainer = new tttnode::NodeTrainer(storage, esp_random());
+    Serial.println("[boot] solving the game table...");
+    bool resumed = trainer->begin();
+    trainer->evo().setTick(tick);
+    Serial.printf("[boot] %s, gen %lu, phase %d\n", resumed ? "champion loaded from flash" : "no champion saved: new networks",
+                  (unsigned long)trainer->generations(), trainer->phase());
+
+    if (!radio.begin(1)) Serial.println("[boot] ESP-NOW failed to start");
+    loadLinkSettings();   // after WiFi starts: the default name uses the MAC
+    radio.setChannel(channel);
+    nodeLink = new tttlink::NodeLink(radio, name, pick, nullptr, uint16_t(esp_random()));
+    Serial.printf("[boot] %s, heap free %u KB; searching for the gateway from channel %u\n", name, freeHeapKb(),
+                  channel);
+    printStatus();
+}
+
+void loop() {
+    static uint32_t lastLogMs = 0, lastGens = 0;
+    serviceRadio();
+    handleSerial();
+    if (nodeLink->mode() == tttlink::Mode::Train) {
+        trainer->step(millis());
+    } else {
+        delay(1);   // play mode: no training, just answer the gateway
+    }
+
+    uint32_t now = millis();
+    if (now - lastLogMs >= kLogEveryMs) {
+        uint32_t gens = trainer->generations();
+        uint32_t rate10 = lastLogMs ? (gens - lastGens) * 10000 / (now - lastLogMs) : 0;   // gens/s x10
+        Serial.printf("[train] gen %lu phase %d fitness %ld  %lu.%lu gens/s  heap free %u KB  min %u KB\n",
+                      (unsigned long)gens, trainer->phase(), (long)trainer->champion().fitness,
+                      (unsigned long)(rate10 / 10), (unsigned long)(rate10 % 10), freeHeapKb(),
+                      (unsigned)(ESP.getMinFreeHeap() >> 10));
+        lastLogMs = now;
+        lastGens = gens;
+    }
+}

@@ -11,7 +11,7 @@ files also explain their own names in comments, so you can read either.
 | `kSomething` | A constant: a value fixed when the code is compiled, never changed while running. The `k` is only a naming habit (from Google's C++ style). `kMu`, `kDataVersion`, `kWinLines`. |
 | `something_` (ends with `_`) | A private variable inside a class. Only that class's own functions touch it. `parents_`, `buf_`, `busy_`. |
 | `Thing<A, B, C>` | A *template*: one piece of code written once, then built for the sizes in the angle brackets. `Mlp<18, 16, 9>` is the network code built for 18 inputs, 16 hidden neurons and 9 outputs. Each size makes its own copy at compile time, so there is no cost at run time. |
-| `namespace neuroevo { ... }` | A family name for a group of functions and types, so two libraries can both have a `Genome` without a clash. You write `neuroevo::Genome` or `ttt::Genome` to say which one. Families here: `neuroevo` (engine), `ttt` (Tic-Tac-Toe), `tttlink` (ESP-NOW messages), `gwui` (gateway screen). |
+| `namespace neuroevo { ... }` | A family name for a group of functions and types, so two libraries can both have a `Genome` without a clash. You write `neuroevo::Genome` or `ttt::Genome` to say which one. Families here: `neuroevo` (engine), `ttt` (Tic-Tac-Toe), `tttlink` (ESP-NOW messages and the node side of the link), `tttgw` (gateway side of the link), `tttnode` (player node), `gwui` (gateway screen). |
 | `constexpr` | "Work this out at compile time." Used for constants and small sizes. |
 | `static` in front of a function or variable in a `.cpp` file | Visible only inside that file. |
 | `static` inside a class | Belongs to the class itself, not to one object. `Mlp::forward()` is called as `Net::forward(...)` without making an `Mlp`. |
@@ -176,6 +176,19 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | little-endian | Multi-byte numbers are stored lowest byte first, as the ESP32 does. |
 | `encode` / `decode` | Turn a message into bytes for the radio, and back. |
 | payload | The bytes carried by one radio packet (at most 250 for ESP-NOW). |
+| `Radio` | The small interface the protocol code sends through: `send(to, bytes)`. `EspNowRadio` (lib/EspNowRadio) fills it in with ESP-NOW; the PC tests fill it in with a simulated link. |
+| `Mac`, MAC address | A board's 6-byte radio address. ESP-NOW names senders by it, so messages carry no node id. `02:...` addresses are made up ("locally administered"), used for stand-ins. |
+| broadcast | Sending to `FF:FF:FF:FF:FF:FF`: every board on the channel hears it. Nodes use it at boot to find the gateway. |
+| `Frame` | One packet copied out of the radio callback: who sent it and its bytes. |
+| channel | The WiFi frequency (1 to 13). ESP-NOW boards only hear each other on the same channel; nodes try each in turn until the gateway answers. |
+| `NodeLink` | The node's side of the protocol (lib/TttLink): finds the gateway, answers move requests, reports status. The pick callback is where the network plugs in. |
+| `Gateway`, `Events` (lib/TttGateway) | The gateway's side: player slots, tournaments, refereeing. `Events` is how it tells the firmware what happened, for the serial log and the screen. |
+| slot | One of the gateway's two player places (player 1, player 2), held by a node's MAC address. |
+| TICK | The gateway's clock for tournaments: one every hour by default. |
+| forfeit | Losing a game by not answering in time or naming a taken cell. |
+| stand-in | A pretend player inside the gateway firmware, for testing without nodes. |
+| fake node | The `fake_node` firmware: a pretend player on a spare board, over real ESP-NOW. |
+| headless | Without a screen: serial output only. |
 
 ## Gateway screen (lib/GatewayUi, src/gateway)
 
@@ -193,6 +206,14 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | SPI | A 4-wire serial bus used by the LCD and the touch chip. |
 | `TapDetector` | Turns a stream of pressed / not pressed readings into single taps. |
 | `PanelExtras` | Text the firmware adds to the score panel (mode, footer, version). |
+
+## Player node (lib/TttNode, src/node)
+
+| Name | Meaning |
+|---|---|
+| `NodeTrainer` | The node's own network and its training: the engine, the curriculum, saving the champion, and picking moves with it. |
+| train mode / play mode | Train: evolve between tournaments. Play: a tournament is on, so training pauses and the champion answers moves. The gateway switches them. |
+| `tick` (engine) | The engine's call between two fitness evaluations. The node uses it to answer the radio while a generation runs. Not the gateway's TICK. |
 
 ## Tests (test/)
 

@@ -1,0 +1,109 @@
+// Player node trainer tests: training, saving and resuming the champion,
+// move picking and status scores. No radio, no flash (in-memory storage).
+#include <MemoryStorage.h>
+#include <TttNode.h>
+#include <unity.h>
+
+using tttnode::NodeTrainer;
+
+void setUp() {}
+void tearDown() {}
+
+// The trainer holds about 60 KB, so tests allocate it instead of using the stack.
+struct Fixture {
+    neuroevo::MemoryStorage storage;
+    NodeTrainer* t;
+    explicit Fixture(uint32_t seed = 7) : t(new NodeTrainer(storage, seed)) {}
+    ~Fixture() { delete t; }
+};
+
+static void test_a_new_node_starts_from_scratch() {
+    Fixture f;
+    TEST_ASSERT_FALSE(f.t->begin());
+    TEST_ASSERT_EQUAL(1, f.t->phase());
+    TEST_ASSERT_EQUAL_UINT32(0, f.t->generations());
+}
+
+static void test_training_improves_and_saves_at_most_every_30_s() {
+    Fixture f;
+    f.t->begin();
+    int32_t before = f.t->champion().fitness;
+    uint32_t now = 0;
+    for (int i = 0; i < 30; i++) f.t->step(now += 10);   // 300 ms: too soon for an automatic save
+    TEST_ASSERT_TRUE(f.t->champion().fitness > before);
+    TEST_ASSERT_EQUAL_UINT32(30, f.t->generations());
+    TEST_ASSERT_EQUAL_UINT32(0, f.t->saves());
+    TEST_ASSERT_TRUE(f.t->unsaved());
+    // keep stepping past 30 s until an improvement comes, which saves it
+    for (int i = 0; i < 200 && f.t->unsaved(); i++) f.t->step(now += tttnode::kSaveMinIntervalMs);
+    TEST_ASSERT_EQUAL_UINT32(1, f.t->saves());
+}
+
+static void test_a_rebooted_node_resumes_its_champion() {
+    Fixture f;
+    f.t->begin();
+    for (int i = 0; i < 20; i++) f.t->step(i);
+    f.t->save(100);
+    NodeTrainer* again = new NodeTrainer(f.storage, 99);   // reboot: new object, same flash
+    TEST_ASSERT_TRUE(again->begin());
+    TEST_ASSERT_EQUAL_INT8_ARRAY(f.t->champion().w, again->champion().w, ttt::Net::kParams);
+    TEST_ASSERT_EQUAL_UINT32(20, again->generations());
+    TEST_ASSERT_EQUAL(f.t->champion().fitness, again->champion().fitness);
+    delete again;
+}
+
+static void test_reset_forgets_the_champion() {
+    Fixture f;
+    f.t->begin();
+    for (int i = 0; i < 5; i++) f.t->step(i);
+    f.t->save(10);
+    f.t->reset();
+    TEST_ASSERT_EQUAL_UINT32(0, f.t->generations());
+    NodeTrainer* again = new NodeTrainer(f.storage, 3);
+    TEST_ASSERT_FALSE(again->begin());
+    delete again;
+}
+
+static void test_picks_are_always_empty_cells() {
+    Fixture f;
+    f.t->begin();
+    neuroevo::Rng rng(5);
+    for (int game = 0; game < 200; game++) {
+        int8_t b[9] = {0};
+        int8_t side = 1;
+        while (ttt::status(b) == ttt::kPlaying) {
+            int cell = side == 1 ? f.t->pick(b, side) : ttt::randomPickMove(b, rng);
+            TEST_ASSERT_TRUE(cell >= 0 && cell < 9);
+            TEST_ASSERT_EQUAL_INT8(0, b[cell]);
+            b[cell] = side;
+            side = -side;
+        }
+    }
+}
+
+static void test_status_scores_follow_the_champion() {
+    Fixture f;
+    f.t->begin();
+    tttlink::NodeLink::Training t = f.t->training(123);
+    TEST_ASSERT_EQUAL(1, t.phase);
+    TEST_ASSERT_EQUAL_UINT16(0, t.randomScore);   // spec: 0 in phase 1
+    TEST_ASSERT_EQUAL_UINT16(123, t.freeHeapKb);
+    // phase 1 fitness is the defence score itself
+    TEST_ASSERT_EQUAL(f.t->champion().fitness, t.defence);
+    uint32_t now = 0;
+    while (!f.t->step(now += 10)) {}
+    t = f.t->training(0);
+    TEST_ASSERT_EQUAL(f.t->champion().fitness, t.defence);
+    TEST_ASSERT_EQUAL_UINT32(f.t->generations(), t.generation);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_a_new_node_starts_from_scratch);
+    RUN_TEST(test_training_improves_and_saves_at_most_every_30_s);
+    RUN_TEST(test_a_rebooted_node_resumes_its_champion);
+    RUN_TEST(test_reset_forgets_the_champion);
+    RUN_TEST(test_picks_are_always_empty_cells);
+    RUN_TEST(test_status_scores_follow_the_champion);
+    return UNITY_END();
+}
