@@ -32,10 +32,15 @@ public:
 
     NodeLink(Radio& radio, const char* name, PickFn pick, void* ctx, uint16_t firstSeq)
         : radio_(radio), pick_(pick), ctx_(ctx), out_(firstSeq), ackSeq_(uint16_t(firstSeq + 0x8000)) {
-        strncpy(name_, name, sizeof name_);
+        setName(name);
     }
 
     void setTraining(const Training& t) { training_ = t; }
+    // Takes effect with the next status report; the gateway picks it up from there.
+    void setName(const char* name) {
+        memset(name_, 0, sizeof name_);
+        strncpy(name_, name, sizeof name_);
+    }
 
     // Call often. Sends due retries, searches for the gateway, reports status.
     void poll(uint32_t nowMs) {

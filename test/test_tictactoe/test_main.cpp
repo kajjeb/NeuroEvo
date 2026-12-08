@@ -180,6 +180,31 @@ static void test_two_contexts_give_the_same_run() {
     }
 }
 
+// Ranked moves: every empty cell once, best score first, and the top of the
+// list is exactly the set the network's own picker chooses from.
+static void test_ranked_moves_agree_with_the_picker() {
+    Rng rng(21);
+    ttt::Genome g;
+    ttt::Net::randomize(g, rng);
+    for (int t = 0; t < 300; t++) {
+        int8_t b[9] = {0};
+        int pieces = rng.range(0, 8);
+        for (int k = 0, side = 1; k < pieces; k++, side = -side) b[ttt::randomPickMove(b, rng)] = side;
+        int player = pieces % 2 == 0 ? 1 : -1;
+        int8_t mv[9], tied[9];
+        int32_t score[9];
+        int n = ttt::netRankedMoves(g, b, player, mv, score);
+        TEST_ASSERT_EQUAL(9 - pieces, n);
+        for (int k = 0; k < n; k++) {
+            TEST_ASSERT_EQUAL_INT8(0, b[mv[k]]);
+            if (k > 0) TEST_ASSERT_TRUE(score[k - 1] >= score[k]);
+        }
+        int nt = ttt::netTiedMoves(g, b, player, tied);
+        for (int k = 0; k < nt; k++) TEST_ASSERT_EQUAL_INT8(tied[k], mv[k]);   // both in cell order
+        if (nt < n) TEST_ASSERT_TRUE(score[nt] < score[0]);
+    }
+}
+
 int main() {
     ttt::setup(ctx);
     UNITY_BEGIN();
@@ -194,5 +219,6 @@ int main() {
     RUN_TEST(test_short_training_run_learns_defence);
     RUN_TEST(test_fitness_counts_net_evaluations);
     RUN_TEST(test_two_contexts_give_the_same_run);
+    RUN_TEST(test_ranked_moves_agree_with_the_picker);
     return UNITY_END();
 }

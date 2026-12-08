@@ -22,9 +22,9 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 
 | Label | Board | Role | Chip | Flash | PSRAM | MAC | Read on | Port name on Linux / Steam Deck (`/dev/serial/by-id/...`) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1B88 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00` |
-| 1024 | ESP32-S3 SuperMini | 1: player node | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
-| E170 | M5Stack Cardputer ADV | 0: trainer and test bench | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
+| 1B88 | ESP32-S3 SuperMini | 1: player node "Vegeta" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00` |
+| 1024 | ESP32-S3 SuperMini | 1: player node "Goku" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
+| E170 | M5Stack Cardputer ADV | 0: trainer and test bench; 1: gateway for tests (`gateway_cardputer`) | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
 
 ### How to identify a board
 

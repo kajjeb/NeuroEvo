@@ -53,6 +53,9 @@ void setup(Context& c);
 // a square); returns the count. player: +1 X, -1 O. mv receives the cells.
 int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv);
 int8_t netPickMove(const Genome& g, const int8_t* b, int player, neuroevo::Rng& rng);
+// Every legal move, best first by the network's score (logit); returns the
+// count. score receives the matching scores. Equal scores keep cell order.
+int netRankedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv, int32_t* score);
 int8_t randomPickMove(const int8_t* b, neuroevo::Rng& rng);
 int8_t heuristicPickMove(const int8_t* b, int player, neuroevo::Rng& rng);  // win, else block, else random
 int8_t perfectPickMove(Context& c, const int8_t* b, int player, neuroevo::Rng& rng);

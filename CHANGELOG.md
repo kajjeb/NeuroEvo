@@ -14,10 +14,11 @@ Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the origi
 - 0.0.2  2026-12-07  cardputer_ttt: battery level after the version in the screen header (`BAT 87%`, read every 10 s), also on serial at boot and in each `[mem]` line. Header shortened to `TRAIN PH1 DEFENCE` so it fits. Game and training unchanged.
 - 0.0.3  2026-12-07  cardputer_ttt: stall-breakers. `M` cycles the stall mode off / A (bigger mutation steps once the stall reaches 10000) / B (restart the other parents around the champion), kept in flash; A is the default (fastest stall-breaker in the PC tests) and shown as `[A*]` on the STALL line. Stall snapshot: kept on its own the first time phase 2 stalls for 10000 generations, or with `K`; `L L` trains on from it. `X` prints the champion and the snapshot as NEVO text lines on serial. Autosave now only writes a champion better than the one in flash. Until the stall reaches 10000, training is unchanged; the saved champion loads as before.
 
-### 1: Tic-Tac-Toe gateway (`src/gateway`)
+### 1: Tic-Tac-Toe (`src/gateway`, `src/node`, `src/fake_node`)
 - 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
 - 1.2.0  2026-12-06  gateway: step b, ESP-NOW. Nodes found by broadcast, tournament every hour (or `t` on serial), each move refereed and acked with the result and next turn, fuller end-of-game and end-of-tournament messages, 3 missed games in a row stop a tournament. New `gateway_headless` build (serial only), stand-in players inside the gateway (`l`), serial commands. The DEMO and TOUCH players of 1.1.0 are replaced by the stand-ins (NEW starts a tournament, MODE adds a stand-in). Not yet checked on the board.
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
+- 1.3.0  2026-12-06  node: first version, steps c and d. SuperMini player node: trains its own network (same curriculum as the Cardputer trainer, stall-breaker A, one core), champion in flash (`ttt_node`), finds the gateway by channel scan, status every 30 s, plays the champion in tournaments, varied play (20 percent of moves are the second choice, `vary` to change), serial commands s, save, name, vary, reset. Checked on the boards 2026-12-07 with the Cardputer gateway (before varied play was added).
 
 ## Project history
 
