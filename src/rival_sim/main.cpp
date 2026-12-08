@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
     a->setVariety(uint8_t(vary));
     b->setVariety(uint8_t(vary));
     a->setScoreAsPlayed(asPlayedA);
+    b->setScoreAsPlayed(false);   // B stays as before step e
     fprintf(stderr, "loaded: A phase %d fit %d, B phase %d fit %d\n", a->phase(), (int)a->champion().fitness,
             b->phase(), (int)b->champion().fitness);
 

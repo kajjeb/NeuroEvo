@@ -9,6 +9,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 - **Playing**: the gateway's ModeCommand(play) pauses training; each move request is answered with the champion's move. Taken cells are never picked. ModeCommand(train) resumes training and carries the tournament result.
 - **Varied play** (Karl's choice, 2026-12-07): a fixed network plays the same move in the same position, so a tournament between two trained nodes repeated the same two games 20 times. Now each move is, with a set chance (20 percent by default, `vary` on serial), the champion's second-ranked move instead of its best. Games differ, at the cost of a slightly weaker player; `vary 0` turns it off.
 - **Learning the rival's habits** (step e, Karl's choice 2026-12-08): the node works out each opponent move from the boards it is sent (`GameRecorder`) and keeps a rival model: for each position, how often the rival chose each cell (`lib/TicTacToe/Rival.h`). Back in training, phase 2 adds a third exact score, 0..1000, for play against that model (`ttt::rivalScore`): where the model has seen the rival's choices it plays them, as often as seen; elsewhere it plays perfectly. So defence still weighs about 10 times more, and only the rival's real mistakes pay off. The model is saved (key `rival`, about 1.4 KB) once per tournament, when it ends. No message changed: the boards already carry everything.
+- **Scored as played** (step e, Karl's go 2026-12-08): in phase 2 the fitness also counts the moves the node plays as its second choice (its `vary` share), exactly as `pick()` chooses them (`ttt::Context::vary`). The network learns to keep its second choices safe too. Phase 1 (defence first) still scores the best moves only. The status report and `s` still show best-move scores, so they compare with earlier versions, but the fitness in the `[train]` line is lower in phase 2 (losses from second choices count).
 - **Answering while training**: the radio is checked between two fitness evaluations (a few ms apart), not only between generations, so a move request or the switch to play never waits for a whole generation.
 
 ## Choices made (say if any should change)
@@ -30,8 +31,20 @@ Two nodes start from PC-trained phase 2 champions (`stall_bench make`), both wit
 | 900 | 11 vs 22 | yes | 1732 | 1451 | +281 | -113 |
 | 900 | 33 vs 44 | yes | 1385 | 1496 | -111 | +29 |
 
+Second round (Karl's go, same setup, 900 games): node A's fitness also counts its own second choices ("scored as played", see below), with and without the rival model.
+
+| Pair | Rival model | A wins | A draws | A losses | Net | Losses |
+|---|---|---|---|---|---|---|
+| 11 vs 22 | none (first round's control) | 1555 | 1277 | 1668 | -113 | 37.1% |
+| 11 vs 22 | as played | 1709 | 1532 | 1259 | +450 | 28.0% |
+| 11 vs 22 | as played + rival | 1701 | 1515 | 1284 | +417 | 28.5% |
+| 33 vs 44 | none (first round's control) | 1467 | 1595 | 1438 | +29 | 32.0% |
+| 33 vs 44 | as played | 1391 | 1980 | 1129 | +262 | 25.1% |
+| 33 vs 44 | as played + rival | 1454 | 1948 | 1098 | +356 | 24.4% |
+
 - **Games per tournament**: 20 games cannot show anything; one tournament swings by about plus or minus 4 wins on luck alone. Around 900 games, a tournament's result is good to about plus or minus 25, so a few percent becomes visible. The model also fills: about 100 different rival positions in 900 games, so the model holds 128.
-- **Does learning pay?** Not reliably yet. One pair gained about 4 points of win rate, the other lost about 2. Both are bigger than luck. The likely cause: with `vary 20`, most games are decided by a node's own second-choice moves, and the fitness never sees those moves (it scores the best move only).
+- **Does the rival model pay?** Not reliably on its own: one pair gained about 4 points of win rate, the other lost about 2.
+- **Scoring as played pays clearly**: with `vary 20` most games were decided by a node's own second-choice moves, which the fitness never saw. Counting them cut A's losses on both pairs by 7 to 9 points. The rival model on top changes little (-33 and +94 net). So node 1.5.0 scores as played by default, with the rival model on.
 - Run it: `pio run -e rival_sim`, then `.pio/build/rival_sim/program 900 1 6 6750 11 22 c11.txt c22.txt` (see the top of `src/rival_sim/main.cpp`).
 
 ## Serial commands (115200, type and press Enter)

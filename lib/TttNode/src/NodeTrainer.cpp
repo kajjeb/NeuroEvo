@@ -135,8 +135,13 @@ int NodeTrainer::choose(const int8_t* board, int8_t you) {
 
 tttlink::NodeLink::Training NodeTrainer::training(uint16_t freeHeapKb) {
     if (scoresStale_) {
+        // The status shows best-move scores, comparable with the Cardputer
+        // and with earlier versions; the fitness may also count second choices.
+        uint8_t vary = ctx_.vary;
+        ctx_.vary = 0;
         defence_ = uint16_t(ttt::defenceScore(evo_.champion(), ctx_));
         randomScore_ = ctx_.phase == 2 ? uint16_t(ttt::randomScore(evo_.champion(), ctx_)) : 0;   // spec: 0 in phase 1
+        ctx_.vary = vary;
         scoresStale_ = false;
     }
     tttlink::NodeLink::Training t;

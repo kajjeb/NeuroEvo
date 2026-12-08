@@ -108,7 +108,9 @@ private:
     GameRecorder recorder_;
     ttt::Rival rival_;
     bool learn_ = true;
-    bool scoreAsPlayed_ = false;
+    // On by default: in the PC simulation (900-game tournaments, two node
+    // pairs) it cut a node's losses from about 32-37 to 24-28 percent.
+    bool scoreAsPlayed_ = true;
     bool rivalChanged_ = false;   // the fitness changed (rival, learning, vary): re-score before the next generation
     bool rivalUnsaved_ = false;
     uint32_t rivalMoves_ = 0;
