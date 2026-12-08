@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.2"
+#define FW_VERSION "1.6.3"
 
 #include <Arduino.h>
 #include <Gateway.h>
