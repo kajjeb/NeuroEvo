@@ -225,6 +225,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 |---|---|
 | `NodeTrainer` | The node's own network and its training: the engine, the curriculum, saving the champion, and picking moves with it. |
 | train mode / play mode | Train: evolve between tournaments. Play: a tournament is on, so training pauses and the champion answers moves. The gateway switches them. |
+| variety, second choice | The share of moves (`vary`, in percent) a node plays as its network's second-ranked move instead of its best, so tournament games are not all the same. |
 | `tick` (engine) | The engine's call between two fitness evaluations. The node uses it to answer the radio while a generation runs. Not the gateway's TICK. |
 
 ## Tests (test/)

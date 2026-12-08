@@ -7,6 +7,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 - **Training** (`lib/TttNode/NodeTrainer`): the same engine and two-phase curriculum as the Cardputer trainer: defence against perfect play first, then the score against a random player is added. The champion is saved in flash (NVS namespace `ttt_node`, data version 4) at most every 30 s after an improvement, and at once on the phase change. A rebooted node resumes where it was. Stall-breaker A (bigger mutation steps after 10000 generations without improvement) is on, as in the Cardputer trainer.
 - **Link** (`lib/TttLink/NodeLink`, written in step b): at boot the node broadcasts its status, trying channels 1 to 13 until the gateway answers, and remembers the channel that worked. It reports status every 30 s while training.
 - **Playing**: the gateway's ModeCommand(play) pauses training; each move request is answered with the champion's move. Taken cells are never picked. ModeCommand(train) resumes training and carries the tournament result.
+- **Varied play** (Karl's choice, 2026-12-07): a fixed network plays the same move in the same position, so a tournament between two trained nodes repeated the same two games 20 times. Now each move is, with a set chance (20 percent by default, `vary` on serial), the champion's second-ranked move instead of its best. Games differ, at the cost of a slightly weaker player; `vary 0` turns it off.
 - **Answering while training**: the radio is checked between two fitness evaluations (a few ms apart), not only between generations, so a move request or the switch to play never waits for a whole generation.
 
 ## Choices made (say if any should change)
@@ -23,6 +24,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 | `s` | status: name, MAC, channel, mode, generation, scores |
 | `save` | save the champion now |
 | `name Vegeta` | set the player name |
+| `vary 20` | percent of moves played as the second choice, 0..100 (0 = always the best); kept in flash |
 | `reset` | twice within 5 s: forget the champion and train from scratch |
 
 Every 10 s a `[train]` line shows the generation, phase, fitness, speed and free heap.

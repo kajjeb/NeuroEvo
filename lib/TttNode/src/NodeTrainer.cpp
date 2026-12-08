@@ -43,7 +43,20 @@ bool NodeTrainer::step(uint32_t nowMs) {
 }
 
 int NodeTrainer::pick(const int8_t* board, int8_t you) {
-    return ttt::netPickMove(evo_.champion(), board, you, playRng_);
+    int8_t mv[9];
+    int32_t score[9];
+    int n = ttt::netRankedMoves(evo_.champion(), board, you, mv, score);
+    if (n == 0) return -1;
+    int best = 1;   // moves tied for the best score
+    while (best < n && score[best] == score[0]) best++;
+    if (best < n && variety_ > 0 && playRng_.range(0, 100) < variety_) {
+        // second choice: the next score down, at random among equal ones
+        int second = best + 1;
+        while (second < n && score[second] == score[best]) second++;
+        secondChoices_++;
+        return mv[best + playRng_.range(0, second - best)];
+    }
+    return mv[playRng_.range(0, best)];
 }
 
 tttlink::NodeLink::Training NodeTrainer::training(uint16_t freeHeapKb) {

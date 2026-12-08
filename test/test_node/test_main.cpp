@@ -97,6 +97,48 @@ static void test_status_scores_follow_the_champion() {
     TEST_ASSERT_EQUAL_UINT32(f.t->generations(), t.generation);
 }
 
+// Plays random positions and counts how often the pick is not one of the
+// champion's best moves (when another move exists).
+static int countSecondChoices(NodeTrainer& t, int positions) {
+    neuroevo::Rng rng(8);
+    int seconds = 0;
+    for (int p = 0; p < positions;) {
+        int8_t b[9] = {0};
+        int pieces = rng.range(0, 7);
+        for (int k = 0, side = 1; k < pieces; k++, side = -side) b[ttt::randomPickMove(b, rng)] = side;
+        if (ttt::status(b) != ttt::kPlaying) continue;
+        int8_t you = pieces % 2 == 0 ? 1 : -1;
+        int8_t tied[9];
+        int nt = ttt::netTiedMoves(t.champion(), b, you, tied);
+        if (nt == 9 - pieces) continue;   // every move ties: no second choice exists
+        int cell = t.pick(b, you);
+        TEST_ASSERT_EQUAL_INT8(0, b[cell]);
+        bool best = false;
+        for (int k = 0; k < nt; k++) best |= tied[k] == cell;
+        seconds += !best;
+        p++;
+    }
+    return seconds;
+}
+
+static void test_variety_zero_always_plays_the_best_move() {
+    Fixture f;
+    f.t->begin();
+    f.t->setVariety(0);
+    TEST_ASSERT_EQUAL(0, countSecondChoices(*f.t, 500));
+    TEST_ASSERT_EQUAL_UINT32(0, f.t->secondChoices());
+}
+
+static void test_variety_sets_the_share_of_second_choices() {
+    Fixture f;
+    f.t->begin();
+    f.t->setVariety(100);
+    TEST_ASSERT_EQUAL(500, countSecondChoices(*f.t, 500));
+    f.t->setVariety(tttnode::kDefaultVariety);
+    int seconds = countSecondChoices(*f.t, 2000);
+    TEST_ASSERT_INT_WITHIN(120, 2000 * tttnode::kDefaultVariety / 100, seconds);   // 20% of 2000 = 400
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
@@ -105,5 +147,7 @@ int main() {
     RUN_TEST(test_reset_forgets_the_champion);
     RUN_TEST(test_picks_are_always_empty_cells);
     RUN_TEST(test_status_scores_follow_the_champion);
+    RUN_TEST(test_variety_zero_always_plays_the_best_move);
+    RUN_TEST(test_variety_sets_the_share_of_second_choices);
     return UNITY_END();
 }

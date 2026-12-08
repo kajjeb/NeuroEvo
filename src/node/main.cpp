@@ -13,6 +13,7 @@
 // Serial (115200), type a command and press Enter:
 //   s            status            save    save the champion now
 //   name Vegeta  set the player name (kept in flash; 11 letters at most)
+//   vary 20      percent of moves played as the second choice (0 = always the best), kept in flash
 //   reset        twice within 5 s: forget the champion and start over
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
@@ -30,7 +31,7 @@
 // NVS (flash key-value) namespaces. The champion has its own, because
 // reset clears the whole namespace and must keep the name and channel.
 static const char* kChampNamespace = "ttt_node";
-static const char* kLinkNamespace = "ttt_link";   // keys: "name", "ch" (last channel that worked)
+static const char* kLinkNamespace = "ttt_link";   // keys: "name", "ch" (last channel that worked), "vary"
 static const uint32_t kLogEveryMs = 10000;
 
 static neuroevo::PreferencesStorage storage(kChampNamespace);
@@ -55,6 +56,7 @@ static void loadLinkSettings() {
     if (p.isKey("name")) p.getString("name", name, sizeof name);
     uint8_t ch = p.getUChar("ch", 1);
     channel = ch >= 1 && ch <= 13 ? ch : 1;
+    trainer->setVariety(p.getUChar("vary", tttnode::kDefaultVariety));
     p.end();
 }
 
@@ -128,9 +130,10 @@ static void printStatus() {
                   m.b[0], m.b[1], m.b[2], m.b[3], m.b[4], m.b[5], channel,
                   nodeLink->connected() ? "connected" : "searching for the gateway",
                   nodeLink->mode() == tttlink::Mode::Play ? "play" : "train");
-    Serial.printf("[node] gen %lu phase %u defence %.2f%% random %.1f%% %s, moves played %u\n",
+    Serial.printf("[node] gen %lu phase %u defence %.2f%% random %.1f%% %s, moves played %u (%lu as second choice, vary %u%%)\n",
                   (unsigned long)t.generation, t.phase, t.defence / 100.0, t.randomScore / 10.0,
-                  trainer->unsaved() ? "unsaved" : "saved", nodeLink->movesPlayed());
+                  trainer->unsaved() ? "unsaved" : "saved", nodeLink->movesPlayed(),
+                  (unsigned long)trainer->secondChoices(), trainer->variety());
 }
 
 static void runCommand(char* line) {
@@ -146,6 +149,11 @@ static void runCommand(char* line) {
         nodeLink->setName(name);
         saveLinkSetting("name", name, 0);
         Serial.printf("[node] name is now %s (the gateway sees it with the next status report)\n", name);
+    } else if (strncmp(line, "vary ", 5) == 0) {
+        int pct = atoi(line + 5);
+        trainer->setVariety(uint8_t(pct < 0 ? 0 : pct > 100 ? 100 : pct));
+        saveLinkSetting("vary", nullptr, trainer->variety());
+        Serial.printf("[node] %u%% of moves will be the second choice\n", trainer->variety());
     } else if (strcmp(line, "reset") == 0) {
         if (resetArmedMs && millis() - resetArmedMs < 5000) {
             trainer->reset();
@@ -156,7 +164,7 @@ static void runCommand(char* line) {
             Serial.println("[node] type reset again within 5 s to forget the champion");
         }
     } else if (line[0]) {
-        Serial.println("[node] commands: s, save, name <name>, reset");
+        Serial.println("[node] commands: s, save, name <name>, vary <percent>, reset");
     }
 }
 

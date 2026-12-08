@@ -17,6 +17,9 @@ constexpr uint16_t kDataVersion = 4;
 constexpr const char* kChampionKey = "champ";
 // Flash wears out with writes, so improvements are saved at most every 30 s.
 constexpr uint32_t kSaveMinIntervalMs = 30000;
+// Karl's choice (2026-12-07): nodes vary their play by sometimes taking their
+// second-best move. 20 percent is a first guess, changed over serial ("vary 30").
+constexpr uint8_t kDefaultVariety = 20;
 
 class NodeTrainer {
 public:
@@ -34,7 +37,15 @@ public:
     bool step(uint32_t nowMs);
 
     // The champion's move for `you` (+1 X, -1 O); taken cells are never picked.
+    // With variety above 0, that percent of moves is the champion's
+    // second-ranked move instead of its best, so tournament games differ
+    // (a fixed network would otherwise play the same game every time).
     int pick(const int8_t* board, int8_t you);
+
+    // Percent of moves played as the second choice, 0..100 (0 = always the best).
+    void setVariety(uint8_t percent) { variety_ = percent > 100 ? 100 : percent; }
+    uint8_t variety() const { return variety_; }
+    uint32_t secondChoices() const { return secondChoices_; }   // moves played as second choice so far
 
     // The champion's scores for the status report. Worked out again only
     // after the champion changed (each call to the scorers costs about one
@@ -60,6 +71,8 @@ private:
     uint32_t lastSaveMs_ = 0, saves_ = 0;
     bool unsaved_ = false, scoresStale_ = true;
     uint16_t defence_ = 0, randomScore_ = 0;
+    uint8_t variety_ = kDefaultVariety;
+    uint32_t secondChoices_ = 0;
 };
 
 }  // namespace tttnode
