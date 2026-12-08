@@ -43,7 +43,7 @@ pio device monitor -e cardputer_ttt --port $P
 # "-t upload" instead flashes over USB and REMOVES M5Launcher and its apps (NVS and the champion stay)
 ```
 
-**SuperMini node 1B88**
+**SuperMini node 1B88** Vegeta
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
 pio run -e node -t upload --upload-port $P        # player node (step 1c)
@@ -51,7 +51,7 @@ pio device monitor -e node --port $P
 # or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
 ```
 
-**SuperMini node 1024**
+**SuperMini node 1024** Goku
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
 pio run -e node -t upload --upload-port $P        # player node (step 1c)
