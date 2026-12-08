@@ -82,6 +82,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-07  NeuroEvo #27  `[gateway]` Serial `r` restarts the gateway (gateway 1.6.1).
 - 2026-12-07  NeuroEvo #28  `[gateway]` Karl's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
 - 2026-12-07  NeuroEvo #29  `[gateway]` Stadium announcer clip (gateway 1.6.3).
-- 2026-12-08  NeuroEvo #32  `[node]` Step 1e: nodes learn their rival's habits (node 1.5.0), 15-minute tournaments (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`.
+- 2026-12-08  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 15-minute tournaments (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
