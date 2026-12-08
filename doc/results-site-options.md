@@ -1,4 +1,6 @@
-# Step 1g: the "intranet café" results site, ideas and options
+# Step 1g: the Tic Tac Toe Stadium results site, ideas and options
+
+Renamed 2026-12-08: Karl named the Project 1 site **Tic Tac Toe Stadium** (repo `kajjeb/tic-tac-toe-stadium`). The "intranet café" idea moves to Project 2's BobNet site.
 
 Status: Karl chose option A (GitHub only, no server) on 2026-12-08. Nothing built yet.
 Free-tier limits below were checked on the providers' pages in December 2026. They change often, so check again before signing up.
@@ -55,7 +57,7 @@ This was the first idea in the original plan.
 | History | Every file in git | Every file in git (or D1) | In the database | In the database |
 
 ## Keeping the upload safe (option A)
-- Put site and data in a **separate repo** (name to choose, for example `kajjeb/neuroevo-cafe`), not in `kajjeb/NeuroEvo`. The token can then never touch the code.
+- Put site and data in a **separate repo** (`kajjeb/tic-tac-toe-stadium`), not in `kajjeb/NeuroEvo`. The token can then never touch the code.
 - Use a **fine-grained personal access token**: access to that one repo only, permission "Contents: read and write", nothing else. It can be set to expire after up to a year, or never.
 - The token and the WiFi password go into the gateway's NVS through serial commands (for example `wifi set <ssid> <password>` and `token set <token>`), the same way the nodes take `vary N`. They never appear in the code or in `platformio.ini`.
 - If the gateway is lost, delete the token on GitHub; the worst anyone could have done is write files in the site repo, which git can undo.
@@ -101,12 +103,14 @@ The nodes' post-tournament report (step 1f, protocol v2) gives the facts: wins, 
 3. **Both:** start with the sentence bank; add the AI writer later as an extra "press review" next to the original, since the facts are kept.
 
 ## What the site could look like
-An "intranet café" from the late 1990s: dark screen, green or amber text, a visitor counter, a scrolling news ticker, a guestbook look for the interviews. Pages:
-- **Now:** last tournament, standings, a small board replaying the final game.
-- **Players:** one card per node: record, current streak, mood, generation, firmware.
-- **Journal:** the interviews, newest first, French and English.
-- **Archive:** every tournament by day, plus the raw JSON files and an RSS feed.
-It could match the retro gateway screen of step 1f so both feel like the same world.
+Karl's choice (2026-12-08): a battle stadium in the spirit of 1990s console monster-battle games, with a live crowd. Our own original art only: no characters, logos or graphics from any existing game.
+- **Arena:** a stadium seen from the stands, the 3x3 board drawn on the pitch, the two nodes' banners at each end, a big scoreboard.
+- **Live crowd:** stands full of small animated fans that cheer, wave and do a wave after a win; louder for a streak or an upset. Drawn in code (canvas), so it costs nothing to host.
+- **Replays:** the last tournament's games play move by move on the pitch, with the announcer's lines (the same voice idea as the gateway's stadium clip).
+- **Pages:** Arena (latest tournament), Fighters (one card per node: record, streak, mood, generation, firmware), Interviews (post-match words from the winner, newest first), Archive (every tournament, raw JSON, RSS feed).
+- English first, French added as we go.
+
+The "intranet café" look (late-1990s cybercafé, green text, guestbook) moves to Project 2's BobNet site.
 
 ## Proposed order of work (once an option is chosen)
 1. Agree on the data format above and write it in `doc/` (data dictionary, like microcontroland's).
@@ -118,15 +122,15 @@ It could match the retro gateway screen of step 1f so both feel like the same wo
 
 ## Questions for Karl
 - ~~Which option?~~ Decided 2026-12-08: A, GitHub only.
-- Site layout decided 2026-12-08: two repos, two sites. Café repo name still to pick (for example `neuroevo-cafe`).
+- Site layout decided 2026-12-08: two repos, two sites. Project 1 repo: `tic-tac-toe-stadium`.
 - ~~Languages?~~ Decided 2026-12-08: both official languages. Build in English first, add French as we go.
 - ~~Interviews?~~ Decided 2026-12-08: sentence bank on the gateway, results and mood pick the lines.
 - ~~Upload how often?~~ Decided 2026-12-08: after every tournament. Project 2 may need another pace (ship travel time between stars).
 
 ## Project 1 site, then Project 2
-GitHub Pages gives each account one "user site" (`kajjeb.github.io`) but any number of "project sites", one per repo (`kajjeb.github.io/<repo>`). So the BobNet site never needs the café site removed.
-- **Two repos, two sites (chosen by Karl, 2026-12-08).** For example `neuroevo-cafe` for Project 1 and `bobnet` for Project 2. When Project 1 stops, archive its repo: GitHub keeps the site online, read-only, as a permanent record. Each gateway gets a token for its own repo only. The BobNet site can build on bobiverse-map (CC BY-SA 4.0) without that licence touching the café.
-- **One repo with sections** (`/cafe/` and `/bobnet/`): one look and one address, but one token writes both, the CC BY-SA licence would have to be kept apart by folder, and the café files stay mixed in with live work.
+GitHub Pages gives each account one "user site" (`kajjeb.github.io`) but any number of "project sites", one per repo (`kajjeb.github.io/<repo>`). So the BobNet site never needs the Stadium site removed.
+- **Two repos, two sites (chosen by Karl, 2026-12-08).** `tic-tac-toe-stadium` for Project 1 and `bobnet` for Project 2. When Project 1 stops, archive its repo: GitHub keeps the site online, read-only, as a permanent record. Each gateway gets a token for its own repo only. The BobNet site can build on bobiverse-map (CC BY-SA 4.0) without that licence touching the Stadium.
+- **One repo with sections** (`/stadium/` and `/bobnet/`): one look and one address, but one token writes both, the CC BY-SA licence would have to be kept apart by folder, and the Stadium files stay mixed in with live work.
 - **Optional later:** a small front page at `kajjeb.github.io` linking both sites (and the NeuroEvo repo).
 - Data licence: MIT covers code. For the data files, a "free to reuse with credit" licence such as CC BY 4.0 is common; or keep it simply under MIT.
 

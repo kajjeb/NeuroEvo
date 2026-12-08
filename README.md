@@ -74,8 +74,8 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
 - [ ] e. Nodes keep learning between games.
 - [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
-- [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a BobNet journal entry). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
-- [ ] g. "Intranet café" results site: free backend (Render, Railway or Supabase) plus a GitHub Pages front end. Idea: the gateway commits each issue straight to GitHub Pages (as microcontroland does), which may make the backend unnecessary.
+- [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a post-match interview). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
+- [ ] g. Tic Tac Toe Stadium results site (repo `tic-tac-toe-stadium`): a stadium with a live crowd, results and interviews on GitHub Pages; the gateway uploads each tournament file straight to GitHub, no backend server (`doc/results-site-options.md`). The "intranet café" look moves to the BobNet site.
 
 ### Project 2: Bobiverse probes
 - [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
@@ -164,7 +164,7 @@ Today a node counts its tournament results but trains only against the fixed opp
 
 ### Later in project 1
 - [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
-- [ ] 1g: "intranet café" results site with tournament results and interviews. Options and a recommendation: `doc/results-site-options.md`.
+- [ ] 1g: Tic Tac Toe Stadium results site (repo `tic-tac-toe-stadium`) with tournament results, a live crowd and interviews. Options and a recommendation: `doc/results-site-options.md`.
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 and 3
