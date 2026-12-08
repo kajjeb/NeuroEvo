@@ -150,7 +150,7 @@ Updated 2026-12-08. Steps b, c and d work on the boards (Cardputer as gateway, n
 
 ### Now: step 1e, nodes keep learning between games
 Written in node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (Karl's choice). Tournaments play for 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`.
-- [ ] On the boards: flash node 1.5.0 on both nodes and gateway 1.6.4 on the Cardputer, keep `vary 20` on both, and watch win rates over several hourly tournaments (a fair comparison needs an old 1.3.0 node against a 1.5.0 node).
+- [ ] On the boards: Vegeta on node 1.5.0 against Goku on 1.3.0, gateway 1.6.4 on the Cardputer, `vary 20` on both; steps and log summary in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
 - [ ] Two cores on the SuperMini: measure speed and move-reply time with the WiFi task on core 0.
 
 ### Waiting for parts (N16R8 boards, 2.8" screen, MAX98357A, speakers: ordered, not yet received)
