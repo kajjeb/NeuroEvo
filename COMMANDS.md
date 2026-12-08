@@ -66,7 +66,7 @@ pio pkg exec -p tool-esptoolpy -- esptool.py --port $P flash_id
 
 `P=...` only lasts for that terminal; set it again in a new one. Each board's `P` is set in its own terminal, so you can monitor two boards side by side.
 
-If an upload cannot connect, hold **BOOT** (G0 on the Cardputer) while plugging the board in, then upload again.
+If an upload cannot connect, hold **BOOT** (G0 on the Cardputer) while plugging the board in, then upload again. A board flashed this way stays in download mode afterwards: press its reset button (or unplug and replug it) to start the new firmware. Until then its serial log stays silent.
 
 ## PC (native tests)
 ```
