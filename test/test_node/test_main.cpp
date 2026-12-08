@@ -1,5 +1,7 @@
 // Player node trainer tests: training, saving and resuming the champion,
 // move picking and status scores. No radio, no flash (in-memory storage).
+#include <string.h>
+
 #include <MemoryStorage.h>
 #include <TttNode.h>
 #include <unity.h>
@@ -139,6 +141,71 @@ static void test_variety_sets_the_share_of_second_choices() {
     TEST_ASSERT_INT_WITHIN(120, 2000 * tttnode::kDefaultVariety / 100, seconds);   // 20% of 2000 = 400
 }
 
+// --- GameRecorder: the opponent's moves, worked out from the boards sent ---
+
+static void test_recorder_finds_each_opponent_move_when_the_node_plays_x() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    TEST_ASSERT_FALSE(r.seen(b, 1, false, m));   // empty board: nothing played yet
+    b[4] = 1;
+    r.played(b, 4, 1);
+    b[0] = -1;                                   // opponent takes a corner
+    TEST_ASSERT_TRUE(r.seen(b, 1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(0, m.cell);
+    TEST_ASSERT_EQUAL_INT8(1, m.before[4]);
+    TEST_ASSERT_EQUAL_INT8(0, m.before[0]);
+}
+
+static void test_recorder_sees_the_first_move_when_the_node_plays_o() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    b[8] = 1;
+    TEST_ASSERT_TRUE(r.seen(b, -1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(8, m.cell);
+    for (int i = 0; i < 9; i++) TEST_ASSERT_EQUAL_INT8(0, m.before[i]);
+}
+
+static void test_recorder_takes_the_winning_move_from_the_end_notice() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {1, 1, 0, -1, -1, 0, 0, 0, 0};   // node is O, X to move and wins at 2
+    r.played(b, 5, -1);                             // node blocks... the wrong row
+    b[5] = -1;
+    int8_t end[9];
+    memcpy(end, b, 9);
+    end[2] = 1;
+    TEST_ASSERT_TRUE(r.seen(end, -1, true, m));
+    TEST_ASSERT_EQUAL_UINT8(2, m.cell);
+    TEST_ASSERT_EQUAL_INT8(-1, m.before[5]);
+    // the next game starts afresh, even with the same side
+    int8_t fresh[9] = {0, 0, 0, 0, 1, 0, 0, 0, 0};
+    TEST_ASSERT_TRUE(r.seen(fresh, -1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(4, m.cell);
+}
+
+static void test_recorder_ignores_a_board_that_does_not_follow_on() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    b[4] = 1;
+    r.played(b, 4, 1);
+    int8_t jump[9] = {1, 0, 0, 0, 1, 0, -1, -1, 0};   // two opponent moves: one board was missed
+    jump[0] = 1;
+    TEST_ASSERT_FALSE(r.seen(jump, 1, false, m));
+    // ...but it follows on from the board it just saw
+    jump[8] = -1;
+    TEST_ASSERT_TRUE(r.seen(jump, 1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(8, m.cell);
+    // the node's own end-of-game notice after its own winning move: no opponent move
+    int8_t mine[9];
+    memcpy(mine, jump, 9);
+    r.played(mine, 2, 1);
+    mine[2] = 1;
+    TEST_ASSERT_FALSE(r.seen(mine, 1, true, m));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
@@ -149,5 +216,9 @@ int main() {
     RUN_TEST(test_status_scores_follow_the_champion);
     RUN_TEST(test_variety_zero_always_plays_the_best_move);
     RUN_TEST(test_variety_sets_the_share_of_second_choices);
+    RUN_TEST(test_recorder_finds_each_opponent_move_when_the_node_plays_x);
+    RUN_TEST(test_recorder_sees_the_first_move_when_the_node_plays_o);
+    RUN_TEST(test_recorder_takes_the_winning_move_from_the_end_notice);
+    RUN_TEST(test_recorder_ignores_a_board_that_does_not_follow_on);
     return UNITY_END();
 }
