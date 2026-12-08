@@ -37,6 +37,7 @@ NeuroEvo/               repository root
   lib/EspNowRadio/src/  the radio interface over ESP-NOW (ESP32 only)
   lib/GatewaySound/src/ gateway voice clips: WAV reader and clip queue (hardware-free)
   data/sounds/          voice clips built into the gateway firmware
+  tools/                helper scripts: hype_voices.sh (announcer clips), launcher_bin.py (M5Launcher file), stall_compare.py (stall-breaker bench)
   doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md, player-node.md, gateway-sound.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
   src/cardputer_ttt/    Cardputer trainer firmware on the library
   src/gateway/          N16R8 gateway firmware (one firmware per board type)
@@ -70,9 +71,9 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [ ] a. Gateway display: board and stats on the 2.8" ILI9341 screen with XPT2046 touch (display and touch on separate SPI buses). Written (`src/gateway/`, `lib/GatewayUi/`, `doc/gateway-display.md`) with DEMO and TOUCH stand-in players; not yet checked on the board (rotation and touch pressure still to check; touch is calibrated on the device).
 - [x] b. Gateway ESP-NOW: receive moves, reply with next turn and result (`lib/TttGateway/`, `src/gateway/`, `doc/gateway-espnow.md`): discovery by broadcast, tournaments at the hourly TICK, refereeing, fuller end-of-game and end-of-tournament messages, a headless build, stand-in players and a `fake_node` firmware. Checked on the boards 2026-12-07 on the Cardputer (`gateway_cardputer`) with the two SuperMini nodes; the N16R8 gateway is still to be tried.
 - [x] c. Two SuperMini player nodes running the NeuroEvo library (`lib/TttNode/`, `src/node/`, `doc/player-node.md`): each node trains its own network with the same curriculum as the Cardputer trainer, saves its champion in flash and plays it in tournaments. Checked on the boards 2026-12-07: both nodes reached phase 2 at about 2.5 generations/s on one core, 175 KB heap free.
-- [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ.
+- [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
 - [ ] e. Nodes keep learning between games.
-- [ ] f. Arrival announcement written (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a` and node joins); clip: Karl's announcer voice (public-domain Piper voice). The N16R8 + MAX98357A is still to try.
+- [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a BobNet journal entry). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
 - [ ] g. "Intranet café" results site: free backend (Render, Railway or Supabase) plus a GitHub Pages front end. Idea: the gateway commits each issue straight to GitHub Pages (as microcontroland does), which may make the backend unnecessary.
 
@@ -119,8 +120,8 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 
 | Firmware | Folder | Version now |
 | --- | --- | --- |
-| Cardputer trainer | `src/cardputer_ttt/` | 0.0.0 |
-| Gateway | `src/gateway/` | 1.2.0 |
+| Cardputer trainer | `src/cardputer_ttt/` | 0.0.3 |
+| Gateway | `src/gateway/` | 1.6.3 |
 | Player node | `src/node/` | 1.3.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.0 |
 
@@ -144,5 +145,36 @@ pio device monitor                  # USB serial log
 
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
-## Next step
-Project 1: run steps c and d on the two SuperMinis with the gateway (`doc/player-node.md` has the checklist), then step e, nodes learning from their real games.
+## Next steps
+Updated 2026-12-08. Steps b, c and d work on the boards (Cardputer as gateway, nodes Vegeta and Goku); the arrival announcement plays on the Cardputer.
+
+### Now: step 1e, nodes keep learning between games
+Today a node counts its tournament results but trains only against the fixed opponents (perfect and random player). Step e makes what happens in real games count. How is not decided yet; questions to settle with Karl when the step starts:
+- What a node learns from: positions from games it lost or drew, the opponent's moves, or only the final score.
+- How that enters the fitness without undoing the defence-first curriculum (for example a small extra score on positions from real games, weighted below defence, as phase 2 does with the random-player score).
+- Whether the fuller end-of-game and end-of-tournament messages already carry enough (they were kept on by default for this), or whether the protocol needs more.
+- How to see that it works: for example win rate over several tournaments with `vary` fixed, against a node that does not learn.
+- Whether to train on both cores on the SuperMini now (about twice the speed on the Cardputer; the WiFi task shares the second core, so measure first).
+
+### Waiting for parts (N16R8 boards, 2.8" screen, MAX98357A, speakers: ordered, not yet received)
+- [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
+- [ ] 1b on the N16R8: the radio test with the real gateway and both nodes (checklist in `doc/gateway-espnow.md`): retry timing, channel scan, round trip time.
+- [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
+- [ ] Fill in the N16R8 rows in `doc/hardware.md` ("How to identify a board").
+
+### Later in project 1
+- [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
+- [ ] 1g: "intranet café" results site with tournament results and interviews.
+- [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
+
+### Projects 2 and 3
+- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network.
+- Project 3, NDT: step a (feasibility) needs Karl's answers first; see the open questions below.
+
+### Open questions (not decided)
+- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
+- Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
+- NDT: image format and size, defect classes, amount of labelled data, required accuracy.
+- Step 1a: screen rotation 1 or 3 on the N16R8.
+- Step 1e: how nodes learn from real games (see above).
+- Gateway sound: a "welcome back" clip when a node reboots (not asked yet); the Project 2 clip (`data/sounds/arrival_bob.wav`).

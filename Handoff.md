@@ -2,6 +2,8 @@
 
 Dec 4, 2026 · @Karl Jauvin
 
+> **Background document, kept as written on 2026-12-04.** For the current status and the next steps, see the README ("Status" and "Next steps"). Since then: the engine is done (step 0), steps 1b, 1c and 1d run on the boards, and the gateway announces new nodes with a voice clip. The roadmap below counts from 1; the README now counts from 0 (0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 NDT). Some limits below have since been measured on the device (speed, RAM, screen rotation): see the README.
+
 ## Summary
 
 `TicTacToe_ANN_M5StackV3_learning.ino` is the sketch to keep. It evolves an 18-16-9 int8 network on an M5Stack Cardputer (ESP32-S3), scoring each candidate exactly against a perfect player and a random player. In PC simulation it loses roughly 4 to 10 percent of games to perfect play and scores roughly 87 to 93 percent against random play. The only measurement on the device is about 1.4 generations per second.

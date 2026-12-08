@@ -15,7 +15,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 - **One core** for training in this version. The Cardputer trainer runs about twice as fast on two cores; the node can do the same once the link is proven on the boards (the second core also runs the WiFi task, so it needs measuring).
 - **Names**: `Node-` plus the last 4 hex digits of the MAC until set over serial (`name Vegeta`), kept in flash. Names are 11 letters at most (the message has 12 bytes).
 - **Fresh networks**: a new node starts untrained, so the first tournaments are close to random play. Phase 1 took a few minutes on the Cardputer.
-- Step e (learning from real games) is not in this version: the game results are counted and logged, but training still uses only the fixed opponents.
+- Step e (learning from real games) is not in this version: the game results are counted and logged, but training still uses only the fixed opponents. It is the next step; the questions to settle first are in the README, "Next steps".
 
 ## Serial commands (115200, type and press Enter)
 
@@ -31,9 +31,11 @@ Every 10 s a `[train]` line shows the generation, phase, fitness, speed and free
 
 ## On the boards: checklist
 
-- [ ] `pio run -e node -t upload` on each SuperMini (hold BOOT while plugging in if the upload does not start). Boot log: `[boot] node 1.3.0`.
-- [ ] Name them: `name Vegeta` on one, `name Goku` on the other.
-- [ ] Gateway (`gateway_headless` on the N16R8, or `gateway_cardputer` installed on the Cardputer from M5Launcher, file `launcher/NeuroEvo-GW-1.2.0.bin`): both nodes join as players 1 and 2, `[status]` lines every 30 s.
-- [ ] `t` on the gateway: a tournament completes, no `[referee]` lines, no forfeits; each node logs `[tournament n]` with its result.
-- [ ] Training speed (`[train]` gens/s) and free heap on the SuperMini, phase 1 and phase 2.
+Checked 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`, flashed over USB) and nodes 1B88 "Vegeta" and 1024 "Goku" (see `doc/hardware.md`). Still to do with the N16R8 gateway when it arrives.
+
+- [x] `pio run -e node -t upload` on each SuperMini (hold BOOT while plugging in if the upload does not start; after an upload in download mode, press reset). Boot log: `[boot] node 1.3.0`.
+- [x] Name them: `name Vegeta` on one, `name Goku` on the other.
+- [x] Gateway (`gateway_cardputer` on the Cardputer; later `gateway_headless` or `gateway` on the N16R8): both nodes join as players 1 and 2 on channel 1.
+- [x] `t` on the gateway: a 20-game tournament completes, no refused moves, no forfeits. (First run: 20 draws, the same two games; with `vary 20`: 2-2 and 16 draws.)
+- [x] Training speed and free heap on the SuperMini: about 2.5 generations/s in phase 2 on one core, 175 KB heap free.
 - [ ] Unplug one node and plug it back in: it rejoins the same player slot and resumes its champion.

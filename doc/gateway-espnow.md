@@ -82,6 +82,8 @@ In `tttgw::Settings` (`lib/TttGateway/src/Gateway.h`): 20 games or 15 minutes pe
 
 ## On the board: checklist
 
+For the N16R8 gateway, when it arrives. The referee and tournament flow already ran on the Cardputer (`gateway_cardputer`) with both SuperMini nodes on 2026-12-07 (see `doc/player-node.md`); the boot log now shows the current version (1.6.3 or later).
+
 - [ ] Boot log shows `[boot] gateway 1.2.0`, flash 16 MB, PSRAM 8192 KB, display on or off as built.
 - [ ] Two stand-ins (`l`, `l`, `t`): 20 games, a winner, both back in training.
 - [ ] `fake_node` finds the gateway: `found the gateway on channel 1` on the fake node, `[node] Fake-.... joined` on the gateway.

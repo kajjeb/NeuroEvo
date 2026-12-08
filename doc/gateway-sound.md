@@ -147,10 +147,12 @@ only Espressif's own driver. A DFPlayer Mini (SD card) uses LGPL libraries and i
 through the LEDC is buzzy and the S3 has no DAC; ESP8266Audio and arduino-audio-tools are GPL-3.0, which does
 not fit this MIT repo.
 
-## Not yet checked on the boards
+## Checked on the boards
 
+- 2026-12-08, Cardputer (`gateway_cardputer`, through its own speaker): the clip plays at boot, on `a` and when each node joins. Clip now the stadium announcer (gateway 1.6.3).
+- Still to check: the N16R8 with the MAX98357A on GPIO 4/5/6 and the 2 W or 3 W speaker (`GW_SOUND 1`), when the parts arrive. That path (Espressif's I2S driver) has not run on a board yet.
 - Built on the Steam Deck 2026-12-07 (platform espressif32 9.0.0, Arduino-ESP32 4.0.0 on ESP-IDF 5): all 74
   native tests pass; `gateway`, `gateway_headless` and `gateway_cardputer` build with no warnings in this code.
-  Not yet played on a board. The I2S code also keeps the older ESP-IDF 4 driver path for Arduino-ESP32 2.x.
+  The I2S code also keeps the older ESP-IDF 4 driver path for Arduino-ESP32 2.x.
 - On ESP-IDF 5, if another library also uses the old I2S driver, ESP-IDF stops at boot with a "driver_ng"
   conflict message. Not expected with this project's libraries; if the boot log shows it, tell Claude.
