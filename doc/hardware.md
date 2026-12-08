@@ -4,7 +4,7 @@ Every board, part and machine used in the NeuroEvo projects. Keep it up to date 
 
 **How to edit:** change the row, or copy a row and fill it in. Status is one of `owned`, `ordered`, `planned`, `maybe`.
 Leave a cell empty when you don't know it. Prices in the currency you paid in, shipping included if you like (say so in Notes).
-Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM). "NDT" in a row means projects 3 and 4.
+Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 3D UT viewer (PC). "NDT" in a row means projects 3 and 4.
 
 ## Boards
 

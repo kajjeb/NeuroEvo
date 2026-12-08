@@ -10,8 +10,9 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
 3. **RT ADR** (automated defect recognition on X-ray radiographs): an offline, portable aid that flags possible defects for a qualified inspector. A small int8 CNN trained on the PC by backpropagation (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
 4. **UT ADR** (ultrasonic testing: PAUT / TFM encoded scans from FMC data): the same CNN approach as project 3, run on reduced inputs (TFM frames or C-scan strips treated as images). Separate track.
+5. **3D UT viewer** (PC): shows an encoded UT scan as a transparent "glass" part with every indication in full 3D, like industrial CT does for X-rays. Reads the same scan files as project 4 and builds the same 3D volume, which then feeds both the viewer and the project 4 model. Runs on the PC, not on an ESP32.
 
-Projects 3 and 4 are summarised here at plan level only. Their code and data live in private repositories with no open license (see "Licensing and confidentiality" under projects 3 and 4 below).
+Projects 3, 4 and 5 are summarised here at plan level only. The code and data of projects 3 and 4 live in private repositories with no open license; the licence for project 5 is still open (see "Licensing and confidentiality" under projects 3 and 4 below).
 
 ## Getting the code
 ```bash
@@ -164,6 +165,32 @@ PAUT = phased-array ultrasonic testing; FMC = full matrix capture (every transmi
 - [ ] c. UT/TFM model on the PC (same pipeline as project 3 step b).
 - [ ] d. Quantise and deploy to the S3 N16R8, then follow project 3's board path.
 
+### Project 5: 3D viewer for encoded UT scans (PC)
+**Goal:** show the part as transparent "glass", with every indication in full 3D. Commercial UT software has 3D views, but each is tied to its own file format and fixed geometries. The same 3D volume feeds this viewer and the project 4 model.
+
+**How**
+1. Read the file: `.nde` (HDF5) opens with `h5py` in Python; other formats through export.
+2. Stack the encoded TFM frames by encoder position into a NumPy 3D amplitude grid (a voxel volume).
+3. Correct the geometry: wedge offset, skew and bevel. Flat plate first; curved parts and nozzles later.
+4. Render: volume rendering with low amplitudes transparent; isosurfaces at a threshold such as -6 dB; the part's CAD model (STL) drawn as glass. Tools, all free: PyVista/VTK for a custom viewer, or ParaView / 3D Slicer with no code.
+5. Extras: click-to-size an indication, web or 3D PDF export, overlay of the zones the project 4 model flags.
+
+**Instrument on hand:** a phased-array flaw detector with TFM and an encoder. To check: that it (or its PC software) can save or export `.nde`, and whether it can save raw FMC or only TFM frames. TFM frames are enough for a first viewer.
+
+**Platforms**
+| Platform | Role |
+| --- | --- |
+| PC ("Eli", RX 9070 XT) | Main platform: reading files, building the volume, 3D rendering, model training. Volumes of hundreds of MB to GB need PC RAM and a GPU |
+| Laptop or tablet in the field | Same Python viewer, or a web viewer (three.js / vtk.js) |
+| Raspberry Pi 5 (+ Touch Display 2) | Possible light viewer of pre-reduced volumes or isosurfaces, and display of the AI flags; limited GPU |
+| ESP32-S3 / P4 | Not for 3D (too little RAM). Can show 2D C-scan or B-scan strips or the flags on the LCD, run the small edge model, or act as an encoder interface or remote display |
+
+**Steps**
+- [ ] a. First experiment: encoded TFM scan of a block with known flaws (side-drilled holes, notches, a weld sample), saved as `.nde`, built into a volume and viewed in 3D. Check that the flaw positions match. This also becomes the first labelled UT data for project 4.
+- [ ] b. `.nde` reader and volume builder (flat plate, with wedge offset, skew and bevel).
+- [ ] c. Viewer: volume rendering, isosurfaces, STL part as glass (PyVista/VTK; ParaView or 3D Slicer to try first with no code).
+- [ ] d. Extras: click-to-size, web or 3D PDF export, overlay of the project 4 flags; then curved parts and nozzles.
+
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
 - **microcontroland** is the closest existing model: an N16R8 gateway and S3 nodes over ESP-NOW, an hourly TICK, small networks on each node, and a nightly newspaper the gateway publishes to GitHub Pages.
@@ -173,7 +200,7 @@ PAUT = phased-array ultrasonic testing; FMC = full matrix capture (every transmi
 
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
-- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR.
+- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program, so its version is the program's, not a firmware's).
 - **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
@@ -184,7 +211,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Player node | `src/node/` | 1.3.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.0 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -231,14 +258,15 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g).
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
-### Projects 2, 3 and 4
+### Projects 2 to 5
 - Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. The "intranet café" site moves here: BobNet gets its own repo and site later.
-- Projects 3 and 4, ADR: first get PyTorch on ROCm working on the PC, then the RT accept/reject prototype (project 3 step a). Project 4 starts with the FMC reader once data terms are settled. See the open questions below.
+- Projects 3 and 4, ADR: first get PyTorch on ROCm working on the PC, then the RT accept/reject prototype (project 3 step a). Project 4 starts with the FMC reader once data terms are settled. Project 5 can start any time with its first experiment (an encoded TFM scan of a known-flaw block, viewed in 3D), which also gives project 4 its first labelled data. See the open questions below.
 
 ### Open questions (not decided)
 - Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
 - Projects 3 and 4: defect classes, amount of labelled data, required accuracy, and the project 4 data terms.
+- Project 5: its licence (public or private), and whether the instrument can export `.nde` and save raw FMC.
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
 - Gateway sound: a "welcome back" clip when a node reboots (not asked yet); the Project 2 clip (`data/sounds/arrival_bob.wav`).

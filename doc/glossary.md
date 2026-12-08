@@ -286,7 +286,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
 | `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
 
-## NDT defect recognition (projects 3 and 4, README)
+## NDT defect recognition and 3D UT viewer (projects 3, 4 and 5, README)
 
 | Name | Meaning |
 |---|---|
@@ -317,3 +317,14 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | Grad-CAM | A heatmap that shows which part of the image the CNN based its answer on. |
 | CIVA, k-Wave | Simulation software for NDT (CIVA, commercial) and ultrasound (k-Wave, open source), used to make synthetic flaws. |
 | level 3 | The highest NDT certification level; a level 3 can sign off procedures and confirm a test set. |
+| encoder (UT) | A wheel on the probe holder that measures how far the probe has moved, so each frame gets a position along the part. |
+| .nde, HDF5, h5py | A UT scan file format based on HDF5, a general container for big arrays; `h5py` is the Python library that opens HDF5 files. |
+| wedge offset, skew, bevel | Where the probe's wedge sits relative to the weld, the direction the beam points, and the angle of the weld preparation: needed to put each reflector at its true place in the part. |
+| voxel | A 3D pixel: one cell of the 3D amplitude grid built by stacking frames. |
+| volume rendering | Drawing a 3D grid directly, with weak values made see-through so the strong ones (indications) stand out. |
+| isosurface | A 3D surface drawn where the amplitude crosses a threshold (e.g. -6 dB), like a contour line in 3D. |
+| dB (decibel) | A log scale for amplitude: -6 dB is half the peak amplitude. |
+| STL | A common 3D model file (a mesh of triangles), exported from CAD. |
+| PyVista, VTK | VTK is a free 3D visualisation toolkit; PyVista is an easier Python layer on top of it. |
+| ParaView, 3D Slicer | Free desktop programs that view 3D volumes with no code (ParaView from science, 3D Slicer from medical imaging). |
+| three.js, vtk.js | JavaScript libraries for 3D in a web browser. |
