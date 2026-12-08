@@ -8,7 +8,11 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 0. **Engine**: the hardware-free library in `lib/NeuroEvo/`, with the Cardputer trainer as its test bench.
 1. **Tic-Tac-Toe nodes**: one player per ESP32-S3 SuperMini, a gateway (ESP32-S3 N16R8) that referees and displays the board, talking over ESP-NOW. Weights stay on each node; only small messages go over the air.
 2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
-3. **NDT radiograph evaluation**: an offline, portable aid that flags possible defects in radiograph files for a qualified interpreter. A small int8 CNN trained on the PC (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
+3. **RT ADR** (automated defect recognition on X-ray radiographs): an offline, portable aid that flags possible defects for a qualified inspector. A small int8 CNN trained on the PC by backpropagation (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
+4. **UT ADR** (ultrasonic testing: PAUT / TFM encoded scans from FMC data): the same CNN approach as project 3, run on reduced inputs (TFM frames or C-scan strips treated as images). Separate track.
+5. **3D UT viewer** (PC): shows an encoded UT scan as a transparent "glass" part with every indication in full 3D, like industrial CT does for X-rays. Reads the same scan files as project 4 and builds the same 3D volume, which then feeds both the viewer and the project 4 model. Runs on the PC, not on an ESP32.
+
+Projects 3, 4 and 5 are planned and built in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them.
 
 ## Getting the code
 ```bash
@@ -81,30 +85,11 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 ### Project 2: Bobiverse probes
 - [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
 
-### Project 3: NDT radiograph evaluation
-A portable device that reads radiograph files, runs a small convolutional network and shows where it suspects a defect. It **aids a qualified interpreter and never replaces one**: a missed defect is the costly error, so results are shown as "look here" hints with a confidence, not as a pass/fail verdict.
-
-**Approach.** Neuroevolution is the wrong main tool here: radiographs are images, and a small fully connected network cannot handle them. The model is a small CNN trained by gradient descent on the PC, quantised to int8, and run on the board with an official Espressif library: ESP-DL (ESP-IDF, made for the S3 and P4) or TFLite Micro (`esp-tflite-micro`). The evolution engine may at most tune a small classifier on extracted features.
-
-**Boards.**
-| Phase | Board | Why |
-| --- | --- | --- |
-| Prototype | ESP32-S3 N16R8 with the 2.8" ILI9341 + XPT2046 touch screen (the gateway hardware) | Already on hand and wired; 8 MB PSRAM and 16 MB flash fit a small int8 CNN; ESP-DL and TFLite Micro both support the S3 |
-| Next | M5Stack CoreP4X (ESP32-P4X, 2 x 400 MHz RISC-V, 32 MB PSRAM, 16 MB flash, 2.64" 480x480 touch screen, Ethernet, microSD) | Faster for ESP-DL, room for bigger images and models, sharper screen. It has no radio unless the Stamp-AddOn C6 is fitted, which suits an offline device |
-| Possible later | Raspberry Pi 5 + AI HAT+ (Hailo) + 7" Touch Display 2 in a SmartiPi Touch Pro 3 case | Only if the ESP32 boards fall short on image size or accuracy: gigabytes of RAM, PC-style tools (Python, ONNX/TFLite), room for a full segmentation model. Trade-off: full Linux is much harder to lock down offline. Details in `doc/ideas-from-related-repos.md` |
-
-Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is), so moving from the S3 to the P4 means a new firmware folder, not new model code.
-
-**Offline is not secure.** The device must also protect the files it holds: flash encryption, secure boot, disabled JTAG/USB debug, and no WiFi or Bluetooth started. These burn one-way eFuses, so they are tried on a spare board first and only at the end of a phase.
-
-**Steps**
-- [ ] a. Feasibility: image format and size, defect classes, amount of labelled data, required accuracy (open, needs Karl's input). Borrow from Karl's [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) and the papers in `doc/ideas-from-related-repos.md`.
-- [ ] b. PC pipeline: dataset preparation, training, int8 quantisation and export, with a native test that the device code gives the same output as the PC model for a few fixed images.
-- [ ] c. Comparison, NeuroEvo vs CNN: on the same images and the same train/test split, evolve a small int8 network with `lib/NeuroEvo/` (on downscaled image patches or simple extracted features, since a fully connected net cannot take whole images) and set it against the CNN. Compare missed defects (the key number), false alarms, overall accuracy, model size, training time and time per image on the S3. Run on the PC first, then on the board. This is to see the difference; the CNN stays the main route unless the numbers say otherwise.
-- [ ] d. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the suspected areas and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
-- [ ] e. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
-- [ ] f. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
-- [ ] g. (Possible) Raspberry Pi 5 with an AI HAT+: only if steps a to f show the ESP32 boards are too small. Reuses the step b PC pipeline; needs its own offline hardening plan.
+### Projects 3, 4 and 5: NDT (private repository)
+The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
+- **3. RT ADR:** a small int8 CNN, trained on the PC, flags possible defects in X-ray images for a qualified inspector. ESP32-S3 N16R8 first, then CoreP4X. Includes a NeuroEvo vs CNN comparison step.
+- **4. UT ADR:** the same approach on PAUT / TFM encoded scans, using reduced inputs (TFM frames or C-scan strips).
+- **5. 3D UT viewer:** a PC program that shows encoded UT scans in 3D and shares its data with project 4.
 
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
@@ -115,7 +100,7 @@ Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is),
 
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
-- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = NDT.
+- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program).
 - **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
@@ -126,7 +111,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Player node | `src/node/` | 1.3.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.0 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for NDT, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -173,14 +158,13 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g).
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
-### Projects 2 and 3
+### Projects 2 to 5
 - Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. The "intranet café" site moves here: BobNet gets its own repo and site later.
-- Project 3, NDT: step a (feasibility) needs Karl's answers first; see the open questions below.
+- Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
 - Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
-- NDT: image format and size, defect classes, amount of labelled data, required accuracy.
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
 - Gateway sound: a "welcome back" clip when a node reboots (not asked yet); the Project 2 clip (`data/sounds/arrival_bob.wav`).

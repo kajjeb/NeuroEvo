@@ -285,3 +285,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | QFN56 | The chip's package: a square 56-pin chip with no legs. |
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
 | `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
+
+## NDT projects (3, 4 and 5)
+
+NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).
