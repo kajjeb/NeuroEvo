@@ -286,45 +286,6 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
 | `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
 
-## NDT defect recognition and 3D UT viewer (projects 3, 4 and 5, README)
+## NDT projects (3, 4 and 5)
 
-| Name | Meaning |
-|---|---|
-| NDT | *Nondestructive testing*: checking welds and parts for flaws without damaging them (X-ray, ultrasound...). |
-| ADR | *Automated defect recognition*: software that flags possible flaws for an inspector to review. |
-| RT | *Radiographic testing*: inspection with X-ray (or gamma) images. Project 3. |
-| UT | *Ultrasonic testing*: inspection with sound waves. Project 4. |
-| PAUT | *Phased-array ultrasonic testing*: UT with a probe of many small elements fired with time delays to steer and focus the beam. |
-| FMC | *Full matrix capture*: recording the signal of every receiving element for every transmitting element. Very large raw data. |
-| TFM | *Total focusing method*: an image rebuilt from FMC data, focused at every point of a grid. TT, TT-T... name which sound paths (modes) are used. |
-| A-scan, B-scan, C-scan | One signal against time; a side view (cross-section) built from many A-scans; a top view (map) of the part. |
-| DICONDE | The standard digital file format for NDT images (the industrial cousin of the medical DICOM). |
-| IQI | *Image quality indicator*: a wire or hole gauge placed on the part to prove an X-ray image is sharp enough. |
-| SFD, SW/DW | *Source-to-film distance*; *single wall / double wall*, i.e. whether the X-ray passes through one or two walls of a pipe. |
-| SDH | *Side-drilled hole*: a drilled reference reflector used to calibrate UT. |
-| CNN | *Convolutional neural network*: a network made for images, which slides small filters across the picture. Trained by backpropagation. |
-| MobileNet | A family of small pretrained CNNs made for phones and small devices. |
-| backpropagation | Training by working out, from labelled examples, how much each weight added to the error and nudging it the other way. The alternative to evolution when labels exist. |
-| fine-tune | Start from a network already trained on many ordinary photos and train it a little more on our images. Needs far fewer labels. |
-| distillation | A big model trained on the PC teaches a small model for the device, by having the small one copy its answers. |
-| quantise (int8) | Store weights and activations as 8-bit integers instead of 32-bit floats: about 4x smaller and faster on a microcontroller. |
-| ESP-DL, TFLite Micro | Espressif's deep-learning runtime, and Google's TensorFlow Lite for microcontrollers: official libraries that run a quantised model on the ESP32. |
-| ROCm | AMD's software that lets PyTorch train on AMD graphics cards (the counterpart of NVIDIA's CUDA). |
-| POD, 90/95 | *Probability of detection*. 90/95 means at least 90 % of flaws of that size are found, with 95 % confidence. |
-| 29/29 rule | From MIL-HDBK-1823A: finding 29 flaws out of 29 shows 90/95 POD. |
-| rule of three | With 0 misses in n flaws, the true miss rate is probably (95 %) under 3/n. |
-| augmentation | Making extra training images by shifting, flipping, changing gain or adding noise to real ones. |
-| Grad-CAM | A heatmap that shows which part of the image the CNN based its answer on. |
-| CIVA, k-Wave | Simulation software for NDT (CIVA, commercial) and ultrasound (k-Wave, open source), used to make synthetic flaws. |
-| level 3 | The highest NDT certification level; a level 3 can sign off procedures and confirm a test set. |
-| encoder (UT) | A wheel on the probe holder that measures how far the probe has moved, so each frame gets a position along the part. |
-| .nde, HDF5, h5py | A UT scan file format based on HDF5, a general container for big arrays; `h5py` is the Python library that opens HDF5 files. |
-| wedge offset, skew, bevel | Where the probe's wedge sits relative to the weld, the direction the beam points, and the angle of the weld preparation: needed to put each reflector at its true place in the part. |
-| voxel | A 3D pixel: one cell of the 3D amplitude grid built by stacking frames. |
-| volume rendering | Drawing a 3D grid directly, with weak values made see-through so the strong ones (indications) stand out. |
-| isosurface | A 3D surface drawn where the amplitude crosses a threshold (e.g. -6 dB), like a contour line in 3D. |
-| dB (decibel) | A log scale for amplitude: -6 dB is half the peak amplitude. |
-| STL | A common 3D model file (a mesh of triangles), exported from CAD. |
-| PyVista, VTK | VTK is a free 3D visualisation toolkit; PyVista is an easier Python layer on top of it. |
-| ParaView, 3D Slicer | Free desktop programs that view 3D volumes with no code (ParaView from science, 3D Slicer from medical imaging). |
-| three.js, vtk.js | JavaScript libraries for 3D in a web browser. |
+NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).

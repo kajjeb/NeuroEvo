@@ -12,7 +12,7 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 4. **UT ADR** (ultrasonic testing: PAUT / TFM encoded scans from FMC data): the same CNN approach as project 3, run on reduced inputs (TFM frames or C-scan strips treated as images). Separate track.
 5. **3D UT viewer** (PC): shows an encoded UT scan as a transparent "glass" part with every indication in full 3D, like industrial CT does for X-rays. Reads the same scan files as project 4 and builds the same 3D volume, which then feeds both the viewer and the project 4 model. Runs on the PC, not on an ESP32.
 
-Projects 3, 4 and 5 are summarised here at plan level only. The code and data of projects 3 and 4 live in private repositories with no open license; the licence for project 5 is still open (see "Licensing and confidentiality" under projects 3 and 4 below).
+Projects 3, 4 and 5 are planned and built in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them.
 
 ## Getting the code
 ```bash
@@ -85,111 +85,11 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 ### Project 2: Bobiverse probes
 - [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
 
-### Projects 3 and 4: ADR for NDT (shared approach)
-ADR = automated defect recognition; NDT = nondestructive testing. Both projects build a portable device that **flags zones for a qualified inspector, who makes the final call**. It never replaces the inspector. A missed defect costs far more than a false call, so the model is tuned for high sensitivity and results are shown as "look here" hints with a confidence, not as a pass/fail verdict.
-
-**Approach.** Neuroevolution suits tasks with only a reward; with labelled images, backpropagation wins. So:
-1. **Train on the PC** ("Eli", AMD Radeon RX 9070 XT 16 GB): PyTorch on ROCm (AMD's counterpart of CUDA; smoothest on Linux). Colab or Kaggle are the free fallback.
-2. **Model:** fine-tune a small pretrained CNN (convolutional neural network, e.g. MobileNet) first. Later train or distill a smaller one for the edge (distillation: a big PC model teaches a small device model, which needs fewer real labels).
-3. **Shrink:** quantise to int8, a few hundred KB.
-4. **Deploy:** ESP32-S3 N16R8 with Espressif's ESP-DL or TFLite Micro, both official libraries (no hand-written assembly). Later the CoreP4X, then possibly a Pi 5 with an AI HAT.
-5. **No training on the device.** Backpropagation on a microcontroller is not practical; the device only runs the model.
-
-**How much data.**
-- **Count flaws, not files or frames.** Split training and test sets **by weld or part**, never by frame, so the test never sees a neighbour of a training image.
-- **Proof (test set):** the 29/29 rule from MIL-HDBK-1823A: finding 29 of 29 flaws of one type and size range shows 90 % probability of detection with 95 % confidence (90/95 POD). By the "rule of three", 0 misses in n flaws means the miss rate is probably under 3/n. Aim for at least 30 flaws per type and size range held out of training, plus a few hundred clean areas to count false calls. A level 3 inspector confirms the test set.
-- **Training (rough guide):**
-
-| Approach | Flaws per class |
-| --- | --- |
-| Pretrained model, accept/reject | 100-300 |
-| Detection with boxes, few types | 300-1,000 |
-| Small CNN from scratch | 1,000+ |
-| Robust across sites, probes and operators | several thousand |
-
-- **Stretchers:** augmentation (shift, flip, gain, noise) gives 5-10x. Simulation (CIVA, k-Wave) and known-flaw test pieces fill in rare types. Validate on real flaws only.
-- **Shortcut check:** heatmaps (e.g. Grad-CAM) confirm the model looks at the indication, not at film IDs or technique artefacts.
-
-**Boards.**
-| Phase | Board | Why |
-| --- | --- | --- |
-| Prototype | ESP32-S3 N16R8 with the 2.8" ILI9341 + XPT2046 touch screen (the gateway hardware) | Already wired; 8 MB PSRAM and 16 MB flash fit a small int8 CNN; ESP-DL and TFLite Micro both support the S3 |
-| Next | M5Stack CoreP4X (ESP32-P4X, 2 x 400 MHz RISC-V, 32 MB PSRAM, 16 MB flash, 2.64" 480x480 touch screen, Ethernet, microSD) | Faster for ESP-DL, room for bigger images and models, sharper screen. No radio unless the Stamp-AddOn C6 is fitted, which suits an offline device |
-| Possible later | Raspberry Pi 5 + AI HAT+ (Hailo) + 7" Touch Display 2 in a SmartiPi Touch Pro 3 case | Only if the ESP32 boards fall short on image size or accuracy. Trade-off: full Linux is much harder to lock down offline. Details in `doc/ideas-from-related-repos.md` |
-
-Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is), so moving from the S3 to the P4 means a new firmware folder, not new model code.
-
-**Offline is not secure.** The device must also protect the files it holds: flash encryption, secure boot, disabled JTAG/USB debug, and no WiFi or Bluetooth started. These burn one-way eFuses, so they are tried on a spare board first and only at the end of a phase.
-
-**Licensing and confidentiality.** Projects 3 and 4 use permissive libraries only (MIT, BSD, Apache-2.0): no GPL, LGPL or AGPL. So the firmware uses ESP-IDF rather than the Arduino core, and Ultralytics YOLO is out. NDT data stays confidential and never goes in a public repository: names, contracts and identifying metadata (file headers, burned-in text) are stripped.
-
-**Suggested order across both projects**
-1. PyTorch on ROCm working on the PC.
-2. RT prototype (project 3): accept/reject, tested with 29/29.
-3. FMC reader, TFM rebuild and data exploration (project 4).
-4. UT model on the PC.
-5. Quantise and deploy to the S3 N16R8.
-
-### Project 3: RT ADR (X-ray radiographs)
-**Data per image:** full bit-depth raw (DICONDE, or 16-bit TIFF), never JPEG. Also pixel size, technique (kV, SFD, single or double wall), material and thickness, IQI result (image quality indicator) and the acceptance code.
-
-**Labels, in rising quality:** accept/reject per image (weak supervision), then boxes with indication types (porosity, lack of fusion, crack...), then outlines. Include clean and borderline-acceptable images.
-
-**Reference:** a CINDE conference talk described about 100 X-rays with only accept/reject reports giving 0 misses and 1 false call. Plausible with a pretrained model, but statistically weak; repeating it on our own data is the first milestone.
-
-**Steps**
-- [ ] a. Feasibility and first goal: fine-tune a pretrained CNN for accept/reject on one weld type, then test with 29/29. Still open: defect classes, amount of labelled data, required accuracy. Borrow from Karl's [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) and the papers in `doc/ideas-from-related-repos.md`.
-- [ ] b. PC pipeline: dataset preparation, training, int8 quantisation and export, with a native test that the device code gives the same output as the PC model for a few fixed images.
-- [ ] c. Comparison, NeuroEvo vs CNN: on the same images and the same train/test split, evolve a small int8 network with `lib/NeuroEvo/` (on downscaled image patches or simple extracted features, since a fully connected net cannot take whole images) and set it against the CNN. Compare missed defects (the key number), false calls, overall accuracy, model size, training time and time per image on the S3. PC first, then the board. The CNN stays the main route unless the numbers say otherwise.
-- [ ] d. S3 N16R8 prototype: load an image (route to decide: microSD on the screen module or USB serial), run the model, show the image, the flagged zones and the confidence on the 2.8" screen; touch to step through files. Measure time per image and PSRAM use on the board.
-- [ ] e. Security on a spare S3: flash encryption, secure boot, debug ports off; check the device still updates the way we plan.
-- [ ] f. CoreP4X: port the firmware, compare speed and accuracy with the S3, and decide which board the portable device uses.
-- [ ] g. (Possible) Raspberry Pi 5 with an AI HAT+: only if steps a to f show the ESP32 boards are too small. Reuses the step b PC pipeline; needs its own offline hardening plan.
-
-### Project 4: UT ADR (PAUT / TFM encoded scans)
-PAUT = phased-array ultrasonic testing; FMC = full matrix capture (every transmit-receive A-scan); TFM = total focusing method (the image rebuilt from FMC).
-
-**Data needed:**
-- Raw instrument files (.nde, which is HDF5-based and easy in Python; .opd; Zetec or Eddyfi files through export). Ideally FMC, otherwise TFM frames.
-- Setup: probe (pitch, frequency, elements), wedge, velocity, TFM mode (TT, TT-T...), grid, gain, part geometry and thickness.
-- Encoder position per frame, to build the 3D volume and the C-scan and B-scan views.
-- Calibration scans (side-drilled holes, notches).
-- Labels per indication: encoder start and stop, depth, height, amplitude, type and verdict.
-- Variety across probes, operators, parts and couplant.
-
-**On the device:** a raw FMC volume is far too big for an ESP32, so the device runs on reduced inputs (TFM frames or C-scan strips) treated as images. The same CNN approach as project 3 carries over.
-
-**Steps**
-- [ ] a. Data: settle the data terms, then gather raw files with setup and labels as above.
-- [ ] b. FMC reader, TFM rebuild and data exploration on the PC.
-- [ ] c. UT/TFM model on the PC (same pipeline as project 3 step b).
-- [ ] d. Quantise and deploy to the S3 N16R8, then follow project 3's board path.
-
-### Project 5: 3D viewer for encoded UT scans (PC)
-**Goal:** show the part as transparent "glass", with every indication in full 3D. Commercial UT software has 3D views, but each is tied to its own file format and fixed geometries. The same 3D volume feeds this viewer and the project 4 model.
-
-**How**
-1. Read the file: `.nde` (HDF5) opens with `h5py` in Python; other formats through export.
-2. Stack the encoded TFM frames by encoder position into a NumPy 3D amplitude grid (a voxel volume).
-3. Correct the geometry: wedge offset, skew and bevel. Flat plate first; curved parts and nozzles later.
-4. Render: volume rendering with low amplitudes transparent; isosurfaces at a threshold such as -6 dB; the part's CAD model (STL) drawn as glass. Tools, all free: PyVista/VTK for a custom viewer, or ParaView / 3D Slicer with no code.
-5. Extras: click-to-size an indication, web or 3D PDF export, overlay of the zones the project 4 model flags.
-
-**Instrument on hand:** a phased-array flaw detector with TFM and an encoder. To check: that it (or its PC software) can save or export `.nde`, and whether it can save raw FMC or only TFM frames. TFM frames are enough for a first viewer.
-
-**Platforms**
-| Platform | Role |
-| --- | --- |
-| PC ("Eli", RX 9070 XT) | Main platform: reading files, building the volume, 3D rendering, model training. Volumes of hundreds of MB to GB need PC RAM and a GPU |
-| Laptop or tablet in the field | Same Python viewer, or a web viewer (three.js / vtk.js) |
-| Raspberry Pi 5 (+ Touch Display 2) | Possible light viewer of pre-reduced volumes or isosurfaces, and display of the AI flags; limited GPU |
-| ESP32-S3 / P4 | Not for 3D (too little RAM). Can show 2D C-scan or B-scan strips or the flags on the LCD, run the small edge model, or act as an encoder interface or remote display |
-
-**Steps**
-- [ ] a. First experiment: encoded TFM scan of a block with known flaws (side-drilled holes, notches, a weld sample), saved as `.nde`, built into a volume and viewed in 3D. Check that the flaw positions match. This also becomes the first labelled UT data for project 4.
-- [ ] b. `.nde` reader and volume builder (flat plate, with wedge offset, skew and bevel).
-- [ ] c. Viewer: volume rendering, isosurfaces, STL part as glass (PyVista/VTK; ParaView or 3D Slicer to try first with no code).
-- [ ] d. Extras: click-to-size, web or 3D PDF export, overlay of the project 4 flags; then curved parts and nozzles.
+### Projects 3, 4 and 5: NDT (private repository)
+The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
+- **3. RT ADR:** a small int8 CNN, trained on the PC, flags possible defects in X-ray images for a qualified inspector. ESP32-S3 N16R8 first, then CoreP4X. Includes a NeuroEvo vs CNN comparison step.
+- **4. UT ADR:** the same approach on PAUT / TFM encoded scans, using reduced inputs (TFM frames or C-scan strips).
+- **5. 3D UT viewer:** a PC program that shows encoded UT scans in 3D and shares its data with project 4.
 
 ## Ideas and references
 `doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
@@ -200,7 +100,7 @@ PAUT = phased-array ultrasonic testing; FMC = full matrix capture (every transmi
 
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
-- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program, so its version is the program's, not a firmware's).
+- **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program).
 - **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
@@ -260,13 +160,11 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 
 ### Projects 2 to 5
 - Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. The "intranet café" site moves here: BobNet gets its own repo and site later.
-- Projects 3 and 4, ADR: first get PyTorch on ROCm working on the PC, then the RT accept/reject prototype (project 3 step a). Project 4 starts with the FMC reader once data terms are settled. Project 5 can start any time with its first experiment (an encoded TFM scan of a known-flaw block, viewed in 3D), which also gives project 4 its first labelled data. See the open questions below.
+- Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
 - Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
-- Projects 3 and 4: defect classes, amount of labelled data, required accuracy, and the project 4 data terms.
-- Project 5: its licence (public or private), and whether the instrument can export `.nde` and save raw FMC.
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
 - Gateway sound: a "welcome back" clip when a node reboots (not asked yet); the Project 2 clip (`data/sounds/arrival_bob.wav`).
