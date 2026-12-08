@@ -2,9 +2,9 @@
 
 Two parts:
 1. **Firmware versions**: one line per version, `version  date  firmware: what changed`. The scheme is in the README under "Firmware versions".
-2. **Project history**: every merged pull request before version numbers began, oldest first, so the whole story is in one place.
+2. **Project history**: every merged pull request, oldest first, so the whole story is in one place. Pull requests that changed a firmware also have a version line above.
 
-Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the original Arduino sketches, `[trainer]` the Cardputer trainer firmware, `[gateway]` the gateway firmware, `[engine]` the library and tests, `[docs]` documentation and tooling only.
+Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the original Arduino sketches, `[trainer]` the Cardputer trainer firmware, `[gateway]` the gateway firmware, `[node]` the player node firmware, `[engine]` the library and tests, `[docs]` documentation and tooling only.
 
 ## Firmware versions
 
@@ -58,8 +58,25 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-05  NeuroEvo #6  `[trainer]` Build with -O2 for real (the framework's -Os was winning): about 5 generations/s in phase 2.
 - 2026-12-05  NeuroEvo #7  `[engine]` Two-core training skipped on single-core chips; no hand-written assembly recorded as a rule.
 - 2026-12-06  NeuroEvo #9  `[docs]` Project 3 NDT plan: S3 N16R8 prototype, then CoreP4X, plus the NeuroEvo vs CNN comparison.
+- 2026-12-06  NeuroEvo #10  `[docs]` Firmware version numbering (`FW_VERSION`, this changelog).
+- 2026-12-06  NeuroEvo #12  `[docs]` Project 3: Raspberry Pi 5 + AI HAT+ as a possible step after the CoreP4X.
+- 2026-12-06  NeuroEvo #13  `[docs]` COMMANDS.md: terminal commands per board.
+- 2026-12-06  NeuroEvo #14  `[docs]` Short names and terms explained in comments and `doc/glossary.md`.
+- 2026-12-06  NeuroEvo #15  `[docs]` Bilingual note offering NeuroEvo to the microcontroland author.
 - 2026-12-06  NeuroEvo #16  `[docs]` M5Launcher: each Cardputer build also writes `launcher/NeuroEvo-TTT-<version>.bin` for the SD card; install steps in COMMANDS.md.
 - 2026-12-06  NeuroEvo #17  `[trainer]` cardputer_ttt version 0.0.1 for the PR 16 build changes.
+- 2026-12-06  NeuroEvo #11  `[gateway]` Gateway ESP-NOW (step 1b): referee, tournaments, headless build, stand-ins, `fake_node` (gateway 1.2.0, fake_node 1.2.0).
+- 2026-12-06  NeuroEvo #19  `[docs]` Short names explained in the gateway radio code.
+- 2026-12-07  NeuroEvo #21  `[docs]` Hardware list (`doc/hardware.md`).
+- 2026-12-07  NeuroEvo #22  `[docs]` Hardware list: new parts and orders.
 - 2026-12-07  NeuroEvo #23  `[trainer]` Battery level in the Cardputer header after the version (cardputer_ttt 0.0.2).
+- 2026-12-07  NeuroEvo #24  `[trainer]` Stall-breakers A and B with a stall snapshot; A is the default (cardputer_ttt 0.0.3).
+- 2026-12-07  NeuroEvo #25  `[docs]` Hardware list: identified boards (MAC labels) and how to identify one.
+- 2026-12-07  NeuroEvo #18  `[node]` Player node on the SuperMini (steps 1c, 1d), varied play; checked on the boards with the Cardputer gateway (node 1.3.0).
+- 2026-12-07  NeuroEvo #20  `[gateway]` Voice clip when a new node joins (step 1f begins, gateway 1.6.0).
+- 2026-12-07  NeuroEvo #26  `[docs]` COMMANDS.md: flash the Cardputer over USB; M5Launcher no longer used.
+- 2026-12-07  NeuroEvo #27  `[gateway]` Serial `r` restarts the gateway (gateway 1.6.1).
+- 2026-12-07  NeuroEvo #28  `[gateway]` Karl's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
+- 2026-12-07  NeuroEvo #29  `[gateway]` Stadium announcer clip (gateway 1.6.3).
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
