@@ -1,6 +1,6 @@
 # Step 1g: the "intranet café" results site, ideas and options
 
-Status: ideas and options only, nothing built yet. Written 2026-12-08.
+Status: Karl chose option A (GitHub only, no server) on 2026-12-08. Nothing built yet.
 Free-tier limits below were checked on the providers' pages in December 2026. They change often, so check again before signing up.
 
 ## What the site has to do
@@ -117,7 +117,7 @@ It could match the retro gateway screen of step 1f so both feel like the same wo
 6. The interviews, once step 1f's reports exist.
 
 ## Questions for Karl
-- Which option: A (recommended), B, C or D?
+- ~~Which option?~~ Decided 2026-12-08: A, GitHub only.
 - Site repo name, and whether the site should be in French, English or both (recommended: both, like microcontroland).
 - Interviews: sentence bank, AI writer, or both (recommended: sentence bank first)?
 - Upload every hour after each tournament, or once a day as microcontroland does? (Recommended: every hour; it is what the gateway's TICK already does.)
