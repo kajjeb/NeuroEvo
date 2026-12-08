@@ -7,7 +7,18 @@
 //        D = time one generation's fitness on one core, then split over both cores
 //        C = switch training between two cores and one (compare the speed)
 //        T, D, B, S and C also work as characters sent over the serial port
-//        R = reset training (press twice to confirm; wipes the saved champion)
+//        R = reset training (press twice to confirm; wipes the saved champion,
+//            the stall snapshot and the stall mode)
+//        Stall-breakers (stall = generations since the champion improved):
+//        M = cycle the stall mode: off -> A (bigger mutation steps) -> B (restart
+//            the other parents around the champion) -> off. Kept in flash.
+//            A is the default (it broke stalls fastest in the PC tests, PR 24).
+//        K = keep the current champion as the stall snapshot (also done on its
+//            own the first time the stall reaches 10000)
+//        L = load the stall snapshot and train on from it (press twice), so
+//            off, A and B can each be tried from the same starting point
+//        X = print the champion and the snapshot on serial as NEVO text lines
+//        M, K, X and L (twice) also work over serial
 //
 // Short names used here (rndW, mm, gensRate10, ctx2...) are explained in
 // doc/glossary.md. Units at the end of a name: Ms = milliseconds,
@@ -15,7 +26,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware. Not kDataVersion, which is the saved format.
-#define FW_VERSION "0.0.1"
+#define FW_VERSION "0.0.3"
 
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -43,11 +54,18 @@
 static const char* kNamespace = "ttt_v4";   // v4: library record format (v3 was the sketch)
 static const uint16_t kDataVersion = 4;     // saved-data format, not the firmware version
 static const char* kKey = "champ";
+static const char* kStallKey = "stall";     // stall snapshot: same record format as the champion
+static const char* kModeKey = "smode";      // stall mode, one byte: 0 off, 1 A, 2 B
+// The first time the stall reaches this, the champion is kept as the stall
+// snapshot. It is also the stall count given to a loaded snapshot, so modes A
+// and B act from its first generation.
+static const uint32_t kStallSnapshotGens = 10000;
 
 static const uint32_t kSaveMinIntervalMs = 30000;   // at most one automatic flash write per 30 s
 static const uint32_t kPanelRefreshMs = 500;   // training screen redraw
 static const uint32_t kWatchMoveMs = 450;      // pause between moves in WATCH mode
 static const uint32_t kWatchEndMs = 1400;      // pause on the final board
+static const uint32_t kBatteryReadMs = 10000;  // battery changes slowly: read it every 10 s, not every redraw
 static const int kBenchGamesPerSide = 100;     // benchmark: games as X, then as O, per opponent
 
 static ttt::Context ctx;   // ctx = context: solved table and DP scratch, about 59 KB
@@ -80,6 +98,14 @@ struct WatchState {
 };
 
 static bool unsavedImprovement = false, savedOnce = false;
+// Fitness of the champion in flash. Autosave only writes a better one, so
+// loading the (weaker) stall snapshot never overwrites a better saved champion.
+static int32_t savedFitness = INT32_MIN;
+static bool haveSnapshot = false;   // a stall snapshot is in flash
+static neuroevo::StallConfig stallCfg;
+// Used until M picks another mode, and after a reset. A broke stalls fastest
+// in the PC comparison (PR 24); Karl is checking it over longer runs.
+static const neuroevo::StallMode kDefaultStallMode = neuroevo::StallMode::kBigSteps;
 static uint32_t lastSaveMs = 0;
 static bool watchMode = false;
 static BenchResult lastBench = {};
@@ -87,7 +113,8 @@ static WatchState watch;
 
 // Keyboard sets flags (cmd = command); they run at safe points between generations.
 static bool cmdToggle = false, cmdBench = false, cmdSave = false, cmdReset = false, cmdProfile = false, cmdDual = false, cmdCores = false;
-static uint32_t resetArmedMs = 0;
+static bool cmdMode = false, cmdKeep = false, cmdLoad = false, cmdExport = false;
+static uint32_t resetArmedMs = 0, loadArmedMs = 0;   // when R / L was pressed once (0 = not armed)
 static char statusMsg[40] = "";
 static uint32_t statusUntil = 0;
 
@@ -104,6 +131,7 @@ static void saveChampion() {
     lastSaveMs = millis();
     unsavedImprovement = false;
     savedOnce = true;
+    savedFitness = evo.champion().fitness;
 }
 
 // Weights trained by the v3 sketch: separate keys, layout w1[16][18], b1, w2[9][16], b2.
@@ -131,7 +159,67 @@ static bool loadLegacyV3(ttt::Genome& g, neuroevo::ChampionMeta& meta) {
 }
 
 static void maybeAutosave() {
-    if (unsavedImprovement && millis() - lastSaveMs >= kSaveMinIntervalMs) saveChampion();
+    if (!unsavedImprovement || millis() - lastSaveMs < kSaveMinIntervalMs) return;
+    if (evo.champion().fitness > savedFitness) saveChampion();
+    else unsavedImprovement = false;   // improved since the snapshot, but flash already holds better
+}
+
+// ---------------------------------------------------------------------------
+// Stall-breakers and the stall snapshot
+
+static const char* stallModeName(neuroevo::StallMode m) {
+    return m == neuroevo::StallMode::kBigSteps ? "A" : m == neuroevo::StallMode::kRestart ? "B" : "off";
+}
+
+// Prints one genome as a NEVO line (GenomeText.h), to copy into the PC bench.
+static void printGenome(const char* label, const ttt::Genome& g, const neuroevo::ChampionMeta& meta) {
+    static char line[27 + 2 * ttt::Net::kParams];
+    if (!neuroevo::genomeToText(g, kDataVersion, meta, line, sizeof line)) return;
+    Serial.printf("[%s] ", label);
+    Serial.println(line);
+}
+
+static void keepSnapshot(const char* why) {
+    neuroevo::ChampionMeta meta = {evo.generations(), (uint8_t)ctx.phase, {0, 0, 0}};
+    haveSnapshot = neuroevo::saveChampion(storage, kStallKey, kDataVersion, evo.champion(), meta);
+    Serial.printf("[stall] snapshot kept (%s) at gen %lu, stall %lu, fitness %ld\n", why,
+                  (unsigned long)evo.generations(), (unsigned long)evo.generationsSinceImprovement(),
+                  (long)evo.champion().fitness);
+    printGenome("snapshot", evo.champion(), meta);
+    setStatus(haveSnapshot ? "stall snapshot kept" : "snapshot NOT saved");
+}
+
+// The first long stall is kept on its own, so there is always a fair start point.
+static void maybeAutoSnapshot() {
+    if (!haveSnapshot && ctx.phase == 2 && evo.generationsSinceImprovement() >= kStallSnapshotGens) keepSnapshot("auto");
+}
+
+static void loadSnapshot() {
+    ttt::Genome snap;
+    neuroevo::ChampionMeta meta = {};
+    if (!neuroevo::loadChampion(storage, kStallKey, kDataVersion, snap, meta)) {
+        setStatus("no stall snapshot (K)");
+        return;
+    }
+    ctx.phase = meta.phase == 2 ? 2 : 1;
+    evo.setGenerations(meta.generations);
+    evo.init(&snap);
+    evo.markStalled(kStallSnapshotGens);
+    unsavedImprovement = false;
+    rateMarkGens = evo.generations();
+    rateMarkMs = millis();
+    Serial.printf("[stall] snapshot loaded: gen %lu, fitness %ld, mode %s\n", (unsigned long)meta.generations,
+                  (long)evo.champion().fitness, stallModeName(stallCfg.mode));
+    setStatus("snapshot loaded");
+}
+
+static void setStallMode(neuroevo::StallMode m, bool store) {
+    stallCfg.mode = m;
+    evo.setStall(stallCfg);
+    if (store) {
+        uint8_t b = (uint8_t)m;
+        storage.write(kModeKey, &b, 1);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -387,6 +475,38 @@ static void runDualProfile() {
 }
 
 // ---------------------------------------------------------------------------
+// Battery
+//
+// The Cardputer (and ADV) measures its battery through a voltage divider on an
+// ADC pin (ADC = analog-to-digital converter: turns a voltage into a number).
+// M5Unified's Power class reads it: getBatteryVoltage() in mV (millivolts),
+// getBatteryLevel() as 0..100 %, worked out from the voltage (about 3.3 V = 0 %,
+// 4.15 V = 100 %), or a negative number when there is no reading.
+// The board has no charger status line, so "charging" cannot be shown; while USB
+// is plugged in the voltage rises and the level reads high (often 100 %).
+
+static int32_t batteryPct = -1;    // last level, -1 = not read yet / no reading
+static int32_t batteryMv = 0;      // last voltage in millivolts
+static uint32_t batteryReadMs = 0; // when it was last read
+
+// Reads the battery at most every kBatteryReadMs; cheap to call on every redraw.
+static void updateBattery(bool force = false) {
+    uint32_t now = millis();
+    if (!force && batteryReadMs != 0 && now - batteryReadMs < kBatteryReadMs) return;
+    batteryReadMs = now;
+    batteryPct = M5.Power.getBatteryLevel();
+    batteryMv = M5.Power.getBatteryVoltage();
+}
+
+// Writes the battery as text, e.g. "BAT 87%", or "BAT --" when there is no reading.
+static const char* batteryText() {
+    static char buf[12];
+    if (batteryPct < 0) snprintf(buf, sizeof buf, "BAT --");
+    else snprintf(buf, sizeof buf, "BAT %d%%", (int)batteryPct);
+    return buf;
+}
+
+// ---------------------------------------------------------------------------
 // Display
 
 static void setStatus(const char* msg) {
@@ -416,13 +536,19 @@ static void drawTrainPanel() {
     int rs = ttt::randomScore(champ, ctx);    // vs the random player, 0..1000
     int loss = ttt::kDefenceScale - mm;       // in 1/100 of a percent
 
-    drawLine(5, 5, ORANGE, "%s  v" FW_VERSION, ctx.phase == 1 ? "TRAIN  PHASE 1: DEFENCE" : "TRAIN  PHASE 2: ATTACK");
+    updateBattery();
+    // Header: mode, firmware version, then battery. "PH" = phase, kept short so
+    // everything fits the 39 characters of one line.
+    drawLine(5, 5, ORANGE, "TRAIN PH%d %s  v" FW_VERSION "  %s", ctx.phase,
+             ctx.phase == 1 ? "DEFENCE" : "ATTACK", batteryText());
     M5Cardputer.Display.drawFastHLine(0, 17, 240, DARKGREY);
     drawLine(5, 22, CYAN, "GEN   : %lu", (unsigned long)evo.generations());
     drawLine(5, 33, CYAN, "SPEED : %lu.%lu gens/s  %s", (unsigned long)(gensRate10 / 10),
              (unsigned long)(gensRate10 % 10), dualOn ? "2 cores" : "1 core");
     // Heap now and its low-water mark since boot: the build report only counts static RAM.
-    drawLine(5, 44, CYAN, "STALL : %lu  RAM %luK min %luK", (unsigned long)evo.generationsSinceImprovement(),
+    // [A*] = stall mode A, * while it is acting (stall at or past the trigger).
+    drawLine(5, 44, CYAN, "STALL : %lu [%s%s] RAM %luK/%luK", (unsigned long)evo.generationsSinceImprovement(),
+             stallModeName(stallCfg.mode), evo.stallBreakerActive() ? "*" : "",
              (unsigned long)(ESP.getFreeHeap() / 1024), (unsigned long)(ESP.getMinFreeHeap() / 1024));
     drawLine(5, 58, GREEN, "vs PERFECT : lose %d.%02d%%", loss / 100, loss % 100);
     drawLine(5, 69, GREEN, "vs RANDOM  : score %d.%d%%", rs / 10, rs % 10);
@@ -445,7 +571,7 @@ static void drawTrainPanel() {
     }
 
     if ((int32_t)(statusUntil - millis()) > 0) drawLine(5, 124, WHITE, "%s", statusMsg);
-    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset T D C");
+    else drawLine(5, 124, DARKGREY, "[W]atch [B]ench [S]ave [R]eset TDC MKLX");
 }
 
 static void watchNewGame() {
@@ -519,6 +645,13 @@ static void handleKey(char c) {
     else if (c == 't' || c == 'T') cmdProfile = true;
     else if (c == 'd' || c == 'D') cmdDual = true;
     else if (c == 'c' || c == 'C') cmdCores = true;
+    else if (c == 'm' || c == 'M') cmdMode = true;
+    else if (c == 'k' || c == 'K') cmdKeep = true;
+    else if (c == 'x' || c == 'X') cmdExport = true;
+    else if (c == 'l' || c == 'L') {
+        if (loadArmedMs != 0 && millis() - loadArmedMs < 3000) { cmdLoad = true; loadArmedMs = 0; }
+        else { loadArmedMs = millis(); setStatus("L again = load stall snapshot"); }
+    }
     else if (c == 'r' || c == 'R') {
         if (resetArmedMs != 0 && millis() - resetArmedMs < 3000) { cmdReset = true; resetArmedMs = 0; }
         else { resetArmedMs = millis(); setStatus("R again = wipe & restart"); }
@@ -537,7 +670,8 @@ static void handleSerial() {
     while (Serial.available() > 0) {
         int c = Serial.read();
         if (c == 't' || c == 'T' || c == 'd' || c == 'D' || c == 'b' || c == 'B' || c == 's' || c == 'S' ||
-            c == 'c' || c == 'C')
+            c == 'c' || c == 'C' || c == 'm' || c == 'M' || c == 'k' || c == 'K' || c == 'x' || c == 'X' ||
+            c == 'l' || c == 'L')
             handleKey((char)c);
     }
 }
@@ -561,6 +695,9 @@ static void resetTraining() {
     evo.setGenerations(0);
     savedOnce = false;
     unsavedImprovement = false;
+    savedFitness = INT32_MIN;
+    haveSnapshot = false;
+    setStallMode(kDefaultStallMode, false);   // the stored mode was wiped with the rest
     lastBench.valid = false;
     evo.init();
     rateMarkGens = 0;
@@ -622,6 +759,36 @@ static void processCommands() {
         setStatus("champion saved");
         if (!watchMode) drawTrainPanel();
     }
+    if (cmdMode) {
+        cmdMode = false;
+        int next = ((int)stallCfg.mode + 1) % 3;
+        setStallMode((neuroevo::StallMode)next, true);
+        Serial.printf("[stall] mode %s\n", stallModeName(stallCfg.mode));
+        char msg[40];
+        snprintf(msg, sizeof msg, "stall mode %s", stallModeName(stallCfg.mode));
+        setStatus(msg);
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdKeep) {
+        cmdKeep = false;
+        keepSnapshot("K key");
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdLoad) {
+        cmdLoad = false;
+        loadSnapshot();
+        if (!watchMode) drawTrainPanel();
+    }
+    if (cmdExport) {
+        cmdExport = false;
+        neuroevo::ChampionMeta meta = {evo.generations(), (uint8_t)ctx.phase, {0, 0, 0}};
+        printGenome("champion", evo.champion(), meta);
+        ttt::Genome snap;
+        if (neuroevo::loadChampion(storage, kStallKey, kDataVersion, snap, meta)) printGenome("snapshot", snap, meta);
+        else Serial.println("[snapshot] none yet");
+        setStatus("NEVO lines sent to serial");
+        if (!watchMode) drawTrainPanel();
+    }
     if (cmdReset) {
         cmdReset = false;
         resetTraining();
@@ -640,11 +807,12 @@ static void logMemory() {
     uint32_t now = millis();
     if (lastLogMs != 0 && now - lastLogMs < 10000) return;
     lastLogMs = now;
-    Serial.printf("[mem] gen %lu  %lu.%lu gens/s on %d core(s)  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu\n",
+    Serial.printf("[mem] gen %lu  %lu.%lu gens/s on %d core(s)  heap free %lu  min free %lu  largest block %lu  of %lu  loop stack left %lu  battery %ld%% %ld mV\n",
                   (unsigned long)evo.generations(), (unsigned long)(gensRate10 / 10),
                   (unsigned long)(gensRate10 % 10), dualOn ? 2 : 1, (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)ESP.getMinFreeHeap(), (unsigned long)ESP.getMaxAllocHeap(),
-                  (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)ESP.getHeapSize(), (unsigned long)uxTaskGetStackHighWaterMark(NULL),
+                  (long)batteryPct, (long)batteryMv);
 }
 
 void setup() {
@@ -652,10 +820,12 @@ void setup() {
     M5Cardputer.begin(cfg, true);
     Serial.begin(115200);   // USB serial (CDC on boot); not left to M5Unified
     Serial.println("[boot] cardputer_ttt " FW_VERSION);
+    updateBattery(true);
+    Serial.printf("[boot] battery %ld%%  %ld mV\n", (long)batteryPct, (long)batteryMv);
     M5Cardputer.Display.setRotation(DISPLAY_ROTATION);
     M5Cardputer.Display.fillScreen(BLACK);
     M5Cardputer.Display.setTextSize(1);
-    drawLine(5, 5, ORANGE, "Solving minimax table...  v" FW_VERSION);
+    drawLine(5, 5, ORANGE, "Solving minimax...  v" FW_VERSION "  %s", batteryText());
 
     rng.reseed(esp_random());
     ttt::setup(ctx);
@@ -671,6 +841,7 @@ void setup() {
         evo.setGenerations(meta.generations);
         evo.init(&saved);
         savedOnce = loaded;
+        if (loaded) savedFitness = ttt::fitness(saved, &ctx);
         if (legacy) {
             saveChampion();   // carry the v3 champion into the new format; the old keys are left alone
             setStatus("imported v3 champion");
@@ -678,6 +849,14 @@ void setup() {
     } else {
         evo.init();
     }
+
+    uint8_t storedMode = 0;
+    if (storage.read(kModeKey, &storedMode, 1) == 1 && storedMode <= 2) setStallMode((neuroevo::StallMode)storedMode, false);
+    else setStallMode(kDefaultStallMode, false);
+    ttt::Genome probe;
+    neuroevo::ChampionMeta probeMeta;
+    haveSnapshot = neuroevo::loadChampion(storage, kStallKey, kDataVersion, probe, probeMeta);
+    Serial.printf("[boot] stall mode %s, snapshot %s\n", stallModeName(stallCfg.mode), haveSnapshot ? "yes" : "none");
 
     rateMarkGens = evo.generations();
     rateMarkMs = millis();
@@ -692,7 +871,9 @@ void loop() {
 
     if (watchMode) {
         waitMs(watch.over ? kWatchEndMs : kWatchMoveMs);
-        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile || cmdDual || cmdCores) return;   // handled next loop
+        if (cmdToggle || cmdBench || cmdSave || cmdReset || cmdProfile || cmdDual || cmdCores || cmdMode || cmdKeep ||
+            cmdLoad || cmdExport)
+            return;   // handled next loop
         if (watch.over) watchNewGame();
         else watchStep();
         drawWatch();
@@ -703,6 +884,7 @@ void loop() {
     // Save a phase change at once: waiting for the 30 s autosave let a quick reset lose it.
     if (ttt::maybeAdvancePhase(evo, ctx)) saveChampion();
     maybeAutosave();
+    maybeAutoSnapshot();
 
     uint32_t now = millis();
     if (now - lastPanelMs >= kPanelRefreshMs) {

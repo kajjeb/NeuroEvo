@@ -191,6 +191,86 @@ static void test_batch_scorer_gives_the_same_run() {
 
 // --- Persistence ----------------------------------------------------------------
 
+// --- Stall-breakers and the text format ------------------------------------------
+
+// Fitness that never improves past the start: every genome scores 0 except
+// the all-zero one, so a stall is easy to make.
+static int32_t stuckFitness(const Genome<32>& g, void*) {
+    for (int i = 0; i < 32; i++) if (g.w[i]) return 0;
+    return 1;
+}
+
+static void test_stall_mode_off_ignores_the_stall_count() {
+    Rng r1(11), r2(11);
+    int evals = 0;   // toyFitness counts its calls here
+    Evolution<32> a(toyFitness, &evals, r1), b(toyFitness, &evals, r2);
+    a.init();
+    b.init();
+    b.markStalled(50000);   // with mode off a long stall changes nothing
+    for (int g = 0; g < 100; g++) { a.step(); b.step(); }
+    for (int i = 0; i < 8; i++) TEST_ASSERT_EQUAL_MEMORY(a.parent(i).w, b.parent(i).w, 32);
+}
+
+static void test_stall_mode_a_switches_on_at_the_trigger_and_off_on_improvement() {
+    Rng r(12);
+    int evals = 0;
+    Evolution<32> evo(toyFitness, &evals, r);
+    StallConfig sc;
+    sc.mode = StallMode::kBigSteps;
+    sc.triggerGens = 5;
+    evo.setStall(sc);
+    evo.init();
+    TEST_ASSERT_FALSE(evo.stallBreakerActive());
+    evo.markStalled(5);
+    TEST_ASSERT_TRUE(evo.stallBreakerActive());
+    while (!evo.step()) {}   // toy fitness improves soon, even with big steps
+    TEST_ASSERT_FALSE(evo.stallBreakerActive());
+    TEST_ASSERT_EQUAL_UINT32(0, evo.restarts());
+}
+
+static void test_stall_mode_b_restarts_others_and_keeps_the_champion() {
+    Rng r(13);
+    Evolution<32> evo(stuckFitness, nullptr, r);
+    StallConfig sc;
+    sc.mode = StallMode::kRestart;
+    sc.triggerGens = 10;
+    sc.restartEvery = 20;
+    evo.setStall(sc);
+    Genome<32> zero = {};
+    evo.init(&zero);   // the all-zero champion scores 1, everything else 0
+    TEST_ASSERT_EQUAL_INT32(1, evo.champion().fitness);
+    for (int g = 0; g < 60; g++) evo.step();
+    // Restarts at stall 10, 30 and 50.
+    TEST_ASSERT_EQUAL_UINT32(3, evo.restarts());
+    TEST_ASSERT_EQUAL_INT32(1, evo.champion().fitness);
+    TEST_ASSERT_EQUAL_MEMORY(zero.w, evo.champion().w, 32);
+}
+
+static void test_genome_text_round_trip_and_rejections() {
+    Rng r(14);
+    Genome<20> g, back;
+    randomize(g, r, 127);
+    g.w[0] = -127;
+    g.w[1] = 127;
+    ChampionMeta meta = {191254, 2, {0, 0, 0}}, m2;
+    char line[27 + 40];
+    TEST_ASSERT_FALSE(genomeToText(g, 4, meta, line, sizeof line - 1));   // one byte short
+    TEST_ASSERT_TRUE(genomeToText(g, 4, meta, line, sizeof line));
+    TEST_ASSERT_EQUAL_STRING_LEN("NEVO 4 2 191254 81", line, 18);   // 0x81 = -127
+    TEST_ASSERT_TRUE(genomeFromText(line, 4, back, m2));
+    TEST_ASSERT_EQUAL_MEMORY(g.w, back.w, 20);
+    TEST_ASSERT_EQUAL_UINT32(191254, m2.generations);
+    TEST_ASSERT_EQUAL_UINT8(2, m2.phase);
+
+    TEST_ASSERT_FALSE(genomeFromText(line, 5, back, m2));   // other data version
+    Genome<21> longer;
+    TEST_ASSERT_FALSE(genomeFromText(line, 4, longer, m2));  // too short for 21 weights
+    Genome<19> shorter;
+    TEST_ASSERT_FALSE(genomeFromText(line, 4, shorter, m2)); // too long for 19 weights
+    line[30] = 'z';
+    TEST_ASSERT_FALSE(genomeFromText(line, 4, back, m2));   // not a hex digit
+}
+
 static void test_persistence_round_trip_and_rejections() {
     MemoryStorage s;
     Rng r(5);
@@ -231,5 +311,9 @@ int main() {
     RUN_TEST(test_seeded_init_keeps_the_seed_as_a_parent);
     RUN_TEST(test_batch_scorer_gives_the_same_run);
     RUN_TEST(test_persistence_round_trip_and_rejections);
+    RUN_TEST(test_stall_mode_off_ignores_the_stall_count);
+    RUN_TEST(test_stall_mode_a_switches_on_at_the_trigger_and_off_on_improvement);
+    RUN_TEST(test_stall_mode_b_restarts_others_and_keeps_the_champion);
+    RUN_TEST(test_genome_text_round_trip_and_rejections);
     return UNITY_END();
 }

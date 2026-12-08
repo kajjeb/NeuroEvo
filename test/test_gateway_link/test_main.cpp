@@ -415,6 +415,31 @@ static void test_a_rebooted_node_keeps_its_slot() {
     TEST_ASSERT_EQUAL(2, w.rec.joined);   // not a new arrival: the gateway does not announce it again
 }
 
+// A node that picks with a network, as the real node does (untrained here:
+// random weights). Taken cells are masked, so it never loses by an illegal move.
+struct NetPlayer {
+    ttt::Genome g;
+    neuroevo::Rng rng{11};
+};
+static int netPick(const int8_t* board, int8_t you, void* ctx) {
+    NetPlayer* p = static_cast<NetPlayer*>(ctx);
+    return ttt::netPickMove(p->g, board, you, p->rng);
+}
+
+static void test_a_network_player_never_forfeits() {
+    World w(manual(20));
+    NetPlayer np;
+    ttt::Net::randomize(np.g, np.rng);
+    delete w.a;
+    w.a = new NodeLink(w.radioA, "Net", netPick, &np, 100);
+    w.run(50);
+    TEST_ASSERT_TRUE(w.gw->startTournament(w.now));
+    TEST_ASSERT_TRUE(w.runUntil(idleAfterOne, 60000));
+    TEST_ASSERT_EQUAL(20, w.rec.games);
+    TEST_ASSERT_EQUAL(0, w.rec.forfeits);
+    checkSummaries(w, 20);
+}
+
 static void test_status_reports_come_on_a_timer_while_training() {
     World w(manual(2));
     w.run(50);
@@ -440,6 +465,7 @@ int main() {
     RUN_TEST(test_the_time_limit_ends_a_tournament_between_games);
     RUN_TEST(test_a_late_reply_for_an_old_move_is_stale);
     RUN_TEST(test_a_rebooted_node_keeps_its_slot);
+    RUN_TEST(test_a_network_player_never_forfeits);
     RUN_TEST(test_status_reports_come_on_a_timer_while_training);
     return UNITY_END();
 }

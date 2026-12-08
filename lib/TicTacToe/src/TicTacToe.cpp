@@ -111,6 +111,29 @@ int netTiedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv) {
     return n;
 }
 
+int netRankedMoves(const Genome& g, const int8_t* b, int player, int8_t* mv, int32_t* score) {
+    uint8_t active[9];   // same input encoding as netTiedMoves
+    int na = 0;
+    uint32_t empty = 0;
+    for (int j = 0; j < 9; j++) {
+        if (b[j] == player) active[na++] = j;
+        else if (b[j] == -player) active[na++] = 9 + j;
+        else empty |= 1u << j;
+    }
+    int32_t out[9];
+    Net::forwardBinary(g, active, na, out, empty);
+    int n = 0;
+    for (int o = 0; o < 9; o++) {
+        if (!(empty & (1u << o))) continue;
+        // insertion sort, highest score first; ">" keeps equal scores in cell order
+        int k = n++;
+        while (k > 0 && out[o] > score[k - 1]) { mv[k] = mv[k - 1]; score[k] = score[k - 1]; k--; }
+        mv[k] = int8_t(o);
+        score[k] = out[o];
+    }
+    return n;
+}
+
 // Ties are broken at random; otherwise the lowest index would always win.
 int8_t netPickMove(const Genome& g, const int8_t* b, int player, Rng& rng) {
     int8_t mv[9];
