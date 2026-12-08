@@ -72,10 +72,11 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [x] b. Gateway ESP-NOW: receive moves, reply with next turn and result (`lib/TttGateway/`, `src/gateway/`, `doc/gateway-espnow.md`): discovery by broadcast, tournaments at the hourly TICK, refereeing, fuller end-of-game and end-of-tournament messages, a headless build, stand-in players and a `fake_node` firmware. Checked on the boards 2026-12-07 on the Cardputer (`gateway_cardputer`) with the two SuperMini nodes; the N16R8 gateway is still to be tried.
 - [x] c. Two SuperMini player nodes running the NeuroEvo library (`lib/TttNode/`, `src/node/`, `doc/player-node.md`): each node trains its own network with the same curriculum as the Cardputer trainer, saves its champion in flash and plays it in tournaments. Checked on the boards 2026-12-07: both nodes reached phase 2 at about 2.5 generations/s on one core, 175 KB heap free.
 - [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
-- [ ] e. Nodes keep learning between games.
+- [ ] e. Nodes keep learning between games: in progress in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32) (open, not merged). Karl's choice: each node learns its rival's habits from the moves it sees and adds a rival score to its fitness (node 1.5.0, `learn on|off`). Tournaments run for the 15-minute limit (gateway 1.6.4), and automatic champion saves happen at most every 15 minutes to spare the flash. In the PC simulation, learning is not reliably better yet.
 - [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a BobNet journal entry). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
-- [ ] g. "Intranet café" results site: free backend (Render, Railway or Supabase) plus a GitHub Pages front end. Idea: the gateway commits each issue straight to GitHub Pages (as microcontroland does), which may make the backend unnecessary.
+- [ ] g. Results site, **Tic Tac Toe Stadium**: GitHub only, no server (Karl's choice; options compared in [PR 31](https://github.com/kajjeb/NeuroEvo/pull/31), open). Separate public repo [kajjeb/Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium), live at https://kajjeb.github.io/Tic-tac-toe-stadium/; its first version is up. English first, French added as we go. Still to do: the GitHub Action that keeps the index and RSS feed current, the French text, and the gateway upload (one JSON file per tournament). The "intranet café" now belongs to BobNet (project 2), with its own repo and site later.
+- [ ] h. More player nodes in a pyramid-style tournament, after step g. The bracket rules are still open.
 
 ### Project 2: Bobiverse probes
 - [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
@@ -115,7 +116,7 @@ Keep the model and the pre-processing board-independent (as `lib/NeuroEvo/` is),
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
 - **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = NDT.
-- **step**: the step letter as a number, a = 1, b = 2 ... g = 7. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
+- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
 | Firmware | Folder | Version now |
@@ -125,7 +126,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Player node | `src/node/` | 1.3.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.0 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1g-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for NDT, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for NDT, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -146,15 +147,20 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-08. Steps b, c and d work on the boards (Cardputer as gateway, nodes Vegeta and Goku); the arrival announcement plays on the Cardputer.
+Updated 2026-12-08 (evening). Steps b, c and d work on the boards (Cardputer as gateway, nodes Vegeta and Goku); the arrival announcement plays on the Cardputer. Step 1e is in review (PR 32) and the step 1g site is live.
 
-### Now: step 1e, nodes keep learning between games
-Today a node counts its tournament results but trains only against the fixed opponents (perfect and random player). Step e makes what happens in real games count. How is not decided yet; questions to settle with Karl when the step starts:
-- What a node learns from: positions from games it lost or drew, the opponent's moves, or only the final score.
-- How that enters the fitness without undoing the defence-first curriculum (for example a small extra score on positions from real games, weighted below defence, as phase 2 does with the random-player score).
-- Whether the fuller end-of-game and end-of-tournament messages already carry enough (they were kept on by default for this), or whether the protocol needs more.
-- How to see that it works: for example win rate over several tournaments with `vary` fixed, against a node that does not learn.
-- Whether to train on both cores on the SuperMini now (about twice the speed on the Cardputer; the WiFi task shares the second core, so measure first).
+### Now: step 1e, nodes keep learning between games ([PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), open)
+Karl chose: nodes learn their rival's habits. Written and tested on the PC (100 native tests); not yet built with `pio` or flashed.
+- [ ] Run `pio test -e native` and build `node`, `gateway_cardputer` and `cardputer_ttt`.
+- [ ] Flash node 1.5.0 on Vegeta and Goku and gateway 1.6.4 on the Cardputer; `learn off` on Goku; compare over several 15-minute tournaments.
+- [ ] Look into why learning is not reliably better in the PC simulation yet (likely cause: with `vary 20`, a node's own second-choice moves decide most games, and the fitness never scores them).
+- [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
+
+### Step 1g: Tic Tac Toe Stadium site
+GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). The options doc is in [PR 31](https://github.com/kajjeb/NeuroEvo/pull/31) (open). First version of the site is up.
+- [ ] GitHub Action that keeps the index and the RSS feed current.
+- [ ] French text (English first, French added as we go).
+- [ ] Gateway upload: one JSON file per tournament, with a token limited to the site repo.
 
 ### Waiting for parts (N16R8 boards, 2.8" screen, MAX98357A, speakers: ordered, not yet received)
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
@@ -164,11 +170,11 @@ Today a node counts its tournament results but trains only against the fixed opp
 
 ### Later in project 1
 - [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
-- [ ] 1g: "intranet café" results site with tournament results and interviews.
+- [ ] 1h: more player nodes in a pyramid-style tournament (after 1g).
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 and 3
-- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network.
+- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. The "intranet café" site moves here: BobNet gets its own repo and site later.
 - Project 3, NDT: step a (feasibility) needs Karl's answers first; see the open questions below.
 
 ### Open questions (not decided)
@@ -176,5 +182,5 @@ Today a node counts its tournament results but trains only against the fixed opp
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
 - NDT: image format and size, defect classes, amount of labelled data, required accuracy.
 - Step 1a: screen rotation 1 or 3 on the N16R8.
-- Step 1e: how nodes learn from real games (see above).
+- Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
 - Gateway sound: a "welcome back" clip when a node reboots (not asked yet); the Project 2 clip (`data/sounds/arrival_bob.wav`).
