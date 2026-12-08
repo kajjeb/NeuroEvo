@@ -57,9 +57,9 @@ microcontroland's site is a possible pattern:
 - microcontroland's citizens report fear, anger and satisfaction. Similar to the Bob personality inputs.
 - Still open, not decided: the two missing inputs, and which personality inputs are fixed at birth.
 
-## Project 3: NDT
+## Projects 3 and 4: NDT defect recognition
 - [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) (Karl's own): only two idea links so far.
-- [yolov5](https://github.com/kajjeb/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection.
+- [yolov5](https://github.com/kajjeb/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection. Not usable as is: Ultralytics YOLO is AGPL, and projects 3 and 4 take permissive licences only.
 - esp32-ai (above): the memory split for models larger than SRAM.
 
 ## From Karl's Chrome bookmarks (AI folder)

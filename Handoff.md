@@ -2,7 +2,7 @@
 
 Dec 4, 2026 · @Karl Jauvin
 
-> **Background document, kept as written on 2026-12-04.** For the current status and the next steps, see the README ("Status" and "Next steps"). Since then: the engine is done (step 0), steps 1b, 1c and 1d run on the boards, and the gateway announces new nodes with a voice clip. The roadmap below counts from 1; the README now counts from 0 (0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 NDT). Some limits below have since been measured on the device (speed, RAM, screen rotation): see the README.
+> **Background document, kept as written on 2026-12-04.** For the current status and the next steps, see the README ("Status" and "Next steps"). Since then: the engine is done (step 0), steps 1b, 1c and 1d run on the boards, and the gateway announces new nodes with a voice clip. The roadmap below counts from 1; the README now counts from 0 (0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR on X-ray images, 4 UT ADR on PAUT / TFM scans, added 2026-12-08). Some limits below have since been measured on the device (speed, RAM, screen rotation): see the README.
 
 ## Summary
 
