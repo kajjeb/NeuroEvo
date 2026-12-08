@@ -34,11 +34,13 @@ If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 **Cardputer ADV E170**
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
-pio run -e cardputer_ttt -t upload --upload-port $P
-pio device monitor -e cardputer_ttt --port $P
-# as the gateway, installed from M5Launcher (see below): build, copy launcher/NeuroEvo-GW-<version>.bin to the SD card
+# as the gateway (project 1 tests): build, copy launcher/NeuroEvo-GW-<version>.bin to the SD card, install from M5Launcher
 pio run -e gateway_cardputer
 pio device monitor -e gateway_cardputer --port $P
+# the trainer, installed the same way (launcher/NeuroEvo-TTT-<version>.bin)
+pio run -e cardputer_ttt
+pio device monitor -e cardputer_ttt --port $P
+# "-t upload" instead flashes over USB and REMOVES M5Launcher and its apps (NVS and the champion stay)
 ```
 
 **SuperMini node 1B88**
