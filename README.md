@@ -164,7 +164,7 @@ Today a node counts its tournament results but trains only against the fixed opp
 
 ### Later in project 1
 - [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
-- [ ] 1g: "intranet café" results site with tournament results and interviews.
+- [ ] 1g: "intranet café" results site with tournament results and interviews. Options and a recommendation: `doc/results-site-options.md`.
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 and 3

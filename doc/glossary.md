@@ -252,6 +252,21 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | M5Unified | M5Stack's official library for their boards (MIT); plays the Cardputer's speaker. |
 | ES8311 | The sound chip in front of the Cardputer ADV's speaker; M5Unified sets it up. |
 
+## Results site (doc/results-site-options.md)
+
+| Term | Meaning |
+|---|---|
+| API | *Application Programming Interface*: the set of web addresses a service answers so programs can use it. The GitHub API lets the gateway write a file into a repo. |
+| JSON | *JavaScript Object Notation*: a text format for data with `{ }`, `[ ]` and `"name": value`. Easy for both the ESP32 (ArduinoJson) and web pages to read. |
+| HTTPS / TLS | Web traffic sent encrypted. TLS (*Transport Layer Security*) is the encryption part; the ESP32 needs extra RAM for it while a connection is open. |
+| root certificate | A public file that lets the board check it is really talking to GitHub and not an impostor. The Arduino core ships a bundle of them. |
+| fine-grained token | A GitHub password for programs, limited to chosen repos and permissions, that can expire. Also called a PAT (*personal access token*). |
+| GitHub Pages | GitHub's free hosting of static web pages straight from a repo. |
+| GitHub Action | A script GitHub runs on its own computers when something happens in a repo, for example a new commit. |
+| static site | A site made only of files (HTML, JavaScript, JSON); no program runs on the server. |
+| Worker (Cloudflare) | A small script that runs on Cloudflare's servers when a web request arrives. |
+| RSS feed | A file listing the newest posts, which feed-reader apps check for news. |
+
 ## Tests (test/)
 
 | Name | Meaning |
