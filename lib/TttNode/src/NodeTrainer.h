@@ -9,12 +9,17 @@
 #include <TicTacToe.h>
 #include <TttLink.h>
 
+#include "GameRecorder.h"
+
 namespace tttnode {
 
 // Saved-data format (kDataVersion in the README), not the firmware version.
 // Same record layout as the Cardputer trainer's version 4.
 constexpr uint16_t kDataVersion = 4;
 constexpr const char* kChampionKey = "champ";
+// The rival model (step 1e) has its own record and version.
+constexpr const char* kRivalKey = "rival";
+constexpr uint16_t kRivalVersion = 1;
 // Flash wears out with writes, so improvements are saved at most every 30 s.
 constexpr uint32_t kSaveMinIntervalMs = 30000;
 // Karl's choice (2026-12-07): nodes vary their play by sometimes taking their
@@ -40,7 +45,21 @@ public:
     // With variety above 0, that percent of moves is the champion's
     // second-ranked move instead of its best, so tournament games differ
     // (a fixed network would otherwise play the same game every time).
+    // Also records the opponent's move that led to this board (step 1e).
     int pick(const int8_t* board, int8_t you);
+    // The final board of a game (end-of-game notice): records the opponent's
+    // last move, often the one that decided the game.
+    void gameOver(const int8_t* board, int8_t you);
+
+    // Step 1e, learning the rival's habits. With learning on, phase 2 adds the
+    // rival score (ttt::rivalScore) to the fitness once a move has been seen.
+    // Moves are recorded either way, so turning it on later uses them at once.
+    void setLearning(bool on);
+    bool learning() const { return learn_; }
+    const ttt::Rival& rival() const { return rival_; }
+    uint32_t rivalMovesSeen() const { return rivalMoves_; }   // since boot
+    // The champion's score against the rival model, 0..1000 (0 when no model yet).
+    uint16_t rivalScore();
 
     // Percent of moves played as the second choice, 0..100 (0 = always the best).
     void setVariety(uint8_t percent) { variety_ = percent > 100 ? 100 : percent; }
@@ -53,7 +72,7 @@ public:
     tttlink::NodeLink::Training training(uint16_t freeHeapKb);
 
     void save(uint32_t nowMs);
-    void reset();   // forget the champion: random networks, phase 1, nothing saved
+    void reset();   // forget the champion and the rival model: random networks, phase 1, nothing saved
 
     ttt::Evo& evo() { return evo_; }
     const ttt::Genome& champion() const { return evo_.champion(); }
@@ -73,6 +92,17 @@ private:
     uint16_t defence_ = 0, randomScore_ = 0;
     uint8_t variety_ = kDefaultVariety;
     uint32_t secondChoices_ = 0;
+    GameRecorder recorder_;
+    ttt::Rival rival_;
+    bool learn_ = true;
+    bool rivalChanged_ = false;   // re-score the population before the next generation
+    uint32_t rivalMoves_ = 0;
+    uint16_t rivalScore_ = 0;
+
+    int choose(const int8_t* board, int8_t you);   // the move itself, see pick()
+    void record(const int8_t* board, int8_t you, bool over);
+    void useRival();   // point the fitness at the model (or not) and re-score
+    void loadRival();
 };
 
 }  // namespace tttnode

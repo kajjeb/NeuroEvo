@@ -63,6 +63,7 @@ static int8_t solve(Context& c, int8_t* b, int player) {
 void setup(Context& c) {
     memset(c.solved, kUnsolved, sizeof(c.solved));
     c.netEvals = 0;
+    c.rival = nullptr;
     int8_t b[9] = {0};
     solve(c, b, 1);
     c.phase = 1;
@@ -257,13 +258,65 @@ int randomScore(const Genome& g, Context& c) {
     return total / 2;
 }
 
+// Expected score x1000 vs the rival model, from this board on. No memo:
+// the perfect stand-in and the network rarely branch, so the tree is small.
+static int rivalPlay(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
+    bool netTurn = (player == 1) == netFirst;
+    int8_t mv[9];
+    int weight[9];
+    int n;
+    if (netTurn) {
+        c.netEvals++;
+        n = netTiedMoves(g, b, player, mv);
+        for (int k = 0; k < n; k++) weight[k] = 1;
+    } else if (const Rival::Slot* s = c.rival->find(boardCode(b))) {
+        n = 0;
+        for (int i = 0; i < 9; i++) {
+            if (s->count[i] && b[i] == 0) {   // b[i] check: a damaged model never plays a taken cell
+                mv[n] = int8_t(i);
+                weight[n++] = s->count[i];
+            }
+        }
+    } else {
+        n = 0;
+    }
+    if (!netTurn && n == 0) {   // position not in the model: the rival plays perfectly
+        n = perfectMoves(c, b, player, mv);
+        for (int k = 0; k < n; k++) weight[k] = 1;
+    }
+    int32_t sum = 0, total = 0;
+    for (int k = 0; k < n; k++) {
+        b[mv[k]] = player;
+        Status st = status(b);
+        int v;
+        if (st == kDraw) v = 500;
+        else if (st != kPlaying) v = (st == kXWins) == netFirst ? 1000 : 0;
+        else v = rivalPlay(g, c, b, -player, netFirst);
+        b[mv[k]] = 0;
+        sum += weight[k] * v;
+        total += weight[k];
+    }
+    return sum / total;
+}
+
+int rivalScore(const Genome& g, Context& c) {
+    int8_t b[9] = {0};
+    return (rivalPlay(g, c, b, 1, true) + rivalPlay(g, c, b, 1, false)) / 2;
+}
+
+bool usesRival(const Context& c) { return c.rival && c.rival->used > 0; }
+
 // The curriculum: phase 1 scores defence only (learn not to lose). Phase 2
 // adds 0..1000 for attack on top of 0..10000 for defence, so defence
-// stays weighted about 10x and is not traded away.
+// stays weighted about 10x and is not traded away. On a node that has met
+// its rival (step 1e), phase 2 also adds 0..1000 for play against it.
 int32_t fitness(const Genome& g, void* ctx) {
     Context& c = *(Context*)ctx;
     int32_t f = defenceScore(g, c);
-    if (c.phase == 2) f += randomScore(g, c);
+    if (c.phase == 2) {
+        f += randomScore(g, c);
+        if (usesRival(c)) f += rivalScore(g, c);
+    }
     return f;
 }
 

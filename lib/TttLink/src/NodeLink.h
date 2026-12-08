@@ -23,6 +23,9 @@ class NodeLink {
 public:
     // Returns a cell 0..8 for `you` (+1 X, -1 O) on board. ctx is passed back.
     using PickFn = int (*)(const int8_t* board, int8_t you, void* ctx);
+    // Optional: told the final board of each game (from the end-of-game
+    // notice, fuller messages only), so the node can see the opponent's last move.
+    using GameOverFn = void (*)(const int8_t* board, int8_t you, Game result, void* ctx);
 
     struct Training {   // what the StatusReport says about the node's training
         uint8_t phase = 1;
@@ -36,6 +39,7 @@ public:
     }
 
     void setTraining(const Training& t) { training_ = t; }
+    void setGameOver(GameOverFn fn) { gameOver_ = fn; }
     // Takes effect with the next status report; the gateway picks it up from there.
     void setName(const char* name) {
         memset(name_, 0, sizeof name_);
@@ -154,6 +158,7 @@ private:
             if (winner == 0) draws_++;
             else if (winner == r.you) wins_++;
             else losses_++;
+            if (gameOver_) gameOver_(r.board, r.you, Game(r.game), ctx_);
             sendAck(r.h.seq, Type::MoveRequest, AckCode::Ok);
             return;
         }
@@ -180,6 +185,7 @@ private:
 
     Radio& radio_;
     PickFn pick_;
+    GameOverFn gameOver_ = nullptr;
     void* ctx_;
     char name_[12] = {};
     Training training_;
