@@ -5,9 +5,10 @@
 # The styles are inspired by arena and tournament announcers; they use stock voices, not copies of real people.
 # TTS_TEST=some.wav skips Piper and uses that file instead (to test the ffmpeg part).
 source ~/piper/bin/activate
+mkdir -p ~/piper-models ~/voices/hype
 cd ~/piper-models
-mkdir -p ~/voices/hype
-V=${V:-en_US-ljspeech-high}        # voice; try others you liked, e.g. V=en_US-john-medium ./hype.sh
+V=${V:-en_US-ljspeech-high}        # voice (ljspeech is public domain); any Piper voice name works
+[ -n "$TTS_TEST" ] || python3 -m piper_tts.download_voices "$V" >/dev/null 2>&1   # fetches it once if missing
 
 # clip NAME "TEXT" PITCH TEMPO "EFFECTS" CROWD
 #   PITCH < 1 = deeper (and slower), TEMPO > 1 = faster, CROWD = crowd roar volume (0 = none)
