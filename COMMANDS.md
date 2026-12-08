@@ -88,7 +88,9 @@ pio run -e fake_node -t upload          # stand-in player node; runs on any ESP3
 pio device monitor -e cardputer_ttt     # serial log ([mem] line every 10 s)
 ```
 
-## Cardputer with M5Launcher (several firmwares side by side)
+## Cardputer with M5Launcher (not used now)
+Not in use since 2026-12-08: the Cardputer is flashed over USB with the commands above. Kept for reference, in case Launcher is wanted again.
+
 [M5Launcher](https://github.com/bmorcelli/Launcher) stays on the Cardputer and keeps several firmwares installed at once, each in its own slot. You pick one at power-on.
 
 **Build the file.** `pio run -e cardputer_ttt` (or the Build button with env `cardputer_ttt`) also writes `launcher/NeuroEvo-TTT-<version>.bin` in the repository folder, for example `launcher/NeuroEvo-TTT-0.0.0.bin`. It is the same file as `.pio/build/cardputer_ttt/firmware.bin`, renamed: the name (before `.bin`, max 20 characters) is what Launcher shows in its list.
