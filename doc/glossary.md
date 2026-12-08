@@ -286,6 +286,15 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
 | `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
 
+## Ideas (doc/ideas-from-related-repos.md)
+
+| Name | Meaning |
+|---|---|
+| LLM | *Large language model*: a network trained to write text one token at a time. "Tiny" LLMs have tens of millions of weights instead of billions. |
+| token | A piece of text (a word or part of a word) that a language model reads or writes in one step. Tokens/s measures its speed. |
+| 4-bit quantisation | Storing each weight in 4 bits instead of 8 (int8) or 32 (float): half the size of int8, with some loss of precision. |
+| embedding | A lookup table that turns each token into a list of numbers the network can work with. "Per-layer embeddings" give each layer its own table, which can stay in flash. |
+
 ## NDT projects (3, 4 and 5)
 
 NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).

@@ -79,5 +79,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-07  NeuroEvo #28  `[gateway]` Karl's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
 - 2026-12-07  NeuroEvo #29  `[gateway]` Stadium announcer clip (gateway 1.6.3).
 - 2026-12-08  NeuroEvo #34  `[docs]` Project numbering 0-5: 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 PC 3D viewer for encoded UT scans; their plans live in the private repo ESP32-RT-ADR-ndt-evaluation.
+- 2026-12-08  NeuroEvo #35  `[docs]` Idea for project 2: a tiny LLM on the S3 as an on-board journal writer (learning reference only).
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).

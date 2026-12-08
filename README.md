@@ -96,6 +96,7 @@ The plans, steps, data rules and code for projects 3, 4 and 5 live in the privat
 - **microcontroland** is the closest existing model: an N16R8 gateway and S3 nodes over ESP-NOW, an hourly TICK, small networks on each node, and a nightly newspaper the gateway publishes to GitHub Pages.
 - **ESP-NOW** (steps b, d): encrypted unicast and chunked transfers with CRC32 and ACK, from M5PORKCHOP's PigSync.
 - **Gateway display** (step a): androidcrypto's dev board guide uses the same pins; keep its potentiometer and DHT11 jumpers off GPIO 1 and 2.
+- **Tiny LLM on the S3** (project 2, to look at): a 28.9M-parameter language model runs at about 9.5 tokens/s on an ESP32-S3 with 8 MB PSRAM and 16 MB flash, the same class as the N16R8. Each Bobiverse probe could write its own journal and bravado entries on board instead of the gateway. A learning reference only, not a dependency: it is custom inference code (not ESP-DL or TFLite Micro) and its licence is unchecked. Details in `doc/ideas-from-related-repos.md`.
 - These are ideas only. Each is decided when its step starts.
 
 ## Firmware versions
