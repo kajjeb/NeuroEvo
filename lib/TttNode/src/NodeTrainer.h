@@ -62,7 +62,17 @@ public:
     uint16_t rivalScore();
 
     // Percent of moves played as the second choice, 0..100 (0 = always the best).
-    void setVariety(uint8_t percent) { variety_ = percent > 100 ? 100 : percent; }
+    void setVariety(uint8_t percent) {
+        variety_ = percent > 100 ? 100 : percent;
+        if (scoreAsPlayed_) rivalChanged_ = true;   // the fitness counts the second choices: re-score
+    }
+    // Score networks as the node really plays: the fitness also counts the
+    // second choices it makes `variety` percent of the time (ttt::Context::vary).
+    void setScoreAsPlayed(bool on) {
+        if (on != scoreAsPlayed_) rivalChanged_ = true;
+        scoreAsPlayed_ = on;
+    }
+    bool scoreAsPlayed() const { return scoreAsPlayed_; }
     uint8_t variety() const { return variety_; }
     uint32_t secondChoices() const { return secondChoices_; }   // moves played as second choice so far
 
@@ -98,7 +108,8 @@ private:
     GameRecorder recorder_;
     ttt::Rival rival_;
     bool learn_ = true;
-    bool rivalChanged_ = false;   // re-score the population before the next generation
+    bool scoreAsPlayed_ = false;
+    bool rivalChanged_ = false;   // the fitness changed (rival, learning, vary): re-score before the next generation
     bool rivalUnsaved_ = false;
     uint32_t rivalMoves_ = 0;
     uint16_t rivalScore_ = 0;

@@ -5,13 +5,16 @@
 // hourly TICK allows. Node A may learn its rival's habits; node B never does.
 // Answers: how many games per tournament make learning the rival pay off?
 //
-//   program <games> <learnA 0|1> <tournaments> <gensBetween> <seedA> <seedB> <champA.txt> <champB.txt> [vary]
+//   program <games> <learnA 0|1> <tournaments> <gensBetween> <seedA> <seedB> <champA.txt> <champB.txt> [vary] [asPlayedA 0|1]
 //
+// asPlayedA = 1: node A's fitness also counts its own second choices
+// (NodeTrainer::setScoreAsPlayed). Node B never does.
 // The champions are NEVO lines (GenomeText.h), e.g. from `stall_bench make`,
 // so both nodes start from well-trained phase 2 networks, as on the boards.
 //
 // Output lines, one per tournament (A's view):
 //   [t] tournament wins draws losses rivalScore defence randomScore positionsKnown
+// (defence and randomScore count second choices too when asPlayedA is on)
 #include <GenomeText.h>
 #include <MemoryStorage.h>
 #include <TttNode.h>
@@ -67,6 +70,7 @@ int main(int argc, char** argv) {
     uint32_t between = (uint32_t)atol(argv[4]);
     uint32_t seedA = (uint32_t)atol(argv[5]), seedB = (uint32_t)atol(argv[6]);
     int vary = argc > 9 ? atoi(argv[9]) : tttnode::kDefaultVariety;
+    bool asPlayedA = argc > 10 && atoi(argv[10]) != 0;
 
     static neuroevo::MemoryStorage sa, sb;
     if (!loadFile(argv[7], sa) || !loadFile(argv[8], sb)) {
@@ -81,6 +85,7 @@ int main(int argc, char** argv) {
     b->setLearning(false);
     a->setVariety(uint8_t(vary));
     b->setVariety(uint8_t(vary));
+    a->setScoreAsPlayed(asPlayedA);
     fprintf(stderr, "loaded: A phase %d fit %d, B phase %d fit %d\n", a->phase(), (int)a->champion().fitness,
             b->phase(), (int)b->champion().fitness);
 

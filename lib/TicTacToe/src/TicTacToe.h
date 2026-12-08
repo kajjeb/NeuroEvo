@@ -46,6 +46,11 @@ struct Context {
     // Step 1e: the opponent seen in real games, or nullptr (Cardputer trainer,
     // or a node that has not played yet). setup() sets it to nullptr.
     const Rival* rival;
+    // Percent of moves the network plays as its second choice (a node's
+    // `vary`). 0 = the scores look only at its best moves, as before; above 0
+    // they also count its second choices, as the node really plays.
+    // setup() sets it to 0.
+    uint8_t vary;
 };
 
 // b = board, 9 cells row by row (cells 0 1 2 on top).

@@ -1,5 +1,6 @@
 // Player node trainer tests: training, saving and resuming the champion,
 // move picking and status scores. No radio, no flash (in-memory storage).
+#include <stdio.h>
 #include <string.h>
 
 #include <MemoryStorage.h>
@@ -280,6 +281,52 @@ static void test_the_rival_model_is_saved_only_when_asked_and_changed() {
     TEST_ASSERT_EQUAL_UINT32(before + 1, f.t->saves());
 }
 
+// Scoring as the node plays (ttt::Context::vary): the exact scores match
+// games actually played through pick() with the same variety.
+static void test_scores_as_played_match_sampled_games() {
+    Fixture f;
+    f.t->begin();
+    for (int i = 0; i < 40; i++) f.t->step(i);   // a partly trained net
+    f.t->setVariety(30);
+    static ttt::Context c;
+    ttt::setup(c);
+    c.vary = 30;
+    int defence = ttt::defenceScore(f.t->champion(), c), attack = ttt::randomScore(f.t->champion(), c);
+    c.vary = 0;
+    int bestOnly = ttt::defenceScore(f.t->champion(), c);
+
+    neuroevo::Rng rng(12);
+    const int games = 20000;   // per side
+    long lost = 0, points = 0;
+    for (int side = 0; side < 2; side++) {
+        int8_t me = side == 0 ? 1 : -1;
+        for (int i = 0; i < games; i++) {
+            for (int opp = 0; opp < 2; opp++) {   // 0 perfect, 1 random
+                int8_t b[9] = {0};
+                int8_t turn = 1;
+                while (ttt::status(b) == ttt::kPlaying) {
+                    int cell = turn == me ? f.t->pick(b, me)
+                                          : opp == 0 ? ttt::perfectPickMove(c, b, turn, rng) : ttt::randomPickMove(b, rng);
+                    b[cell] = turn;
+                    turn = -turn;
+                }
+                ttt::Status st = ttt::status(b);
+                int result = st == ttt::kDraw ? 0 : ((st == ttt::kXWins) == (me == 1) ? 1 : -1);
+                if (opp == 0) lost += result < 0;
+                else points += 500 + 500 * result;
+            }
+        }
+    }
+    int sampledDefence = ttt::kDefenceScale - (int)(lost * ttt::kDefenceScale / (2 * games));
+    int sampledAttack = (int)(points / (2 * games));
+    char msg[120];
+    snprintf(msg, sizeof msg, "defence exact %d sampled %d (best moves only %d), attack exact %d sampled %d", defence,
+             sampledDefence, bestOnly, attack, sampledAttack);
+    TEST_MESSAGE(msg);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(150, defence, sampledDefence, msg);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(15, attack, sampledAttack, msg);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
@@ -298,5 +345,6 @@ int main() {
     RUN_TEST(test_the_rival_model_survives_a_reboot_and_reset_forgets_it);
     RUN_TEST(test_a_damaged_rival_record_is_ignored);
     RUN_TEST(test_the_rival_model_is_saved_only_when_asked_and_changed);
+    RUN_TEST(test_scores_as_played_match_sampled_games);
     return UNITY_END();
 }

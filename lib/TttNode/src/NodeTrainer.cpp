@@ -38,6 +38,8 @@ void NodeTrainer::loadRival() {
 
 void NodeTrainer::useRival() {
     ctx_.rival = learn_ ? &rival_ : nullptr;
+    // Phase 1 (defence first) keeps scoring the best moves only.
+    ctx_.vary = scoreAsPlayed_ && ctx_.phase == 2 ? variety_ : 0;
     rivalChanged_ = false;
     scoresStale_ = true;
 }
@@ -45,12 +47,12 @@ void NodeTrainer::useRival() {
 bool NodeTrainer::begin() {
     ttt::setup(ctx_);
     loadRival();
-    useRival();   // before init(): the first scores already count the rival
     ttt::Genome saved;
     neuroevo::ChampionMeta meta = {};
     bool loaded = neuroevo::loadChampion(storage_, kChampionKey, kDataVersion, saved, meta);
+    if (loaded) ctx_.phase = meta.phase == 2 ? 2 : 1;
+    useRival();   // after the phase, before init(): the first scores already count the rival
     if (loaded) {
-        ctx_.phase = meta.phase == 2 ? 2 : 1;
         evo_.setGenerations(meta.generations);
         evo_.init(&saved);
     } else {
@@ -74,6 +76,7 @@ bool NodeTrainer::step(uint32_t nowMs) {
     }
     if (ttt::maybeAdvancePhase(evo_, ctx_)) {
         scoresStale_ = true;
+        if (scoreAsPlayed_) rivalChanged_ = true;   // phase 2 counts the second choices too
         save(nowMs);   // a phase change is costly to redo: keep it at once
     } else if (unsaved_ && nowMs - lastSaveMs_ >= kSaveMinIntervalMs) {
         save(nowMs);

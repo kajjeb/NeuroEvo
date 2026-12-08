@@ -64,6 +64,7 @@ void setup(Context& c) {
     memset(c.solved, kUnsolved, sizeof(c.solved));
     c.netEvals = 0;
     c.rival = nullptr;
+    c.vary = 0;
     int8_t b[9] = {0};
     solve(c, b, 1);
     c.phase = 1;
@@ -142,6 +143,37 @@ int8_t netPickMove(const Genome& g, const int8_t* b, int player, Rng& rng) {
     return n ? mv[rng.range(0, n)] : -1;
 }
 
+// The network's moves as a node with variety `vary` plays them
+// (NodeTrainer::pick): the moves tied for best share (100 - vary) percent,
+// the next score group shares vary percent; with no second group the best
+// moves get it all. weight[k] / total is move k's share. With vary 0 this is
+// netTiedMoves with equal weights, so the scores are exactly as before.
+static int netPlayedMoves(const Genome& g, const int8_t* b, int player, uint8_t vary, int8_t* mv, int32_t* weight,
+                          int32_t& total) {
+    if (vary == 0) {
+        int n = netTiedMoves(g, b, player, mv);
+        for (int k = 0; k < n; k++) weight[k] = 1;
+        total = n;
+        return n;
+    }
+    int32_t score[9];
+    int n = netRankedMoves(g, b, player, mv, score);
+    int best = 1;
+    while (best < n && score[best] == score[0]) best++;
+    if (best == n) {   // no second choice exists
+        for (int k = 0; k < n; k++) weight[k] = 1;
+        total = n;
+        return n;
+    }
+    int second = best + 1;
+    while (second < n && score[second] == score[best]) second++;
+    int nb = best, ns = second - best;
+    for (int k = 0; k < nb; k++) weight[k] = (100 - vary) * ns;   // common denominator 100 * nb * ns
+    for (int k = nb; k < second; k++) weight[k] = vary * nb;
+    total = 100 * nb * ns;
+    return second;
+}
+
 int8_t randomPickMove(const int8_t* b, Rng& rng) {
     int8_t e[9];   // the empty cells
     int n = 0;
@@ -188,16 +220,19 @@ static constexpr uint32_t kUnit = 1u << 24;
 static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, bool netFirst, uint32_t w) {
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
+    int32_t weight[9], total;
     int n;
     if (netTurn) {
         c.netEvals++;
-        n = netTiedMoves(g, b, player, mv);
+        n = netPlayedMoves(g, b, player, c.vary, mv, weight, total);
     } else {
         n = perfectMoves(c, b, player, mv);
+        for (int k = 0; k < n; k++) weight[k] = 1;
+        total = n;
     }
     uint32_t loss = 0;
-    uint32_t wc = w / n;
     for (int k = 0; k < n; k++) {
+        uint32_t wc = uint32_t((uint64_t)w * weight[k] / total);   // this move's share of w
         b[mv[k]] = player;
         Status st = status(b);
         if (st == kDraw) {
@@ -226,13 +261,16 @@ static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool net
     if (c.dpMemo[k] >= 0) return c.dpMemo[k];
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
+    int32_t weight[9], total = 0;
     int n = 0;
     if (netTurn) {
         c.netEvals++;
-        n = netTiedMoves(g, b, player, mv);
-    } else
+        n = netPlayedMoves(g, b, player, c.vary, mv, weight, total);
+    } else {
         for (int i = 0; i < 9; i++)
-            if (b[i] == 0) mv[n++] = i;
+            if (b[i] == 0) { weight[n] = 1; mv[n++] = i; }
+        total = n;
+    }
     long sum = 0;
     for (int m = 0; m < n; m++) {
         b[mv[m]] = player;
@@ -242,9 +280,9 @@ static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool net
         else if (st != kPlaying) v = ((st == kXWins) == netFirst) ? 1000 : 0;
         else v = randomDp(g, c, b, -player, netFirst);
         b[mv[m]] = 0;
-        sum += v;
+        sum += (long)weight[m] * v;
     }
-    c.dpMemo[k] = (int16_t)(sum / n);
+    c.dpMemo[k] = (int16_t)(sum / total);
     return c.dpMemo[k];
 }
 
@@ -263,12 +301,11 @@ int randomScore(const Genome& g, Context& c) {
 static int rivalPlay(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
-    int weight[9];
+    int32_t weight[9], netTotal;
     int n;
     if (netTurn) {
         c.netEvals++;
-        n = netTiedMoves(g, b, player, mv);
-        for (int k = 0; k < n; k++) weight[k] = 1;
+        n = netPlayedMoves(g, b, player, c.vary, mv, weight, netTotal);
     } else if (const Rival::Slot* s = c.rival->find(boardCode(b))) {
         n = 0;
         for (int i = 0; i < 9; i++) {
