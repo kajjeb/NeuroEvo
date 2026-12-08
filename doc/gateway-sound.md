@@ -70,7 +70,7 @@ Target format: **WAV, 16-bit PCM ("signed 16-bit"), 16000 Hz, mono**, a few seco
 use more flash. MP3 does not play: convert it first.
 
 Save it as `data/sounds/arrival_ttt.wav` (same name, replace the current clip), then build and upload.
-For Project 2 later, save "A Bob is born!" as `data/sounds/arrival_bob.wav`.
+For Project 2 later, save "A Bob is born!" as `data/sounds/arrival_bob.wav` in the [Project 2 repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-).
 
 ### 1. Windows' built-in voices (free, offline, right format straight away)
 
