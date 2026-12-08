@@ -4,8 +4,15 @@ When a new player node joins the gateway over ESP-NOW, the gateway plays a clip.
 Project 1 (this gateway): "A legendary Champion has entered the arena!"
 Project 2 (BobNet gateway, later): "A Bob is born!"
 
-The file in the repo now, `data/sounds/arrival_ttt.wav`, is a **placeholder**: a short four-note fanfare
-(made by a script, no voice). Replace it with your own clip (below) and build again.
+The clip in the repo, `data/sounds/arrival_ttt.wav` (3.3 s, 105 KB), was made by Karl on 2026-12-07 with the
+Piper voice `en_US-ljspeech-high` and an ffmpeg "arena announcer" filter (steps below, "Steam Deck").
+That voice is trained on the LJ Speech dataset, which is **public domain**, so the clip is free to use like the
+MIT code. To change it, replace the file (below) and build again.
+
+**Voice licenses matter here, because the repo is public.** Many Piper voices are trained on datasets with
+restrictions. For example `en_US-ryan-high` (RyanSpeech) is CC BY-NC-SA 4.0: no commercial use, and anything
+made from it must carry the same license, so a clip made with it must not go in this repo. Each voice's
+license is on its MODEL_CARD at https://huggingface.co/rhasspy/piper-voices.
 
 ## How it works
 
@@ -61,7 +68,7 @@ Target format: **WAV, 16-bit PCM ("signed 16-bit"), 16000 Hz, mono**, a few seco
 (each second takes 32 KB of flash; the app has 6.25 MB). Other rates (22050, 44100) and stereo also play, but
 use more flash. MP3 does not play: convert it first.
 
-Save it as `data/sounds/arrival_ttt.wav` (same name, replace the placeholder), then build and upload.
+Save it as `data/sounds/arrival_ttt.wav` (same name, replace the current clip), then build and upload.
 For Project 2 later, save "A Bob is born!" as `data/sounds/arrival_bob.wav`.
 
 ### 1. Windows' built-in voices (free, offline, right format straight away)
@@ -106,13 +113,25 @@ Record it in Audacity with any headset microphone. No license question at all.
 6. Set the project rate to 16000 Hz (bottom-left box, or Audio Setup > Audio Settings).
 7. File > Export Audio > WAV, encoding "Signed 16-bit PCM", 16000 Hz, Mono.
 
-### Steam Deck (in the Ubuntu Distrobox)
+### Steam Deck (in the Ubuntu Distrobox): how the current clip was made
+
+Piper is a free, offline neural voice program. Ubuntu blocks a plain `pip install`, so it goes in its own
+Python folder (a "venv"). Run from the repository folder:
 
 ```bash
-sudo apt install espeak-ng ffmpeg
-espeak-ng -v en-us -s 140 -w raw.wav "A legendary Champion has entered the arena!"
-ffmpeg -i raw.wav -ac 1 -ar 16000 -sample_fmt s16 data/sounds/arrival_ttt.wav   # also converts MP3 from a website
+sudo apt install ffmpeg python3-venv
+python3 -m venv ~/piper && source ~/piper/bin/activate
+pip install piper-tts
+python3 -m piper_tts.download_voices en_US-ljspeech-high          # public domain voice
+python3 -m piper_tts -m en_US-ljspeech-high -f ~/raw_lj.wav -- "A legendary Champion has entered the arena!"
+# arena announcer: slower and deeper (0.80; lower = deeper), an echo, full loudness, then 16 kHz mono 16-bit
+ffmpeg -y -i ~/raw_lj.wav -af "asetrate=22050*0.80,aresample=16000,aecho=0.8:0.6:90:0.35,loudnorm" -ac 1 -ar 16000 -sample_fmt s16 data/sounds/arrival_ttt.wav
+ffplay -autoexit -nodisp data/sounds/arrival_ttt.wav               # listen once before flashing
 ```
+
+`22050` is the rate Piper (and espeak) write; for a file from elsewhere, `ffprobe file` shows its rate.
+A robotic alternative with no voice model at all: `sudo apt install espeak-ng`, then
+`espeak-ng -v en-us -s 130 -p 30 -w ~/raw.wav "A legendary Champion has entered the arena!"` and the same ffmpeg line.
 
 ## Why this option
 
