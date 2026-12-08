@@ -129,6 +129,12 @@ ffmpeg -y -i ~/raw_lj.wav -af "asetrate=22050*0.80,aresample=16000,aecho=0.8:0.6
 ffplay -autoexit -nodisp data/sounds/arrival_ttt.wav               # listen once before flashing
 ```
 
+**Hyped versions to choose from:** `bash tools/hype_voices.sh` makes four styles in `~/voices/hype/`
+(stadium announcer, tournament announcer, and two action-hero lines), each with compression, echo and a crowd
+roar made from filtered noise. Listen with
+`for f in ~/voices/hype/*.wav; do echo "$f"; ffplay -autoexit -nodisp -loglevel quiet "$f"; done`,
+then copy the one you like over `data/sounds/arrival_ttt.wav`. Clips with the crowd are 4-5 s (about 150 KB).
+
 `22050` is the rate Piper (and espeak) write; for a file from elsewhere, `ffprobe file` shows its rate.
 A robotic alternative with no voice model at all: `sudo apt install espeak-ng`, then
 `espeak-ng -v en-us -s 130 -p 30 -w ~/raw.wav "A legendary Champion has entered the arena!"` and the same ffmpeg line.
