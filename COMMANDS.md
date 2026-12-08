@@ -34,13 +34,14 @@ If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 **Cardputer ADV E170**
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
-# as the gateway (project 1 tests): build and flash over USB, then watch serial (a = play the arrival clip, s = status)
+# as the gateway (project 1 tests): build and flash over USB, then watch serial (a = play the arrival clip, s = status, r = restart)
 pio run -e gateway_cardputer -t upload --upload-port $P
 pio device monitor -e gateway_cardputer --port $P
 # the trainer
 pio run -e cardputer_ttt -t upload --upload-port $P
 pio device monitor -e cardputer_ttt --port $P
 ```
+If the monitor hangs after a reset, press Ctrl+C and run the monitor command again (the board's USB port disappears for a moment while it restarts).
 Without `-t upload`, `pio run` only builds: the Cardputer keeps its old firmware (check with `s`, which shows the `fw` version).
 Flashing over USB removes M5Launcher if it is installed (NVS and the champion stay). To install from Launcher's SD menu instead, see "Cardputer with M5Launcher" below.
 
@@ -121,7 +122,7 @@ pio run -e gateway_headless -t upload   # same gateway without a screen: everyth
 pio device monitor -e gateway
 ```
 The firmware prints the flash and PSRAM sizes at boot. Touch calibration is saved in NVS, so `-t erase` makes it ask again.
-Sound: on the serial monitor, `a` plays the arrival clip and `m` turns sound on/off. Wiring and making clips: `doc/gateway-sound.md`.
+Sound: on the serial monitor, `a` plays the arrival clip and `m` turns sound on/off. `r` restarts the gateway (players join again). Wiring and making clips: `doc/gateway-sound.md`.
 
 ## ESP32-S3 SuperMini player nodes
 The node firmware (env `node`, folder `src/node/`) trains its own network and plays for the gateway. On its serial: `s` status, `save`, `name Vegeta`, `reset` (twice). Details: `doc/player-node.md`.

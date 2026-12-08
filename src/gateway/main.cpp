@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.6.1"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -133,7 +133,7 @@ static Log events;
 static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  g games per tournament   s status   h help");
-    Serial.println("          a play the arrival clip    m sound on/off");
+    Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
 }
 
 static void printStatus() {
@@ -187,6 +187,14 @@ static void handleCommand(char c) {
             Serial.printf("[sound] %s\n", announcer.muted() ? "off" : "on");
             break;
         case 's': printStatus(); break;
+        case 'r':
+            // Same as the reset button: players are forgotten and join again (with
+            // their fanfare). The USB serial port drops for a moment; the monitor reconnects.
+            Serial.println("[gateway] restarting...");
+            Serial.flush();
+            delay(100);
+            ESP.restart();
+            break;
         case 'h': case '?': printHelp(); break;
         default: break;
     }
