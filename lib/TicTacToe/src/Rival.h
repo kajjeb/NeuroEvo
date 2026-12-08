@@ -9,9 +9,10 @@
 namespace ttt {
 
 struct Rival {
-    // Positions remembered. A tournament of 20 games shows a few dozen
-    // positions, so 96 keeps several tournaments; 96 x 11 bytes = about 1 KB.
-    static constexpr int kSlots = 96;
+    // Positions remembered. In the PC simulation two trained nodes met about
+    // 100 different rival positions in 900 games, so 128 keeps them all with
+    // room to spare; 128 x 11 bytes = about 1.4 KB.
+    static constexpr int kSlots = 128;
     // When one position has been seen more than this many times, its counts
     // are halved: old games fade and the model follows a rival that changes.
     static constexpr int kFadeAbove = 12;

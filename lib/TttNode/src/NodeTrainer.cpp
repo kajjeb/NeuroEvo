@@ -66,7 +66,6 @@ bool NodeTrainer::step(uint32_t nowMs) {
         // parents' old scores no longer compare with their children's.
         useRival();
         evo_.reevaluate();
-        unsaved_ = true;   // saved with the champion, at most every 30 s
     }
     bool improved = evo_.step();
     if (improved) {
@@ -88,6 +87,7 @@ void NodeTrainer::record(const int8_t* board, int8_t you, bool over) {
     rival_.add(ttt::boardCode(m.before), m.cell);
     rivalMoves_++;
     rivalChanged_ = true;
+    rivalUnsaved_ = true;
 }
 
 void NodeTrainer::gameOver(const int8_t* board, int8_t you) { record(board, you, true); }
@@ -148,21 +148,25 @@ tttlink::NodeLink::Training NodeTrainer::training(uint16_t freeHeapKb) {
 void NodeTrainer::save(uint32_t nowMs) {
     neuroevo::ChampionMeta meta = {evo_.generations(), uint8_t(ctx_.phase), {0, 0, 0}};
     if (neuroevo::saveChampion(storage_, kChampionKey, kDataVersion, evo_.champion(), meta)) saves_++;
-    if (rival_.used) {
-        static RivalRecord r;
-        r.version = kRivalVersion;
-        r.size = sizeof(ttt::Rival);
-        r.rival = rival_;
-        r.checksum = fnv1a(&r.rival, sizeof r.rival);
-        storage_.write(kRivalKey, &r, sizeof r);
-    }
     lastSaveMs_ = nowMs;
     unsaved_ = false;
+}
+
+void NodeTrainer::saveRival() {
+    if (!rivalUnsaved_) return;
+    static RivalRecord r;   // about 1 KB: static, not on the stack
+    r.version = kRivalVersion;
+    r.size = sizeof(ttt::Rival);
+    r.rival = rival_;
+    r.checksum = fnv1a(&r.rival, sizeof r.rival);
+    if (storage_.write(kRivalKey, &r, sizeof r)) saves_++;
+    rivalUnsaved_ = false;
 }
 
 void NodeTrainer::reset() {
     storage_.clear();
     rival_.clear();
+    rivalUnsaved_ = false;
     useRival();
     ctx_.phase = 1;
     evo_.setGenerations(0);

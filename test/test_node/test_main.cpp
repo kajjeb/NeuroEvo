@@ -206,6 +206,80 @@ static void test_recorder_ignores_a_board_that_does_not_follow_on() {
     TEST_ASSERT_FALSE(r.seen(mine, 1, true, m));
 }
 
+// --- Learning the rival's habits (step 1e) ---
+
+// Plays games against a random player through pick() and gameOver(), as the
+// radio would deliver them.
+static void playRandomGames(NodeTrainer& t, int games, uint32_t seed) {
+    neuroevo::Rng rng(seed);
+    for (int g = 0; g < games; g++) {
+        int8_t b[9] = {0};
+        int8_t me = g % 2 == 0 ? 1 : -1, side = 1;
+        while (ttt::status(b) == ttt::kPlaying) {
+            int cell = side == me ? t.pick(b, me) : ttt::randomPickMove(b, rng);
+            b[cell] = side;
+            side = -side;
+        }
+        t.gameOver(b, me);
+    }
+}
+
+static void test_games_fill_the_rival_model() {
+    Fixture f;
+    f.t->begin();
+    TEST_ASSERT_EQUAL(0, f.t->rival().used);
+    TEST_ASSERT_EQUAL_UINT16(0, f.t->rivalScore());
+    playRandomGames(*f.t, 10, 4);
+    TEST_ASSERT_TRUE(f.t->rival().used > 5);
+    TEST_ASSERT_TRUE(f.t->rivalMovesSeen() >= 20);   // at least 2 opponent moves per game
+    TEST_ASSERT_TRUE(f.t->rivalScore() > 0);
+}
+
+static void test_the_rival_model_survives_a_reboot_and_reset_forgets_it() {
+    Fixture f;
+    f.t->begin();
+    playRandomGames(*f.t, 10, 5);
+    f.t->step(1);
+    f.t->save(2);
+    f.t->saveRival();
+    NodeTrainer* again = new NodeTrainer(f.storage, 6);
+    again->begin();
+    TEST_ASSERT_EQUAL(f.t->rival().used, again->rival().used);
+    TEST_ASSERT_EQUAL_MEMORY(&f.t->rival(), &again->rival(), sizeof(ttt::Rival));
+    again->reset();
+    TEST_ASSERT_EQUAL(0, again->rival().used);
+    delete again;
+    NodeTrainer* fresh = new NodeTrainer(f.storage, 7);
+    fresh->begin();
+    TEST_ASSERT_EQUAL(0, fresh->rival().used);
+    delete fresh;
+}
+
+static void test_a_damaged_rival_record_is_ignored() {
+    Fixture f;
+    f.t->begin();
+    playRandomGames(*f.t, 5, 6);
+    f.t->saveRival();
+    (*f.storage.raw(tttnode::kRivalKey))[20] ^= 0x5A;
+    NodeTrainer* again = new NodeTrainer(f.storage, 6);
+    again->begin();
+    TEST_ASSERT_EQUAL(0, again->rival().used);
+    delete again;
+}
+
+static void test_the_rival_model_is_saved_only_when_asked_and_changed() {
+    Fixture f;
+    f.t->begin();
+    uint32_t before = f.t->saves();
+    f.t->saveRival();   // nothing seen yet: no write
+    TEST_ASSERT_EQUAL_UINT32(before, f.t->saves());
+    playRandomGames(*f.t, 3, 7);
+    f.t->saveRival();
+    TEST_ASSERT_EQUAL_UINT32(before + 1, f.t->saves());
+    f.t->saveRival();   // unchanged since: no second write
+    TEST_ASSERT_EQUAL_UINT32(before + 1, f.t->saves());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
@@ -220,5 +294,9 @@ int main() {
     RUN_TEST(test_recorder_sees_the_first_move_when_the_node_plays_o);
     RUN_TEST(test_recorder_takes_the_winning_move_from_the_end_notice);
     RUN_TEST(test_recorder_ignores_a_board_that_does_not_follow_on);
+    RUN_TEST(test_games_fill_the_rival_model);
+    RUN_TEST(test_the_rival_model_survives_a_reboot_and_reset_forgets_it);
+    RUN_TEST(test_a_damaged_rival_record_is_ignored);
+    RUN_TEST(test_the_rival_model_is_saved_only_when_asked_and_changed);
     return UNITY_END();
 }

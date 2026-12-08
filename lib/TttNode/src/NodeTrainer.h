@@ -20,8 +20,8 @@ constexpr const char* kChampionKey = "champ";
 // The rival model (step 1e) has its own record and version.
 constexpr const char* kRivalKey = "rival";
 constexpr uint16_t kRivalVersion = 1;
-// Flash wears out with writes, so improvements are saved at most every 30 s.
-constexpr uint32_t kSaveMinIntervalMs = 30000;
+// Flash wears out with writes, so improvements are saved at most every 5 minutes.
+constexpr uint32_t kSaveMinIntervalMs = neuroevo::kAutoSaveMinIntervalMs;
 // Karl's choice (2026-12-07): nodes vary their play by sometimes taking their
 // second-best move. 20 percent is a first guess, changed over serial ("vary 30").
 constexpr uint8_t kDefaultVariety = 20;
@@ -71,7 +71,10 @@ public:
     // fitness evaluation).
     tttlink::NodeLink::Training training(uint16_t freeHeapKb);
 
-    void save(uint32_t nowMs);
+    void save(uint32_t nowMs);   // the champion only
+    // The rival model, about 1 KB. Call once per tournament (when it ends),
+    // not after every game, to spare the flash. Writes only if it changed.
+    void saveRival();
     void reset();   // forget the champion and the rival model: random networks, phase 1, nothing saved
 
     ttt::Evo& evo() { return evo_; }
@@ -96,6 +99,7 @@ private:
     ttt::Rival rival_;
     bool learn_ = true;
     bool rivalChanged_ = false;   // re-score the population before the next generation
+    bool rivalUnsaved_ = false;
     uint32_t rivalMoves_ = 0;
     uint16_t rivalScore_ = 0;
 

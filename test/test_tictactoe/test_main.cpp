@@ -205,6 +205,76 @@ static void test_ranked_moves_agree_with_the_picker() {
     }
 }
 
+// --- Rival model and score (step 1e) ---
+
+static void test_rival_counts_fade_and_make_room() {
+    static ttt::Rival r;
+    r.clear();
+    TEST_ASSERT_NULL(r.find(5));
+    r.add(5, 4);
+    r.add(5, 4);
+    r.add(5, 0);
+    const ttt::Rival::Slot* s = r.find(5);
+    TEST_ASSERT_NOT_NULL(s);
+    TEST_ASSERT_EQUAL(2, s->count[4]);
+    TEST_ASSERT_EQUAL(3, s->total());
+    // seen more than kFadeAbove times: the counts are halved, the habit stays
+    for (int i = 0; i < ttt::Rival::kFadeAbove; i++) r.add(5, 4);
+    TEST_ASSERT_TRUE(r.find(5)->total() <= ttt::Rival::kFadeAbove);
+    TEST_ASSERT_TRUE(r.find(5)->count[4] > r.find(5)->count[0]);
+    // full: the least-seen position makes room, the well-known one stays
+    for (int k = 0; k < ttt::Rival::kSlots; k++) r.add(100 + k, 1);
+    TEST_ASSERT_EQUAL(ttt::Rival::kSlots, r.used);
+    TEST_ASSERT_NOT_NULL(r.find(5));
+    TEST_ASSERT_NULL(r.find(100));
+}
+
+static void test_rival_score_with_an_empty_model_is_the_score_against_perfect_play() {
+    static ttt::Rival r;
+    r.clear();
+    ctx.rival = &r;
+    neuroevo::Rng rng(21);
+    ttt::Genome g;
+    for (int i = 0; i < 5; i++) {
+        ttt::randomInit(g, rng, &ctx);
+        int s = ttt::rivalScore(g, ctx);
+        TEST_ASSERT_TRUE(s >= 0 && s <= 500);   // a perfect player is never beaten
+    }
+    ctx.rival = nullptr;
+}
+
+// A rival that, as O, always answers a corner opening with the edge next to
+// it: a known losing mistake. The rival score joins the phase 2 fitness only
+// when a model is set, and training against it does not lower the score.
+static void test_rival_score_rewards_punishing_a_habit() {
+    static ttt::Rival r;
+    r.clear();
+    int8_t b[9] = {1, 0, 0, 0, 0, 0, 0, 0, 0};   // X in a corner, O (the rival) to move
+    for (int i = 0; i < 5; i++) r.add(ttt::boardCode(b), 1);   // ...answers with the edge next to it
+    ctx.rival = &r;
+    ctx.phase = 2;
+    neuroevo::Rng rng(3);
+    ttt::Genome g;
+    ttt::randomInit(g, rng, &ctx);
+    int32_t without = ttt::defenceScore(g, ctx) + ttt::randomScore(g, ctx);
+    TEST_ASSERT_EQUAL(without + ttt::rivalScore(g, ctx), ttt::fitness(g, &ctx));
+    ctx.rival = nullptr;   // no model: phase 2 fitness as before step 1e
+    TEST_ASSERT_EQUAL(without, ttt::fitness(g, &ctx));
+    ctx.phase = 1;
+
+    // A short run: an X that opens in a corner can now win, so the score should not fall.
+    ctx.rival = &r;
+    ctx.phase = 2;
+    neuroevo::Rng erng(9);
+    ttt::Evo evo(ttt::fitness, &ctx, erng, ttt::randomInit);
+    evo.init();
+    int before = ttt::rivalScore(evo.champion(), ctx);
+    for (int i = 0; i < 150; i++) evo.step();
+    TEST_ASSERT_TRUE(ttt::rivalScore(evo.champion(), ctx) >= before);
+    ctx.rival = nullptr;
+    ctx.phase = 1;
+}
+
 int main() {
     ttt::setup(ctx);
     UNITY_BEGIN();
@@ -220,5 +290,8 @@ int main() {
     RUN_TEST(test_fitness_counts_net_evaluations);
     RUN_TEST(test_two_contexts_give_the_same_run);
     RUN_TEST(test_ranked_moves_agree_with_the_picker);
+    RUN_TEST(test_rival_counts_fade_and_make_room);
+    RUN_TEST(test_rival_score_with_an_empty_model_is_the_score_against_perfect_play);
+    RUN_TEST(test_rival_score_rewards_punishing_a_habit);
     return UNITY_END();
 }

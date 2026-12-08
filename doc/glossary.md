@@ -116,6 +116,8 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | checksum, FNV-1a | A number computed from all the saved bytes. If it does not match on load, the record is damaged and refused. FNV-1a (Fowler-Noll-Vo) is the simple recipe used. |
 | `ChampionMeta` | The small extras saved with the champion: generation count and curriculum phase. "Meta" = data about the data. |
 | `detail` | A namespace for helper code that users of the library should not call directly. |
+| `kAutoSaveMinIntervalMs` | The shortest time between two automatic saves of an improving champion: 5 minutes, on every board. |
+| flash wear, erase cycle | Flash memory is erased in 4 KB sectors before it is written again, and each sector survives only so many erases (about 100,000 typical; we plan with 10,000). NVS spreads its writes over its pages, and saving less often does the rest. |
 
 ## Tic-Tac-Toe (lib/TicTacToe)
 
@@ -226,6 +228,11 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `NodeTrainer` | The node's own network and its training: the engine, the curriculum, saving the champion, and picking moves with it. |
 | train mode / play mode | Train: evolve between tournaments. Play: a tournament is on, so training pauses and the champion answers moves. The gateway switches them. |
 | variety, second choice | The share of moves (`vary`, in percent) a node plays as its network's second-ranked move instead of its best, so tournament games are not all the same. |
+| rival, rival model (`ttt::Rival`, `Rival.h`) | Step e. The opponent a node meets in tournaments, and the node's record of what that opponent played: for each position seen (up to `kSlots` = 128), how often it chose each cell. Counts are halved once a position has been seen more than `kFadeAbove` (12) times, so old games fade. |
+| `rivalScore` | 0..1000: the expected score of a network against the rival model, both sides averaged (like `randomScore`). Where the model has not seen a position, the rival plays perfectly, so only its real mistakes can be won from. Added to the phase 2 fitness when learning is on. |
+| `GameRecorder`, `OpponentMove` | Works out the opponent's moves from the boards the gateway sends (one new opponent piece between the node's last move and the next board). `OpponentMove` = the board the opponent saw and the cell it chose. |
+| `learn on` / `learn off` | Serial switch: train against the rival model or not. Moves are recorded either way. Off on one node gives a fair comparison. |
+| `GameOverFn` | NodeLink's optional callback with the final board from the end-of-game notice, so the node also sees the move that ended the game. |
 | `tick` (engine) | The engine's call between two fitness evaluations. The node uses it to answer the radio while a generation runs. Not the gateway's TICK. |
 
 ## Gateway sound (lib/GatewaySound, src/gateway/Sound.h)

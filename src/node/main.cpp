@@ -1,4 +1,4 @@
-// Player node firmware, step c (with the ESP-NOW link of step d), for the
+// Player node firmware, steps c, d and e, for the
 // ESP32-S3 SuperMini. Each node trains its own network with the NeuroEvo
 // engine (lib/TttNode, same curriculum as the Cardputer trainer) and plays
 // for it when the gateway runs a tournament. Weights never leave the board:
@@ -10,14 +10,21 @@
 // Move requests are answered in either mode, between two fitness
 // evaluations (every few ms), so a node never makes the gateway wait.
 //
+// Step e: the node works out its opponent's moves from the boards it is sent
+// and keeps them in a rival model. Back in training, phase 2 also scores the
+// networks against that model, so the node learns to punish the rival's
+// habits. The model is saved once per tournament, when it ends.
+//
 // Serial (115200), type a command and press Enter:
 //   s            status            save    save the champion now
 //   name Vegeta  set the player name (kept in flash; 11 letters at most)
 //   vary 20      percent of moves played as the second choice (0 = always the best), kept in flash
+//   learn off    stop (or "learn on": start) training against the rival model, kept in flash;
+//                off on one node gives a fair comparison. Moves are recorded either way.
 //   reset        twice within 5 s: forget the champion and start over
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.5.0"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -31,7 +38,7 @@
 // NVS (flash key-value) namespaces. The champion has its own, because
 // reset clears the whole namespace and must keep the name and channel.
 static const char* kChampNamespace = "ttt_node";
-static const char* kLinkNamespace = "ttt_link";   // keys: "name", "ch" (last channel that worked), "vary"
+static const char* kLinkNamespace = "ttt_link";   // keys: "name", "ch" (last channel that worked), "vary", "learn"
 static const uint32_t kLogEveryMs = 10000;
 
 static neuroevo::PreferencesStorage storage(kChampNamespace);
@@ -42,6 +49,7 @@ static char name[12];
 static uint8_t channel = 1;
 
 static int pick(const int8_t* board, int8_t you, void*) { return trainer->pick(board, you); }
+static void gameOver(const int8_t* board, int8_t you, tttlink::Game, void*) { trainer->gameOver(board, you); }
 
 static uint16_t freeHeapKb() { return uint16_t(ESP.getFreeHeap() >> 10); }
 
@@ -57,6 +65,7 @@ static void loadLinkSettings() {
     uint8_t ch = p.getUChar("ch", 1);
     channel = ch >= 1 && ch <= 13 ? ch : 1;
     trainer->setVariety(p.getUChar("vary", tttnode::kDefaultVariety));
+    trainer->setLearning(p.getUChar("learn", 1) != 0);
     p.end();
 }
 
@@ -93,6 +102,12 @@ static void reportChanges() {
         lastMode = nodeLink->mode();
         Serial.printf("[link] mode %s\n", lastMode == tttlink::Mode::Play ? "play: tournament on, training paused"
                                                                           : "train: tournament over, training");
+        if (lastMode == tttlink::Mode::Train) {
+            trainer->saveRival();   // once per tournament, to spare the flash
+            Serial.printf("[rival] %u positions known, %lu rival moves seen since boot, champion scores %.1f%% against it (learning %s)\n",
+                          trainer->rival().used, (unsigned long)trainer->rivalMovesSeen(), trainer->rivalScore() / 10.0,
+                          trainer->learning() ? "on" : "off");
+        }
     }
     if (nodeLink->gamesSeen() != lastGames) {
         lastGames = nodeLink->gamesSeen();
@@ -134,6 +149,9 @@ static void printStatus() {
                   (unsigned long)t.generation, t.phase, t.defence / 100.0, t.randomScore / 10.0,
                   trainer->unsaved() ? "unsaved" : "saved", nodeLink->movesPlayed(),
                   (unsigned long)trainer->secondChoices(), trainer->variety());
+    Serial.printf("[node] rival: learning %s, %u positions known, champion scores %.1f%% against it; flash writes since boot %lu\n",
+                  trainer->learning() ? "on" : "off", trainer->rival().used, trainer->rivalScore() / 10.0,
+                  (unsigned long)trainer->saves());
 }
 
 static void runCommand(char* line) {
@@ -142,7 +160,8 @@ static void runCommand(char* line) {
         printStatus();
     } else if (strcmp(line, "save") == 0) {
         trainer->save(millis());
-        Serial.println("[node] champion saved");
+        trainer->saveRival();
+        Serial.println("[node] champion and rival model saved");
     } else if (strncmp(line, "name ", 5) == 0 && line[5]) {
         strncpy(name, line + 5, sizeof name - 1);
         name[sizeof name - 1] = 0;
@@ -154,17 +173,21 @@ static void runCommand(char* line) {
         trainer->setVariety(uint8_t(pct < 0 ? 0 : pct > 100 ? 100 : pct));
         saveLinkSetting("vary", nullptr, trainer->variety());
         Serial.printf("[node] %u%% of moves will be the second choice\n", trainer->variety());
+    } else if (strcmp(line, "learn on") == 0 || strcmp(line, "learn off") == 0) {
+        trainer->setLearning(line[7] == 'n');
+        saveLinkSetting("learn", nullptr, trainer->learning() ? 1 : 0);
+        Serial.printf("[node] learning the rival's habits: %s\n", trainer->learning() ? "on" : "off");
     } else if (strcmp(line, "reset") == 0) {
         if (resetArmedMs && millis() - resetArmedMs < 5000) {
             trainer->reset();
             resetArmedMs = 0;
-            Serial.println("[node] champion forgotten, training from scratch");
+            Serial.println("[node] champion and rival model forgotten, training from scratch");
         } else {
             resetArmedMs = millis();
             Serial.println("[node] type reset again within 5 s to forget the champion");
         }
     } else if (line[0]) {
-        Serial.println("[node] commands: s, save, name <name>, vary <percent>, reset");
+        Serial.println("[node] commands: s, save, name <name>, vary <percent>, learn on|off, reset");
     }
 }
 
@@ -202,6 +225,7 @@ void setup() {
     loadLinkSettings();   // after WiFi starts: the default name uses the MAC
     radio.setChannel(channel);
     nodeLink = new tttlink::NodeLink(radio, name, pick, nullptr, uint16_t(esp_random()));
+    nodeLink->setGameOver(gameOver);
     Serial.printf("[boot] %s, heap free %u KB; searching for the gateway from channel %u\n", name, freeHeapKb(),
                   channel);
     printStatus();

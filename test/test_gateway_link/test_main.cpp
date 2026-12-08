@@ -4,8 +4,10 @@
 #include <initializer_list>
 
 #include <Gateway.h>
+#include <MemoryStorage.h>
 #include <TicTacToe.h>
 #include <TttLink.h>
+#include <TttNode.h>
 #include <unity.h>
 
 using namespace tttlink;
@@ -448,6 +450,34 @@ static void test_status_reports_come_on_a_timer_while_training() {
     TEST_ASSERT_TRUE(w.gw->node(0).last.uptimeS >= seen + kStatusEveryMs / 1000);
 }
 
+// Step 1e: a node that records its rival over the real protocol sees every
+// one of the opponent's moves (move requests plus the end-of-game notices).
+static int trainerPick(const int8_t* board, int8_t you, void* ctx) {
+    return ((tttnode::NodeTrainer*)ctx)->pick(board, you);
+}
+static void trainerGameOver(const int8_t* board, int8_t you, tttlink::Game, void* ctx) {
+    ((tttnode::NodeTrainer*)ctx)->gameOver(board, you);
+}
+
+static void test_a_node_sees_every_opponent_move() {
+    static neuroevo::MemoryStorage storage;
+    static tttnode::NodeTrainer* trainer = nullptr;
+    if (!trainer) {
+        trainer = new tttnode::NodeTrainer(storage, 11);
+        trainer->begin();
+    }
+    World w(manual(10));
+    delete w.a;
+    w.a = new NodeLink(w.radioA, "Learner", trainerPick, trainer, 100);
+    w.a->setGameOver(trainerGameOver);
+    w.run(50);
+    TEST_ASSERT_TRUE(w.gw->startTournament(w.now));
+    TEST_ASSERT_TRUE(w.runUntil(idleAfterOne, 60000));
+    TEST_ASSERT_EQUAL(10, w.rec.games);
+    TEST_ASSERT_EQUAL_UINT32(w.b->movesPlayed(), trainer->rivalMovesSeen());
+    TEST_ASSERT_TRUE(trainer->rival().used > 0);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_nodes_find_the_gateway_by_broadcast);
@@ -467,5 +497,6 @@ int main() {
     RUN_TEST(test_a_rebooted_node_keeps_its_slot);
     RUN_TEST(test_a_network_player_never_forfeits);
     RUN_TEST(test_status_reports_come_on_a_timer_while_training);
+    RUN_TEST(test_a_node_sees_every_opponent_move);
     return UNITY_END();
 }
