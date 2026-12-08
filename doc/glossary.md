@@ -228,6 +228,30 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | variety, second choice | The share of moves (`vary`, in percent) a node plays as its network's second-ranked move instead of its best, so tournament games are not all the same. |
 | `tick` (engine) | The engine's call between two fitness evaluations. The node uses it to answer the radio while a generation runs. Not the gateway's TICK. |
 
+## Gateway sound (lib/GatewaySound, src/gateway/Sound.h)
+
+| Name | Meaning |
+|---|---|
+| `gwsound` | Family name (namespace) for the gateway sound code: gateway sound. |
+| I2S | "I-squared-S": a 3-wire digital audio link built into the ESP32. The amplifier board turns it into speaker current. |
+| BCLK, LRC (WS), DIN/DOUT | The I2S wires: bit clock; left/right clock (also called WS, word select), which says which ear the sample is for; the sample data. |
+| MAX98357A | A small I2S amplifier chip (and the breakout board built on it) that drives a speaker directly. |
+| WAV | A sound file: a short header, then the samples, uncompressed. |
+| PCM | Pulse-code modulation: the plain list of samples in a WAV file, no compression. |
+| sample, sample rate | One number giving the speaker position at one moment; how many per second (16000 = 16 kHz, enough for speech). |
+| frame | One sample per channel at the same moment (two numbers in stereo, one in mono). |
+| chunk (WAV) | A labelled block in a WAV file: `fmt ` says how the sound is stored, `data` holds the samples. |
+| little-endian | A number stored lowest byte first, as in WAV files and on the ESP32. |
+| `Clip` | Which announcement to play (`Arrival` for now). |
+| `Speaker` | The interface a real speaker fills in: `start()` a clip, say whether it is `busy()`. |
+| `Announcer` | Queues clips and starts the next one when the speaker is free. |
+| `GW_SOUND`, `GW_VOLUME` | Build settings: which speaker (0 none, 1 I2S amp, 2 Cardputer), and loudness 0..256. |
+| embed_files | PlatformIO setting that builds a file (the WAV) into the firmware itself. |
+| task (FreeRTOS) | A second little program running beside `loop()`. The sound task copies samples to the amplifier. |
+| DMA | Direct memory access: hardware that reads buffers on its own, so the CPU does not feed every sample. |
+| M5Unified | M5Stack's official library for their boards (MIT); plays the Cardputer's speaker. |
+| ES8311 | The sound chip in front of the Cardputer ADV's speaker; M5Unified sets it up. |
+
 ## Tests (test/)
 
 | Name | Meaning |

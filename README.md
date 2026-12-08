@@ -35,13 +35,15 @@ NeuroEvo/               repository root
   lib/TttNode/src/      player node: trains its own network, saves the champion, picks moves (hardware-free)
   lib/GatewayUi/src/    gateway screen: referee state, board layout and drawing, touch mapping (hardware-free)
   lib/EspNowRadio/src/  the radio interface over ESP-NOW (ESP32 only)
-  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md, player-node.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
+  lib/GatewaySound/src/ gateway voice clips: WAV reader and clip queue (hardware-free)
+  data/sounds/          voice clips built into the gateway firmware
+  doc/                  specs (espnow-protocol.md, gateway-display.md, gateway-espnow.md, player-node.md, gateway-sound.md), ideas-from-related-repos.md, microcontroland-notes.md, steam-deck-setup.md (building on the Steam Deck), repo-move.md (re-cloning after the move out of Tic-tac-toe)
   src/cardputer_ttt/    Cardputer trainer firmware on the library
   src/gateway/          N16R8 gateway firmware (one firmware per board type)
   src/node/             SuperMini player node firmware
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
-  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_node
+  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_node, test_gateway_sound
   test/mocks/           PC stand-ins for Arduino (incl. ESP, Serial), M5Cardputer and Preferences
   reference/
     TicTacToe_ANN_M5StackV3_learning.ino    the working Cardputer sketch
@@ -52,7 +54,7 @@ NeuroEvo/               repository root
 ### Step 0: engine (done)
 - [x] Cardputer sketch trains to about 4-10 percent loss against a perfect player and about 87-93 percent expected score against random (simulated; about 1.4 generations/s on the device).
 - [x] Engine extracted into `lib/NeuroEvo/` (Tic-Tac-Toe rules and fitness in `lib/TicTacToe/`).
-- [x] Native tests pass on the PC: 79 in all after step 1c (engine 17, Tic-Tac-Toe 12, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 17, player node 8).
+- [x] Native tests pass on the PC: 88 in all after the step f arrival sound (engine 17, Tic-Tac-Toe 12, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 17, player node 8, gateway sound 9).
 - [x] `src/cardputer_ttt/` is bit-identical to the sketch for a given seed.
 - [x] Runs on the Cardputer at about 7.4 generations/s in phase 1 (defence) and about 2.5 in phase 2 (the sketch did about 1.4). Screen layout correct with `DISPLAY_ROTATION` 0. Keys: W train/watch, B benchmark, S save, R R reset.
 - [x] Champion saved to NVS (namespace `ttt_v4`) at most every 30 s after an improvement and at once on the phase change; a v3 sketch champion is imported on first boot.
@@ -70,6 +72,7 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [x] c. Two SuperMini player nodes running the NeuroEvo library (`lib/TttNode/`, `src/node/`, `doc/player-node.md`): each node trains its own network with the same curriculum as the Cardputer trainer, saves its champion in flash and plays it in tournaments. Checked on the boards 2026-12-07: both nodes reached phase 2 at about 2.5 generations/s on one core, 175 KB heap free.
 - [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ.
 - [ ] e. Nodes keep learning between games.
+- [ ] f. Arrival announcement written (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Placeholder clip until Karl's recording; not yet checked on the board.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a BobNet journal entry). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
 - [ ] g. "Intranet café" results site: free backend (Render, Railway or Supabase) plus a GitHub Pages front end. Idea: the gateway commits each issue straight to GitHub Pages (as microcontroland does), which may make the backend unnecessary.
 

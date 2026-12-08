@@ -412,6 +412,7 @@ static void test_a_rebooted_node_keeps_its_slot() {
     TEST_ASSERT_TRUE(w.a->connected());
     TEST_ASSERT_EQUAL(2, w.gw->nodeCount());
     TEST_ASSERT_EQUAL_STRING("Vegeta2", w.gw->node(slotA).name);
+    TEST_ASSERT_EQUAL(2, w.rec.joined);   // not a new arrival: the gateway does not announce it again
 }
 
 // A node that picks with a network, as the real node does (untrained here:
