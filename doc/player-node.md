@@ -4,7 +4,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 
 ## How it works
 
-- **Training** (`lib/TttNode/NodeTrainer`): the same engine and two-phase curriculum as the Cardputer trainer: defence against perfect play first, then the score against a random player is added. The champion is saved in flash (NVS namespace `ttt_node`, data version 4) at most every 5 minutes after an improvement (to spare the flash), and at once on the phase change. A rebooted node resumes where it was. Stall-breaker A (bigger mutation steps after 10000 generations without improvement) is on, as in the Cardputer trainer.
+- **Training** (`lib/TttNode/NodeTrainer`): the same engine and two-phase curriculum as the Cardputer trainer: defence against perfect play first, then the score against a random player is added. The champion is saved in flash (NVS namespace `ttt_node`, data version 4) at most every 15 minutes after an improvement (to spare the flash), and at once on the phase change. A rebooted node resumes where it was. Stall-breaker A (bigger mutation steps after 10000 generations without improvement) is on, as in the Cardputer trainer.
 - **Link** (`lib/TttLink/NodeLink`, written in step b): at boot the node broadcasts its status, trying channels 1 to 13 until the gateway answers, and remembers the channel that worked. It reports status every 30 s while training.
 - **Playing**: the gateway's ModeCommand(play) pauses training; each move request is answered with the champion's move. Taken cells are never picked. ModeCommand(train) resumes training and carries the tournament result.
 - **Varied play** (Karl's choice, 2026-12-07): a fixed network plays the same move in the same position, so a tournament between two trained nodes repeated the same two games 20 times. Now each move is, with a set chance (20 percent by default, `vary` on serial), the champion's second-ranked move instead of its best. Games differ, at the cost of a slightly weaker player; `vary 0` turns it off.
@@ -16,8 +16,23 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 - **One core** for training in this version. The Cardputer trainer runs about twice as fast on two cores; the node can do the same once the link is proven on the boards (the second core also runs the WiFi task, so it needs measuring).
 - **Names**: `Node-` plus the last 4 hex digits of the MAC until set over serial (`name Vegeta`), kept in flash. Names are 11 letters at most (the message has 12 bytes).
 - **Fresh networks**: a new node starts untrained, so the first tournaments are close to random play. Phase 1 took a few minutes on the Cardputer.
-- **Flash wear**: automatic champion saves at most every 5 minutes, the rival model once per tournament; `s` shows the flash writes since boot.
+- **Flash wear**: automatic champion saves at most every 15 minutes, the rival model once per tournament; `s` shows the flash writes since boot.
 - **Rival model size**: 128 positions (two trained nodes showed about 100 in 900 simulated games); when full, the least-seen position makes room.
+
+## PC simulation of step e (`src/rival_sim`, 2026-12-08)
+
+Two nodes start from PC-trained phase 2 champions (`stall_bench make`), both with `vary 20`. They play a tournament, then each trains 6750 generations (45 minutes at 2.5 generations/s, as on the SuperMini), six times. Node A learns its rival's habits, node B never does. The same run with learning off on A is the control. Tournaments 2 to 6 counted (A's view):
+
+| Games per tournament | Pair | A learns | A wins | A losses | Net | Control net |
+|---|---|---|---|---|---|---|
+| 20 | 11 vs 22 | yes | 40 | 26 | +14 | -1 |
+| 100 | 11 vs 22 | yes | 188 | 178 | +10 | -3 |
+| 900 | 11 vs 22 | yes | 1732 | 1451 | +281 | -113 |
+| 900 | 33 vs 44 | yes | 1385 | 1496 | -111 | +29 |
+
+- **Games per tournament**: 20 games cannot show anything; one tournament swings by about plus or minus 4 wins on luck alone. Around 900 games, a tournament's result is good to about plus or minus 25, so a few percent becomes visible. The model also fills: about 100 different rival positions in 900 games, so the model holds 128.
+- **Does learning pay?** Not reliably yet. One pair gained about 4 points of win rate, the other lost about 2. Both are bigger than luck. The likely cause: with `vary 20`, most games are decided by a node's own second-choice moves, and the fitness never sees those moves (it scores the best move only).
+- Run it: `pio run -e rival_sim`, then `.pio/build/rival_sim/program 900 1 6 6750 11 22 c11.txt c22.txt` (see the top of `src/rival_sim/main.cpp`).
 
 ## Serial commands (115200, type and press Enter)
 

@@ -116,7 +116,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | checksum, FNV-1a | A number computed from all the saved bytes. If it does not match on load, the record is damaged and refused. FNV-1a (Fowler-Noll-Vo) is the simple recipe used. |
 | `ChampionMeta` | The small extras saved with the champion: generation count and curriculum phase. "Meta" = data about the data. |
 | `detail` | A namespace for helper code that users of the library should not call directly. |
-| `kAutoSaveMinIntervalMs` | The shortest time between two automatic saves of an improving champion: 5 minutes, on every board. |
+| `kAutoSaveMinIntervalMs` | The shortest time between two automatic saves of an improving champion: 15 minutes (Karl's choice), on every board. |
 | flash wear, erase cycle | Flash memory is erased in 4 KB sectors before it is written again, and each sector survives only so many erases (about 100,000 typical; we plan with 10,000). NVS spreads its writes over its pages, and saving less often does the rest. |
 
 ## Tic-Tac-Toe (lib/TicTacToe)

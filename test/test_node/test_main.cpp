@@ -26,7 +26,7 @@ static void test_a_new_node_starts_from_scratch() {
     TEST_ASSERT_EQUAL_UINT32(0, f.t->generations());
 }
 
-static void test_training_improves_and_saves_at_most_every_30_s() {
+static void test_training_improves_and_autosaves_at_most_every_interval() {
     Fixture f;
     f.t->begin();
     int32_t before = f.t->champion().fitness;
@@ -36,7 +36,7 @@ static void test_training_improves_and_saves_at_most_every_30_s() {
     TEST_ASSERT_EQUAL_UINT32(30, f.t->generations());
     TEST_ASSERT_EQUAL_UINT32(0, f.t->saves());
     TEST_ASSERT_TRUE(f.t->unsaved());
-    // keep stepping past 30 s until an improvement comes, which saves it
+    // keep stepping past the save interval until an improvement comes, which saves it
     for (int i = 0; i < 200 && f.t->unsaved(); i++) f.t->step(now += tttnode::kSaveMinIntervalMs);
     TEST_ASSERT_EQUAL_UINT32(1, f.t->saves());
 }
@@ -283,7 +283,7 @@ static void test_the_rival_model_is_saved_only_when_asked_and_changed() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
-    RUN_TEST(test_training_improves_and_saves_at_most_every_30_s);
+    RUN_TEST(test_training_improves_and_autosaves_at_most_every_interval);
     RUN_TEST(test_a_rebooted_node_resumes_its_champion);
     RUN_TEST(test_reset_forgets_the_champion);
     RUN_TEST(test_picks_are_always_empty_cells);

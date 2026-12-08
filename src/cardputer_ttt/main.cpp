@@ -61,7 +61,7 @@ static const char* kModeKey = "smode";      // stall mode, one byte: 0 off, 1 A,
 // and B act from its first generation.
 static const uint32_t kStallSnapshotGens = 10000;
 
-// At most one automatic flash write per 5 minutes, to spare the flash (see Persistence.h).
+// At most one automatic flash write per 15 minutes, to spare the flash (see Persistence.h).
 static const uint32_t kSaveMinIntervalMs = neuroevo::kAutoSaveMinIntervalMs;
 static const uint32_t kPanelRefreshMs = 500;   // training screen redraw
 static const uint32_t kWatchMoveMs = 450;      // pause between moves in WATCH mode

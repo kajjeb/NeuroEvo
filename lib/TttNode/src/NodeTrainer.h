@@ -20,7 +20,7 @@ constexpr const char* kChampionKey = "champ";
 // The rival model (step 1e) has its own record and version.
 constexpr const char* kRivalKey = "rival";
 constexpr uint16_t kRivalVersion = 1;
-// Flash wears out with writes, so improvements are saved at most every 5 minutes.
+// Flash wears out with writes, so improvements are saved at most every 15 minutes.
 constexpr uint32_t kSaveMinIntervalMs = neuroevo::kAutoSaveMinIntervalMs;
 // Karl's choice (2026-12-07): nodes vary their play by sometimes taking their
 // second-best move. 20 percent is a first guess, changed over serial ("vary 30").
