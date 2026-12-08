@@ -118,14 +118,14 @@ It could match the retro gateway screen of step 1f so both feel like the same wo
 
 ## Questions for Karl
 - ~~Which option?~~ Decided 2026-12-08: A, GitHub only.
-- Site repo name: depends on how Project 2's BobNet site sits next to this one (see "Project 1 site, then Project 2" below).
+- Site layout decided 2026-12-08: two repos, two sites. Café repo name still to pick (for example `neuroevo-cafe`).
 - ~~Languages?~~ Decided 2026-12-08: both official languages. Build in English first, add French as we go.
 - ~~Interviews?~~ Decided 2026-12-08: sentence bank on the gateway, results and mood pick the lines.
 - ~~Upload how often?~~ Decided 2026-12-08: after every tournament. Project 2 may need another pace (ship travel time between stars).
 
 ## Project 1 site, then Project 2
 GitHub Pages gives each account one "user site" (`kajjeb.github.io`) but any number of "project sites", one per repo (`kajjeb.github.io/<repo>`). So the BobNet site never needs the café site removed.
-- **Two repos, two sites (recommended).** For example `neuroevo-cafe` for Project 1 and `bobnet` for Project 2. When Project 1 stops, archive its repo: GitHub keeps the site online, read-only, as a permanent record. Each gateway gets a token for its own repo only. The BobNet site can build on bobiverse-map (CC BY-SA 4.0) without that licence touching the café.
+- **Two repos, two sites (chosen by Karl, 2026-12-08).** For example `neuroevo-cafe` for Project 1 and `bobnet` for Project 2. When Project 1 stops, archive its repo: GitHub keeps the site online, read-only, as a permanent record. Each gateway gets a token for its own repo only. The BobNet site can build on bobiverse-map (CC BY-SA 4.0) without that licence touching the café.
 - **One repo with sections** (`/cafe/` and `/bobnet/`): one look and one address, but one token writes both, the CC BY-SA licence would have to be kept apart by folder, and the café files stay mixed in with live work.
 - **Optional later:** a small front page at `kajjeb.github.io` linking both sites (and the NeuroEvo repo).
 - Data licence: MIT covers code. For the data files, a "free to reuse with credit" licence such as CC BY 4.0 is common; or keep it simply under MIT.
