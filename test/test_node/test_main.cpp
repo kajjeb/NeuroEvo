@@ -1,5 +1,8 @@
 // Player node trainer tests: training, saving and resuming the champion,
 // move picking and status scores. No radio, no flash (in-memory storage).
+#include <stdio.h>
+#include <string.h>
+
 #include <MemoryStorage.h>
 #include <TttNode.h>
 #include <unity.h>
@@ -24,7 +27,7 @@ static void test_a_new_node_starts_from_scratch() {
     TEST_ASSERT_EQUAL_UINT32(0, f.t->generations());
 }
 
-static void test_training_improves_and_saves_at_most_every_30_s() {
+static void test_training_improves_and_autosaves_at_most_every_interval() {
     Fixture f;
     f.t->begin();
     int32_t before = f.t->champion().fitness;
@@ -34,7 +37,7 @@ static void test_training_improves_and_saves_at_most_every_30_s() {
     TEST_ASSERT_EQUAL_UINT32(30, f.t->generations());
     TEST_ASSERT_EQUAL_UINT32(0, f.t->saves());
     TEST_ASSERT_TRUE(f.t->unsaved());
-    // keep stepping past 30 s until an improvement comes, which saves it
+    // keep stepping past the save interval until an improvement comes, which saves it
     for (int i = 0; i < 200 && f.t->unsaved(); i++) f.t->step(now += tttnode::kSaveMinIntervalMs);
     TEST_ASSERT_EQUAL_UINT32(1, f.t->saves());
 }
@@ -139,15 +142,209 @@ static void test_variety_sets_the_share_of_second_choices() {
     TEST_ASSERT_INT_WITHIN(120, 2000 * tttnode::kDefaultVariety / 100, seconds);   // 20% of 2000 = 400
 }
 
+// --- GameRecorder: the opponent's moves, worked out from the boards sent ---
+
+static void test_recorder_finds_each_opponent_move_when_the_node_plays_x() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    TEST_ASSERT_FALSE(r.seen(b, 1, false, m));   // empty board: nothing played yet
+    b[4] = 1;
+    r.played(b, 4, 1);
+    b[0] = -1;                                   // opponent takes a corner
+    TEST_ASSERT_TRUE(r.seen(b, 1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(0, m.cell);
+    TEST_ASSERT_EQUAL_INT8(1, m.before[4]);
+    TEST_ASSERT_EQUAL_INT8(0, m.before[0]);
+}
+
+static void test_recorder_sees_the_first_move_when_the_node_plays_o() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    b[8] = 1;
+    TEST_ASSERT_TRUE(r.seen(b, -1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(8, m.cell);
+    for (int i = 0; i < 9; i++) TEST_ASSERT_EQUAL_INT8(0, m.before[i]);
+}
+
+static void test_recorder_takes_the_winning_move_from_the_end_notice() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {1, 1, 0, -1, -1, 0, 0, 0, 0};   // node is O, X to move and wins at 2
+    r.played(b, 5, -1);                             // node blocks... the wrong row
+    b[5] = -1;
+    int8_t end[9];
+    memcpy(end, b, 9);
+    end[2] = 1;
+    TEST_ASSERT_TRUE(r.seen(end, -1, true, m));
+    TEST_ASSERT_EQUAL_UINT8(2, m.cell);
+    TEST_ASSERT_EQUAL_INT8(-1, m.before[5]);
+    // the next game starts afresh, even with the same side
+    int8_t fresh[9] = {0, 0, 0, 0, 1, 0, 0, 0, 0};
+    TEST_ASSERT_TRUE(r.seen(fresh, -1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(4, m.cell);
+}
+
+static void test_recorder_ignores_a_board_that_does_not_follow_on() {
+    tttnode::GameRecorder r;
+    tttnode::OpponentMove m;
+    int8_t b[9] = {0};
+    b[4] = 1;
+    r.played(b, 4, 1);
+    int8_t jump[9] = {1, 0, 0, 0, 1, 0, -1, -1, 0};   // two opponent moves: one board was missed
+    jump[0] = 1;
+    TEST_ASSERT_FALSE(r.seen(jump, 1, false, m));
+    // ...but it follows on from the board it just saw
+    jump[8] = -1;
+    TEST_ASSERT_TRUE(r.seen(jump, 1, false, m));
+    TEST_ASSERT_EQUAL_UINT8(8, m.cell);
+    // the node's own end-of-game notice after its own winning move: no opponent move
+    int8_t mine[9];
+    memcpy(mine, jump, 9);
+    r.played(mine, 2, 1);
+    mine[2] = 1;
+    TEST_ASSERT_FALSE(r.seen(mine, 1, true, m));
+}
+
+// --- Learning the rival's habits (step 1e) ---
+
+// Plays games against a random player through pick() and gameOver(), as the
+// radio would deliver them.
+static void playRandomGames(NodeTrainer& t, int games, uint32_t seed) {
+    neuroevo::Rng rng(seed);
+    for (int g = 0; g < games; g++) {
+        int8_t b[9] = {0};
+        int8_t me = g % 2 == 0 ? 1 : -1, side = 1;
+        while (ttt::status(b) == ttt::kPlaying) {
+            int cell = side == me ? t.pick(b, me) : ttt::randomPickMove(b, rng);
+            b[cell] = side;
+            side = -side;
+        }
+        t.gameOver(b, me);
+    }
+}
+
+static void test_games_fill_the_rival_model() {
+    Fixture f;
+    f.t->begin();
+    TEST_ASSERT_EQUAL(0, f.t->rival().used);
+    TEST_ASSERT_EQUAL_UINT16(0, f.t->rivalScore());
+    playRandomGames(*f.t, 10, 4);
+    TEST_ASSERT_TRUE(f.t->rival().used > 5);
+    TEST_ASSERT_TRUE(f.t->rivalMovesSeen() >= 20);   // at least 2 opponent moves per game
+    TEST_ASSERT_TRUE(f.t->rivalScore() > 0);
+}
+
+static void test_the_rival_model_survives_a_reboot_and_reset_forgets_it() {
+    Fixture f;
+    f.t->begin();
+    playRandomGames(*f.t, 10, 5);
+    f.t->step(1);
+    f.t->save(2);
+    f.t->saveRival();
+    NodeTrainer* again = new NodeTrainer(f.storage, 6);
+    again->begin();
+    TEST_ASSERT_EQUAL(f.t->rival().used, again->rival().used);
+    TEST_ASSERT_EQUAL_MEMORY(&f.t->rival(), &again->rival(), sizeof(ttt::Rival));
+    again->reset();
+    TEST_ASSERT_EQUAL(0, again->rival().used);
+    delete again;
+    NodeTrainer* fresh = new NodeTrainer(f.storage, 7);
+    fresh->begin();
+    TEST_ASSERT_EQUAL(0, fresh->rival().used);
+    delete fresh;
+}
+
+static void test_a_damaged_rival_record_is_ignored() {
+    Fixture f;
+    f.t->begin();
+    playRandomGames(*f.t, 5, 6);
+    f.t->saveRival();
+    (*f.storage.raw(tttnode::kRivalKey))[20] ^= 0x5A;
+    NodeTrainer* again = new NodeTrainer(f.storage, 6);
+    again->begin();
+    TEST_ASSERT_EQUAL(0, again->rival().used);
+    delete again;
+}
+
+static void test_the_rival_model_is_saved_only_when_asked_and_changed() {
+    Fixture f;
+    f.t->begin();
+    uint32_t before = f.t->saves();
+    f.t->saveRival();   // nothing seen yet: no write
+    TEST_ASSERT_EQUAL_UINT32(before, f.t->saves());
+    playRandomGames(*f.t, 3, 7);
+    f.t->saveRival();
+    TEST_ASSERT_EQUAL_UINT32(before + 1, f.t->saves());
+    f.t->saveRival();   // unchanged since: no second write
+    TEST_ASSERT_EQUAL_UINT32(before + 1, f.t->saves());
+}
+
+// Scoring as the node plays (ttt::Context::vary): the exact scores match
+// games actually played through pick() with the same variety.
+static void test_scores_as_played_match_sampled_games() {
+    Fixture f;
+    f.t->begin();
+    for (int i = 0; i < 40; i++) f.t->step(i);   // a partly trained net
+    f.t->setVariety(30);
+    static ttt::Context c;
+    ttt::setup(c);
+    c.vary = 30;
+    int defence = ttt::defenceScore(f.t->champion(), c), attack = ttt::randomScore(f.t->champion(), c);
+    c.vary = 0;
+    int bestOnly = ttt::defenceScore(f.t->champion(), c);
+
+    neuroevo::Rng rng(12);
+    const int games = 20000;   // per side
+    long lost = 0, points = 0;
+    for (int side = 0; side < 2; side++) {
+        int8_t me = side == 0 ? 1 : -1;
+        for (int i = 0; i < games; i++) {
+            for (int opp = 0; opp < 2; opp++) {   // 0 perfect, 1 random
+                int8_t b[9] = {0};
+                int8_t turn = 1;
+                while (ttt::status(b) == ttt::kPlaying) {
+                    int cell = turn == me ? f.t->pick(b, me)
+                                          : opp == 0 ? ttt::perfectPickMove(c, b, turn, rng) : ttt::randomPickMove(b, rng);
+                    b[cell] = turn;
+                    turn = -turn;
+                }
+                ttt::Status st = ttt::status(b);
+                int result = st == ttt::kDraw ? 0 : ((st == ttt::kXWins) == (me == 1) ? 1 : -1);
+                if (opp == 0) lost += result < 0;
+                else points += 500 + 500 * result;
+            }
+        }
+    }
+    int sampledDefence = ttt::kDefenceScale - (int)(lost * ttt::kDefenceScale / (2 * games));
+    int sampledAttack = (int)(points / (2 * games));
+    char msg[120];
+    snprintf(msg, sizeof msg, "defence exact %d sampled %d (best moves only %d), attack exact %d sampled %d", defence,
+             sampledDefence, bestOnly, attack, sampledAttack);
+    TEST_MESSAGE(msg);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(150, defence, sampledDefence, msg);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(15, attack, sampledAttack, msg);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
-    RUN_TEST(test_training_improves_and_saves_at_most_every_30_s);
+    RUN_TEST(test_training_improves_and_autosaves_at_most_every_interval);
     RUN_TEST(test_a_rebooted_node_resumes_its_champion);
     RUN_TEST(test_reset_forgets_the_champion);
     RUN_TEST(test_picks_are_always_empty_cells);
     RUN_TEST(test_status_scores_follow_the_champion);
     RUN_TEST(test_variety_zero_always_plays_the_best_move);
     RUN_TEST(test_variety_sets_the_share_of_second_choices);
+    RUN_TEST(test_recorder_finds_each_opponent_move_when_the_node_plays_x);
+    RUN_TEST(test_recorder_sees_the_first_move_when_the_node_plays_o);
+    RUN_TEST(test_recorder_takes_the_winning_move_from_the_end_notice);
+    RUN_TEST(test_recorder_ignores_a_board_that_does_not_follow_on);
+    RUN_TEST(test_games_fill_the_rival_model);
+    RUN_TEST(test_the_rival_model_survives_a_reboot_and_reset_forgets_it);
+    RUN_TEST(test_a_damaged_rival_record_is_ignored);
+    RUN_TEST(test_the_rival_model_is_saved_only_when_asked_and_changed);
+    RUN_TEST(test_scores_as_played_match_sampled_games);
     return UNITY_END();
 }

@@ -26,7 +26,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware. Not kDataVersion, which is the saved format.
-#define FW_VERSION "0.0.3"
+#define FW_VERSION "0.0.4"
 
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>
@@ -61,7 +61,8 @@ static const char* kModeKey = "smode";      // stall mode, one byte: 0 off, 1 A,
 // and B act from its first generation.
 static const uint32_t kStallSnapshotGens = 10000;
 
-static const uint32_t kSaveMinIntervalMs = 30000;   // at most one automatic flash write per 30 s
+// At most one automatic flash write per 15 minutes, to spare the flash (see Persistence.h).
+static const uint32_t kSaveMinIntervalMs = neuroevo::kAutoSaveMinIntervalMs;
 static const uint32_t kPanelRefreshMs = 500;   // training screen redraw
 static const uint32_t kWatchMoveMs = 450;      // pause between moves in WATCH mode
 static const uint32_t kWatchEndMs = 1400;      // pause on the final board

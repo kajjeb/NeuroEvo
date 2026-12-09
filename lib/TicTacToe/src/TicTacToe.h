@@ -7,6 +7,8 @@
 
 #include <NeuroEvo.h>
 
+#include "Rival.h"
+
 namespace ttt {
 
 // 18 inputs: 9 "my pieces" + 9 "opponent pieces", seen from the player to
@@ -41,6 +43,14 @@ struct Context {
     // Network evaluations made by fitness calls with this Context. Only for
     // profiling. Per Context, so two cores never write the same counter.
     uint32_t netEvals;
+    // Step 1e: the opponent seen in real games, or nullptr (Cardputer trainer,
+    // or a node that has not played yet). setup() sets it to nullptr.
+    const Rival* rival;
+    // Percent of moves the network plays as its second choice (a node's
+    // `vary`). 0 = the scores look only at its best moves, as before; above 0
+    // they also count its second choices, as the node really plays.
+    // setup() sets it to 0.
+    uint8_t vary;
 };
 
 // b = board, 9 cells row by row (cells 0 1 2 on top).
@@ -63,6 +73,12 @@ int8_t perfectPickMove(Context& c, const int8_t* b, int player, neuroevo::Rng& r
 // Exact scores, no sampling: every possible game is counted, so there is no luck in them.
 int defenceScore(const Genome& g, Context& c);  // 0..10000 vs a perfect player, both sides averaged
 int randomScore(const Genome& g, Context& c);   // 0..1000 expected score vs a random player
+// 0..1000 expected score vs the rival model (c.rival must be set): where the
+// model has seen the rival's choice it plays those moves, as often as seen;
+// elsewhere it plays perfectly, so only the rival's real mistakes pay off.
+int rivalScore(const Genome& g, Context& c);
+// True when phase 2 adds the rival score: a model is set and holds a position.
+bool usesRival(const Context& c);
 
 // Engine callbacks. ctx is a Context*.
 int32_t fitness(const Genome& g, void* ctx);

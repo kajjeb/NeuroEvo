@@ -59,10 +59,10 @@ NeuroEvo/               repository root
 ### Step 0: engine (done)
 - [x] Cardputer sketch trains to about 4-10 percent loss against a perfect player and about 87-93 percent expected score against random (simulated; about 1.4 generations/s on the device).
 - [x] Engine extracted into `lib/NeuroEvo/` (Tic-Tac-Toe rules and fitness in `lib/TicTacToe/`).
-- [x] Native tests pass on the PC: 88 in all after the step f arrival sound (engine 17, Tic-Tac-Toe 12, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 17, player node 8, gateway sound 9).
+- [x] Native tests pass on the PC: 101 in all after step e (engine 17, Tic-Tac-Toe 15, sketch comparison 3, ESP-NOW link 10, gateway screen 12, gateway and nodes over a simulated link 18, player node 17, gateway sound 9).
 - [x] `src/cardputer_ttt/` is bit-identical to the sketch for a given seed.
 - [x] Runs on the Cardputer at about 7.4 generations/s in phase 1 (defence) and about 2.5 in phase 2 (the sketch did about 1.4). Screen layout correct with `DISPLAY_ROTATION` 0. Keys: W train/watch, B benchmark, S save, R R reset.
-- [x] Champion saved to NVS (namespace `ttt_v4`) at most every 30 s after an improvement and at once on the phase change; a v3 sketch champion is imported on first boot.
+- [x] Champion saved to NVS (namespace `ttt_v4`) at most every 15 minutes after an improvement (30 s until 0.0.4; changed to spare the flash) and at once on the phase change; a v3 sketch champion is imported on first boot.
 - [x] Free RAM at run time (training, before any benchmark): heap 302 KB total, 257 KB free, lowest 251 KB, largest block 208 KB; loop task stack 4.0 KB of 8 KB never used. Logged as `[mem]` on USB serial every 10 s (needs `-DARDUINO_USB_CDC_ON_BOOT=1`, set in platformio.ini).
 
 ### Tooling and repository (done)
@@ -77,7 +77,7 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [x] b. Gateway ESP-NOW: receive moves, reply with next turn and result (`lib/TttGateway/`, `src/gateway/`, `doc/gateway-espnow.md`): discovery by broadcast, tournaments at the hourly TICK, refereeing, fuller end-of-game and end-of-tournament messages, a headless build, stand-in players and a `fake_node` firmware. Checked on the boards 2026-12-07 on the Cardputer (`gateway_cardputer`) with the two SuperMini nodes, then on 2026-12-09 on the real N16R8 gateway (board BAD4, `gateway_headless` 1.6.4, 16 MB flash and 8 MB PSRAM confirmed): both nodes joined and a 20-game tournament ran cleanly on the first try. The Cardputer is free again for training.
 - [x] c. Two SuperMini player nodes running the NeuroEvo library (`lib/TttNode/`, `src/node/`, `doc/player-node.md`): each node trains its own network with the same curriculum as the Cardputer trainer, saves its champion in flash and plays it in tournaments. Checked on the boards 2026-12-07: both nodes reached phase 2 at about 2.5 generations/s on one core, 175 KB heap free.
 - [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, kajjeb's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
-- [ ] e. Nodes keep learning between games: in progress in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32) (open, not merged). kajjeb's choice: each node learns its rival's habits from the moves it sees and adds a rival score to its fitness (node 1.5.0, `learn on|off`). Tournaments run for the 15-minute limit (gateway 1.6.4), and automatic champion saves happen at most every 15 minutes to spare the flash. In the PC simulation, learning is not reliably better yet. Board test under way on the N16R8 gateway: two baseline tournaments with both nodes on 1.3.0 (Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332), now Vegeta on 1.5.0 against Goku on 1.3.0 overnight. Tournaments reach the 1000-game cap in about 3 minutes, before the 15-minute limit.
+- [ ] e. Nodes keep learning between games (`doc/player-node.md`, node 1.5.0): each node records its opponent's moves from the boards it is sent and, in phase 2, also trains against that rival model (kajjeb's choice). Tournaments now play for 15 minutes (gateway 1.6.4). In phase 2 the fitness also counts the node's own second-choice moves (`vary`), which cut losses by 7 to 9 points in the PC simulation; the rival model alone was not reliable (+4 and -2 points). Merged 2026-12-09; board test running (`doc/step1e-board-test.md`).
 - [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a post-match interview). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
 - [ ] g. Results site, **Tic Tac Toe Stadium**: GitHub only, no server (kajjeb's choice; options compared in `doc/results-site-options.md`). Separate public repo [kajjeb/Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium), live at https://kajjeb.github.io/Tic-tac-toe-stadium/; its first version is up, with a 3D arena (three.js) and original Meshy AI characters: two rigged fighters with idle, victory and defeat animations and seven crowd fan types (stadium PRs 2 to 6). English first, French added as we go. Still to do: the GitHub Action that keeps the index and RSS feed current, the French text, and the gateway upload (one JSON file per tournament). The "intranet café" now belongs to BobNet (project 2), with its own repo and site later.
@@ -116,10 +116,10 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 
 | Firmware | Folder | Version now |
 | --- | --- | --- |
-| Cardputer trainer | `src/cardputer_ttt/` | 0.0.3 |
-| Gateway | `src/gateway/` | 1.6.3 |
-| Player node | `src/node/` | 1.3.0 |
-| Fake node (test tool) | `src/fake_node/` | 1.2.0 |
+| Cardputer trainer | `src/cardputer_ttt/` | 0.0.4 |
+| Gateway | `src/gateway/` | 1.6.4 |
+| Player node | `src/node/` | 1.5.0 |
+| Fake node (test tool) | `src/fake_node/` | 1.2.1 |
 
 Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
@@ -142,16 +142,14 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-09. The N16R8 gateway has arrived and runs `gateway_headless` 1.6.4 with nodes Vegeta and Goku, so steps b, c and d now work on the final gateway board and the Cardputer is free. Step 1e (PR 32, open) is being tested on the boards overnight. The step 1g site has its 3D Meshy characters. Project 2 has its own repo and a first BobNet site.
+Updated 2026-12-09. The N16R8 gateway has arrived and runs `gateway_headless` 1.6.4 with nodes Vegeta and Goku, so steps b, c and d work on the final gateway board and the Cardputer is free. Step 1e is merged (PR 32) and being tested on the boards overnight. The step 1g site is live.
 
-### Now: step 1e, nodes keep learning between games ([PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), open)
-kajjeb chose: nodes learn their rival's habits. Written and tested on the PC (100 native tests).
+### Now: step 1e, nodes keep learning between games (merged in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), board test running)
+Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments: 1000 games or 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`; board test steps in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
 - [x] Gateway 1.6.4 flashed on the N16R8 (`gateway_headless`), 2026-12-09.
-- [x] Baseline, both nodes on 1.3.0: two tournaments, Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332. About even, as expected.
-- [ ] Vegeta on 1.5.0 (learning) against Goku on 1.3.0, running overnight 2026-12-09: compare its win share with the baseline over several tournaments.
-- [ ] Tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: decide whether to raise the cap or keep it.
-- [ ] Merge PR 32 once the board results are in.
-- [ ] Look into why learning is not reliably better in the PC simulation yet (likely cause: with `vary 20`, a node's own second-choice moves decide most games, and the fitness never scores them).
+- [x] Baseline, both nodes on 1.3.0: two tournaments, Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332 (Vegeta: 33.0% wins, 31.5% draws, 35.6% losses).
+- [ ] Vegeta on 1.5.0 against Goku on 1.3.0, running overnight from 2026-12-09: compare Vegeta's losses with the baseline (the PC simulation predicts about 7 to 9 points fewer).
+- [ ] Tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
 - [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
 ### Step 1g: Tic Tac Toe Stadium site

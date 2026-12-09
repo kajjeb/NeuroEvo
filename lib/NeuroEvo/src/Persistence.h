@@ -32,6 +32,14 @@ struct ChampionMeta {
     uint8_t reserved[3];
 };
 
+// Flash wears out: each 4 KB sector takes about 100,000 erases (Espressif's
+// typical figure; we plan with 10,000 to be safe). NVS spreads its writes over
+// its pages, but a firmware that saved every few seconds would still use the
+// sectors up in months. So automatic saves of a champion that keeps improving
+// happen at most this often, on every board. Saves the user asks for (a key,
+// a serial command) and once-off events (a phase change) are not held back.
+constexpr uint32_t kAutoSaveMinIntervalMs = 15UL * 60000;   // kajjeb's choice, 2026-12-08
+
 // "detail" holds helpers the application should not call directly.
 namespace detail {
 // Magic number: a fixed value at the start of every record, to recognise our own data.

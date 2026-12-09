@@ -7,7 +7,7 @@
 // Serial (115200): r switches heuristic/random, s prints status.
 
 // Same version as the gateway step it tests; see CHANGELOG.md.
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
