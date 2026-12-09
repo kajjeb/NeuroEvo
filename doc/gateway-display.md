@@ -12,7 +12,7 @@ Firmware: `src/gateway/` (env `gateway`). Screen logic: `lib/GatewayUi/` (tested
 - Serial (115200, native USB port) prints every tap with raw and screen coordinates, the calibration, and every result.
 
 ## Pins
-From the buyer comment in [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo; the same pins are in androidcrypto's TFT_eSPI setup and sketches for this board (`Setup802_ESP32_S3_DEV_ILI9341_240x320.h` in kajjeb/ESP32_S3_Development_Board_Ultimate_Guide).
+From the buyer comment in [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo; the same pins are in androidcrypto's TFT_eSPI setup and sketches for this board (`Setup802_ESP32_S3_DEV_ILI9341_240x320.h` in AndroidCrypto/ESP32_S3_Development_Board_Ultimate_Guide).
 
 | Display (SPI2, LovyanGFX) | GPIO | Touch (bit-banged, own pins) | GPIO |
 |---|---|---|---|
@@ -25,7 +25,7 @@ From the buyer comment in [`Artificial Neural Network/ESP32-S3/README.md`](https
 | Backlight | 9 (high = on) | | |
 
 ## What the references confirmed
-androidcrypto's guide and calibration sketch for this exact board (Karl's fork kajjeb/ESP32_S3_Development_Board_Ultimate_Guide; the Medium article itself could not be fetched here):
+androidcrypto's guide and calibration sketch for this exact board ([AndroidCrypto/ESP32_S3_Development_Board_Ultimate_Guide](https://github.com/AndroidCrypto/ESP32_S3_Development_Board_Ultimate_Guide); the Medium article itself could not be fetched here):
 - Display and touch pins: same as above.
 - Colours: no inversion, default colour order. Now set that way rather than guessed.
 - Touch raw range measured there: X about 408..3741, Y about 365..3860, finger pressure about 400..2500. Used as the defaults before calibration; pressure threshold lowered from 400 to 300.
