@@ -1,6 +1,6 @@
 # Microcontrôland: what its data shows, and what to borrow
 
-Notes on [microcontroland-data](https://github.com/kajjeb/microcontroland-data), era 1 (`donnees/ere-001/`).
+Notes on [microcontroland-data](https://github.com/branbriere/microcontroland-data), era 1 (`donnees/ere-001/`).
 Sources: `documentation/dictionnaire-donnees.en.md`, `documentation/architecture.en.md` and the 46 daily files (15 October to 29 November 2026), read in December 2026.
 Its firmware is not published. Everything below comes from the docs and the data.
 
