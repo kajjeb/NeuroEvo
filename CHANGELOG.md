@@ -78,10 +78,15 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-07  NeuroEvo #27  `[gateway]` Serial `r` restarts the gateway (gateway 1.6.1).
 - 2026-12-07  NeuroEvo #28  `[gateway]` Karl's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
 - 2026-12-07  NeuroEvo #29  `[gateway]` Stadium announcer clip (gateway 1.6.3).
+- 2026-12-07  NeuroEvo #30  `[docs]` README "Next steps" section; CHANGELOG lists every merged PR.
+- 2026-12-07  NeuroEvo #31  `[docs]` Step 1g: Tic Tac Toe Stadium site options (`doc/results-site-options.md`); GitHub-only site chosen.
+- 2026-12-07  NeuroEvo #33  `[docs]` README: next steps with 1e in review, the stadium site and step 1h.
 - 2026-12-08  NeuroEvo #34  `[docs]` Project numbering 0-5: 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 PC 3D viewer for encoded UT scans; their plans live in the private repo ESP32-RT-ADR-ndt-evaluation.
 - 2026-12-08  NeuroEvo #35  `[docs]` Idea for project 2: a tiny LLM on the S3 as an on-board journal writer (learning reference only).
 - 2026-12-08  NeuroEvo #36  `[docs]` Project 2 moves to its own repository, Von-Neumann-probe-Bobiverse- (plan, Meshy prompts, star list, site models); NeuroEvo links to it.
-- 2026-12-09  NeuroEvo #37  `[docs]` COMMANDS.md: N16R8 gateway BAD4 commands per board; hardware.md row.
+- 2026-12-08  NeuroEvo #37  `[docs]` COMMANDS.md: N16R8 gateway BAD4 commands per board; hardware.md row.
 - 2026-12-08  NeuroEvo #38  `[docs]` Former forks logged in doc/ideas-from-related-repos.md; doc links point to the original repos.
+
+- 2026-12-08  NeuroEvo #39  `[docs]` README: N16R8 gateway running, step 1e board test, stadium 3D characters, BobNet site, GitHub cleanup.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
