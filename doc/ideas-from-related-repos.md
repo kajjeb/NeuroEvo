@@ -1,7 +1,7 @@
 # Ideas from related repos
 
-Survey of Karl's GitHub repos and of repos he once forked (December 2026), grouped by project step.
-Links point to the original repos: Karl's forks held no changes of his own and are being removed (see "Former forks" at the end).
+Survey of kajjeb's GitHub repos and of repos he once forked (December 2026), grouped by project step.
+Links point to the original repos: kajjeb's forks held no changes of his own and are being removed (see "Former forks" at the end).
 These are ideas to borrow, not decisions: each one still gets decided when its step starts.
 Read the other repos at `raw.githubusercontent.com/<owner>/<repo>/HEAD/<file>`.
 
@@ -50,11 +50,11 @@ microcontroland's site is a possible pattern:
 - The gateway commits straight to the site repo (GitHub Git Data API, one commit per issue). This may replace the Render/Railway/Supabase backend. The catch: a GitHub token has to live on the gateway.
 - A separate data repo holds the raw daily files, with a manifest of SHA-256 checksums.
 - Facts (raw data) and the story told about them (the journal) are always kept apart.
-- GitHub's [skills/github-pages](https://github.com/skills/github-pages) course: the Pages exercise Karl did.
+- GitHub's [skills/github-pages](https://github.com/skills/github-pages) course: the Pages exercise kajjeb did.
 
 ## Project 2: Bobiverse probes
 Since 2026-12-08 Project 2 is planned in its own repository; [its `doc/plan.md`](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-/blob/main/doc/plan.md) gathers the points below. The site's star map uses its own list of real stars (`data/stars.json` there), not the bobiverse-map data, so the CC BY-SA licence is not needed.
-- [Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-) (Karl's own): the full roadmap. A 2D space sim, a fleet over ESP-NOW, a genetic algorithm, Preferences saves, BobNet's hourly web map with flight trails on GitHub Pages, the 9-6-3 explore/travel/replicate network, then guppies, planets and trade.
+- [Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-) (kajjeb's own): the full roadmap. A 2D space sim, a fleet over ESP-NOW, a genetic algorithm, Preferences saves, BobNet's hourly web map with flight trails on GitHub Pages, the 9-6-3 explore/travel/replicate network, then guppies, planets and trade.
 - [bobiverse-map](https://github.com/thunfischtoast/bobiverse-map): a single HTML file with a canvas star map on real coordinates, a timeline slider, Bobs moving between stars and colours by lineage. A ready-made base for the BobNet site. Its licence is CC BY-SA 4.0, so anything built on it must use the same licence.
 - microcontroland's citizens report fear, anger and satisfaction. Similar to the Bob personality inputs.
 - Still open, not decided: the two missing inputs, and which personality inputs are fixed at birth.
@@ -64,11 +64,11 @@ Since 2026-12-08 Project 2 is planned in its own repository; [its `doc/plan.md`]
   - Rule check: custom inference code, not ESP-DL or TFLite Micro, and its licence is not checked yet. Use it as a learning reference, not a dependency.
 
 ## Projects 3 and 4: NDT defect recognition
-- Karl's early stub ESP32-RT-ANN-ndt-evaluation is no longer public. NDT work lives in a separate private repo (see the README).
+- kajjeb's early stub ESP32-RT-ANN-ndt-evaluation is no longer public. NDT work lives in a separate private repo (see the README).
 - [yolov5](https://github.com/ultralytics/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection. Not usable as is: Ultralytics YOLO is AGPL, and projects 3 and 4 take permissive licences only.
 - esp32-ai (above): the memory split for models larger than SRAM.
 
-## From Karl's Chrome bookmarks (AI folder)
+## From kajjeb's Chrome bookmarks (AI folder)
 Links saved in Chrome that the repo survey above did not cover. Microcontrôland, the androidcrypto guide and the Bobiverse map are in there too, and already covered above.
 - Step 1, engine: [espressif/esp-nn](https://github.com/espressif/esp-nn) has Espressif's int8 kernels optimised for the S3 (fully connected layers included). They might speed up the `Mlp` forward pass. Measure on the board first: our PC speed tests have misled us before.
 - Steps 2b and 2d, ESP-NOW: the official [ESP_NOW_Serial example](https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP_NOW/examples/ESP_NOW_Serial/ESP_NOW_Serial.ino) uses the `ESP_NOW` class from arduino-esp32 v3. Check `lib/TttLink` against that API before writing the node firmware. Also see the [ESP-IDF ESP-NOW reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/network/esp_now.html).
@@ -89,7 +89,7 @@ Links saved in Chrome that the repo survey above did not cover. Microcontrôland
 [jetpax/pycoclaw](https://github.com/jetpax/pycoclaw) (LLM agents that need a cloud model), GitHub's hello-world and communicate-using-markdown exercises.
 
 ## Former forks
-Karl forked these repos in late 2026 to keep track of them. None of the forks held commits of his own (checked 2026-12-09: 0 commits ahead of the original), so the original is the place to read them. Starring the original keeps it in Karl's GitHub Stars list.
+kajjeb forked these repos in late 2026 to keep track of them. None of the forks held commits of his own (checked 2026-12-09: 0 commits ahead of the original), so the original is the place to read them. Starring the original keeps it in kajjeb's GitHub Stars list.
 
 | Fork | Original | Licence | Why it was kept |
 |---|---|---|---|

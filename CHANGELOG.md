@@ -4,7 +4,7 @@ Two parts:
 1. **Firmware versions**: one line per version, `version  date  firmware: what changed`. The scheme is in the README under "Firmware versions".
 2. **Project history**: every merged pull request, oldest first, so the whole story is in one place. Pull requests that changed a firmware also have a version line above.
 
-Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the original Arduino sketches, `[trainer]` the Cardputer trainer firmware, `[gateway]` the gateway firmware, `[node]` the player node firmware, `[engine]` the library and tests, `[docs]` documentation and tooling only.
+Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]` the original Arduino sketches, `[trainer]` the Cardputer trainer firmware, `[gateway]` the gateway firmware, `[node]` the player node firmware, `[engine]` the library and tests, `[docs]` documentation and tooling only.
 
 ## Firmware versions
 
@@ -17,10 +17,10 @@ Dates are Karl's local date (Toronto). Tags in the history: `[sketch]` the origi
 ### 1: Tic-Tac-Toe (`src/gateway`, `src/node`, `src/fake_node`)
 - 1.1.0  2026-12-06  gateway: first numbered version. Step a: board and score on the ILI9341, XPT2046 touch with 3-tap calibration, DEMO and TOUCH stand-in players. Not yet checked on the board. Version shown under the panel and on serial at boot.
 - 1.2.0  2026-12-06  gateway: step b, ESP-NOW. Nodes found by broadcast, tournament every hour (or `t` on serial), each move refereed and acked with the result and next turn, fuller end-of-game and end-of-tournament messages, 3 missed games in a row stop a tournament. New `gateway_headless` build (serial only), stand-in players inside the gateway (`l`), serial commands. The DEMO and TOUCH players of 1.1.0 are replaced by the stand-ins (NEW starts a tournament, MODE adds a stand-in). Not yet checked on the board.
-- 1.6.0  2026-12-07  gateway: step f begins. A voice clip plays when a new node joins (not when a node reboots): MAX98357A I2S amplifier on GPIO 4/5/6 on the N16R8, the Cardputer's own speaker in `gateway_cardputer`. Clip built into the firmware from `data/sounds/arrival_ttt.wav` (placeholder fanfare until Karl's recording). Serial `a` plays it, `m` mutes. Not yet checked on the board.
+- 1.6.0  2026-12-07  gateway: step f begins. A voice clip plays when a new node joins (not when a node reboots): MAX98357A I2S amplifier on GPIO 4/5/6 on the N16R8, the Cardputer's own speaker in `gateway_cardputer`. Clip built into the firmware from `data/sounds/arrival_ttt.wav` (placeholder fanfare until kajjeb's recording). Serial `a` plays it, `m` mutes. Not yet checked on the board.
 - 1.6.1  2026-12-08  gateway: serial `r` restarts the gateway (instead of the Cardputer's small reset button); players are forgotten and join again. Arrival clip checked on the Cardputer (`a` and node joins).
-- 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by Karl with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
-- 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), Karl's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
+- 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by kajjeb with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
+- 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), kajjeb's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
 - 1.3.0  2026-12-06  node: first version, steps c and d. SuperMini player node: trains its own network (same curriculum as the Cardputer trainer, stall-breaker A, one core), champion in flash (`ttt_node`), finds the gateway by channel scan, status every 30 s, plays the champion in tournaments, varied play (20 percent of moves are the second choice, `vary` to change), serial commands s, save, name, vary, reset. Checked on the boards 2026-12-07 with the Cardputer gateway (before varied play was added).
 
@@ -52,7 +52,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 ### kajjeb/NeuroEvo (from 2026-12-05)
 - 2026-12-05  NeuroEvo #1  `[docs]` Own repository: paths, docs and re-clone steps (`doc/repo-move.md`), history carried over.
 - 2026-12-05  NeuroEvo #2  `[docs]` README status: own repo and Steam Deck setup done.
-- 2026-12-05  NeuroEvo #3  `[docs]` Ideas from Karl's AI bookmarks.
+- 2026-12-05  NeuroEvo #3  `[docs]` Ideas from kajjeb's AI bookmarks.
 - 2026-12-05  NeuroEvo #4  `[trainer]` Measure the forward pass (T key) and retry dual-core (D key) on the device; esp-nn judged a poor fit.
 - 2026-12-05  NeuroEvo #5  `[engine]` `[trainer]` Train on both ESP32-S3 cores (C key), 2.2x generations per second.
 - 2026-12-05  NeuroEvo #6  `[trainer]` Build with -O2 for real (the framework's -Os was winning): about 5 generations/s in phase 2.
@@ -76,7 +76,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-07  NeuroEvo #20  `[gateway]` Voice clip when a new node joins (step 1f begins, gateway 1.6.0).
 - 2026-12-07  NeuroEvo #26  `[docs]` COMMANDS.md: flash the Cardputer over USB; M5Launcher no longer used.
 - 2026-12-07  NeuroEvo #27  `[gateway]` Serial `r` restarts the gateway (gateway 1.6.1).
-- 2026-12-07  NeuroEvo #28  `[gateway]` Karl's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
+- 2026-12-07  NeuroEvo #28  `[gateway]` kajjeb's Champion voice clip, `tools/hype_voices.sh` (gateway 1.6.2).
 - 2026-12-07  NeuroEvo #29  `[gateway]` Stadium announcer clip (gateway 1.6.3).
 - 2026-12-07  NeuroEvo #30  `[docs]` README "Next steps" section; CHANGELOG lists every merged PR.
 - 2026-12-07  NeuroEvo #31  `[docs]` Step 1g: Tic Tac Toe Stadium site options (`doc/results-site-options.md`); GitHub-only site chosen.
@@ -92,5 +92,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-08  NeuroEvo #40  `[docs]` Project 2 gets lettered steps a-i (with Bobiverse PR 5); branch names step2a- to step2i-.
 
 - 2026-12-08  NeuroEvo #41  `[docs]` Project 2 answers: BobNet site live, replication inside each node, geek-lore name list (with Bobiverse PR 6).
+
+- 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
