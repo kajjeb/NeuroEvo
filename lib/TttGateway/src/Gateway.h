@@ -16,7 +16,7 @@ using tttlink::Mac;
 struct Settings {
     // fuller = send the extra messages; false = "minimal" (spec: end-of-game messages)
     bool fuller = true;                   // end-of-game notices + summary in ModeCommand(train)
-    // Games per tournament. Karl (2026-12-08): play for 15 minutes, so the
+    // Games per tournament. kajjeb (2026-12-08): play for 15 minutes, so the
     // learning nodes (step 1e) see many games; the time limit ends it first.
     uint16_t games = 1000;
     uint32_t timeLimitMs = 15UL * 60000;  // or stop after this long (checked between games)

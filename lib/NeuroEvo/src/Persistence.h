@@ -38,7 +38,7 @@ struct ChampionMeta {
 // sectors up in months. So automatic saves of a champion that keeps improving
 // happen at most this often, on every board. Saves the user asks for (a key,
 // a serial command) and once-off events (a phase change) are not held back.
-constexpr uint32_t kAutoSaveMinIntervalMs = 15UL * 60000;   // Karl's choice, 2026-12-08
+constexpr uint32_t kAutoSaveMinIntervalMs = 15UL * 60000;   // kajjeb's choice, 2026-12-08
 
 // "detail" holds helpers the application should not call directly.
 namespace detail {
