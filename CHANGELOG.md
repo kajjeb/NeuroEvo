@@ -93,4 +93,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 
 - 2026-12-08  NeuroEvo #41  `[docs]` Project 2 answers: BobNet site live, replication inside each node, geek-lore name list (with Bobiverse PR 6).
 
+- 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
+
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
