@@ -81,5 +81,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-08  NeuroEvo #34  `[docs]` Project numbering 0-5: 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 PC 3D viewer for encoded UT scans; their plans live in the private repo ESP32-RT-ADR-ndt-evaluation.
 - 2026-12-08  NeuroEvo #35  `[docs]` Idea for project 2: a tiny LLM on the S3 as an on-board journal writer (learning reference only).
 - 2026-12-08  NeuroEvo #36  `[docs]` Project 2 moves to its own repository, Von-Neumann-probe-Bobiverse- (plan, Meshy prompts, star list, site models); NeuroEvo links to it.
+- 2026-12-09  NeuroEvo #37  `[docs]` COMMANDS.md: N16R8 gateway BAD4 commands per board; hardware.md row.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
