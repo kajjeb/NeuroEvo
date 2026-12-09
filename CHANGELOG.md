@@ -91,4 +91,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 
 - 2026-12-08  NeuroEvo #40  `[docs]` Project 2 gets lettered steps a-i (with Bobiverse PR 5); branch names step2a- to step2i-.
 
+- 2026-12-08  NeuroEvo #41  `[docs]` Project 2 answers: BobNet site live, replication inside each node, geek-lore name list (with Bobiverse PR 6).
+
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
