@@ -23,24 +23,26 @@ ls -l $GW $VEGETA $GOKU    # all three must exist; if not, check the hub and `ls
 
 The variables only live in that terminal. Set them again in each new terminal.
 
-## 1. Flash the old node 1.3.0 (from main)
+## 1. Flash the old node 1.3.0
+
+Step e is merged into `main` (PR 32), so `main` now builds node 1.5.0. The old node 1.3.0 is the commit just before that merge, `f73f870`:
 
 ```bash
-git checkout main && git pull
+git checkout f73f870      # node 1.3.0 ("detached HEAD" is normal here)
 pio run -e node -t upload --upload-port $GOKU
 pio run -e node -t upload --upload-port $VEGETA     # only for the baseline (part A)
 ```
 
 Flashing keeps the champion, name and `vary` (they are in NVS), so both nodes resume where they were. If an upload needed BOOT held, press reset afterwards.
 
-## 2. Flash gateway 1.6.4 (from the step e branch)
+## 2. Flash gateway 1.6.4 (from main)
 
 Already done on 2026-12-09: the N16R8 BAD4 runs `gateway_headless` 1.6.4 (16 MB flash, 8 MB PSRAM). Skip this step unless it was flashed with something else since.
 
 Only one gateway may be on at a time: switch the Cardputer off, or flash it back to the trainer, or the nodes may join the wrong one.
 
 ```bash
-git checkout step1e-learn-from-games && git pull
+git checkout main && git pull
 pio run -e gateway_headless -t upload --upload-port $GW    # or -e gateway once the screen is wired
 ```
 
@@ -76,7 +78,7 @@ For the baseline (part A), let 2 or 3 tournaments run, then stop the monitor wit
 ## 5. Flash the new node 1.5.0 on Vegeta (part B)
 
 ```bash
-cd ~/dev/NeuroEvo && git checkout step1e-learn-from-games
+cd ~/dev/NeuroEvo && git checkout main && git pull
 pio run -e node -t upload --upload-port $VEGETA
 ```
 

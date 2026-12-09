@@ -105,7 +105,7 @@ static int32_t savedFitness = INT32_MIN;
 static bool haveSnapshot = false;   // a stall snapshot is in flash
 static neuroevo::StallConfig stallCfg;
 // Used until M picks another mode, and after a reset. A broke stalls fastest
-// in the PC comparison (PR 24); Karl is checking it over longer runs.
+// in the PC comparison (PR 24); kajjeb is checking it over longer runs.
 static const neuroevo::StallMode kDefaultStallMode = neuroevo::StallMode::kBigSteps;
 static uint32_t lastSaveMs = 0;
 static bool watchMode = false;

@@ -68,23 +68,31 @@ NeuroEvo/               repository root
 ### Tooling and repository (done)
 - [x] Own repository [kajjeb/NeuroEvo](https://github.com/kajjeb/NeuroEvo) since 2026-12-05, moved out of the `NeuroEvo/` subfolder of kajjeb/Tic-tac-toe with its history. Re-clone steps in `doc/repo-move.md`.
 - [x] Steam Deck as a second dev machine: Distrobox Ubuntu box with VS Code, PlatformIO and Claude desktop. Guide in `doc/steam-deck-setup.md`; checks T1 to T8 passed on 2026-12-05 (native tests, both builds, flash and serial monitor of the Cardputer, git, Claude folder access).
+- [x] GitHub account cleanup (2026-12-09): all forks and practice repos deleted; what each fork was for, with links to the original repos, is logged in `doc/ideas-from-related-repos.md` (PR 38).
 
 ### Project 1: Tic-Tac-Toe nodes and gateway
 Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com/kajjeb/Tic-tac-toe/blob/main/Artificial%20Neural%20Network/ESP32-S3/README.md) in the Tic-tac-toe repo.
-- [x] ESP-NOW message spec: `doc/espnow-protocol.md`, code in `lib/TttLink/` (5 message types, sequence numbers and retries, tested over a simulated lossy link). Decided with Karl: nodes found by broadcast at boot; an illegal or missing move loses the game; status reports on a timer; end-of-game notices and the tournament summary on by default (a gateway setting can turn them off). Still to check on the boards: retry timing, channel scan, ESP-NOW after the hourly WiFi upload.
+- [x] ESP-NOW message spec: `doc/espnow-protocol.md`, code in `lib/TttLink/` (5 message types, sequence numbers and retries, tested over a simulated lossy link). Decided with kajjeb: nodes found by broadcast at boot; an illegal or missing move loses the game; status reports on a timer; end-of-game notices and the tournament summary on by default (a gateway setting can turn them off). Still to check on the boards: retry timing, channel scan, ESP-NOW after the hourly WiFi upload.
 - [ ] a. Gateway display: board and stats on the 2.8" ILI9341 screen with XPT2046 touch (display and touch on separate SPI buses). Written (`src/gateway/`, `lib/GatewayUi/`, `doc/gateway-display.md`) with DEMO and TOUCH stand-in players; not yet checked on the board (rotation and touch pressure still to check; touch is calibrated on the device).
-- [x] b. Gateway ESP-NOW: receive moves, reply with next turn and result (`lib/TttGateway/`, `src/gateway/`, `doc/gateway-espnow.md`): discovery by broadcast, tournaments at the hourly TICK, refereeing, fuller end-of-game and end-of-tournament messages, a headless build, stand-in players and a `fake_node` firmware. Checked on the boards 2026-12-07 on the Cardputer (`gateway_cardputer`) with the two SuperMini nodes; the N16R8 gateway is still to be tried.
+- [x] b. Gateway ESP-NOW: receive moves, reply with next turn and result (`lib/TttGateway/`, `src/gateway/`, `doc/gateway-espnow.md`): discovery by broadcast, tournaments at the hourly TICK, refereeing, fuller end-of-game and end-of-tournament messages, a headless build, stand-in players and a `fake_node` firmware. Checked on the boards 2026-12-07 on the Cardputer (`gateway_cardputer`) with the two SuperMini nodes, then on 2026-12-09 on the real N16R8 gateway (board BAD4, `gateway_headless` 1.6.4, 16 MB flash and 8 MB PSRAM confirmed): both nodes joined and a 20-game tournament ran cleanly on the first try. The Cardputer is free again for training.
 - [x] c. Two SuperMini player nodes running the NeuroEvo library (`lib/TttNode/`, `src/node/`, `doc/player-node.md`): each node trains its own network with the same curriculum as the Cardputer trainer, saves its champion in flash and plays it in tournaments. Checked on the boards 2026-12-07: both nodes reached phase 2 at about 2.5 generations/s on one core, 175 KB heap free.
-- [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, Karl's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
-- [ ] e. Nodes keep learning between games (`doc/player-node.md`, node 1.5.0): each node records its opponent's moves from the boards it is sent and, in phase 2, also trains against that rival model (kajjeb's choice). Tournaments now play for 15 minutes (gateway 1.6.4). In phase 2 the fitness also counts the node's own second-choice moves (`vary`), which cut losses by 7 to 9 points in the PC simulation; the rival model alone was not reliable (+4 and -2 points). To check on the boards.
+- [x] d. Node ESP-NOW: send moves to the gateway (sequence numbers and retries). Checked on the boards 2026-12-07 with the Cardputer as gateway (`gateway_cardputer`): both nodes found it by channel scan, a 20-game tournament ran with no refused moves and no forfeits. All 20 games were draws, and the same two games repeated, because both networks play the same move in the same position. Since then each node plays its second-best move 20 percent of the time (`vary` on serial, kajjeb's choice), so games differ: the next 20-game tournament ended 2-2 with 16 draws.
+- [ ] e. Nodes keep learning between games (`doc/player-node.md`, node 1.5.0): each node records its opponent's moves from the boards it is sent and, in phase 2, also trains against that rival model (kajjeb's choice). Tournaments now play for 15 minutes (gateway 1.6.4). In phase 2 the fitness also counts the node's own second-choice moves (`vary`), which cut losses by 7 to 9 points in the PC simulation; the rival model alone was not reliable (+4 and -2 points). Merged 2026-12-09; board test running (`doc/step1e-board-test.md`).
 - [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a post-match interview). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
-- [ ] g. Results site, **Tic Tac Toe Stadium**: GitHub only, no server (Karl's choice; options compared in `doc/results-site-options.md`). Separate public repo [kajjeb/Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium), live at https://kajjeb.github.io/Tic-tac-toe-stadium/; its first version is up. English first, French added as we go. Still to do: the GitHub Action that keeps the index and RSS feed current, the French text, and the gateway upload (one JSON file per tournament). The "intranet café" now belongs to BobNet (project 2), with its own repo and site later.
-- [ ] h. More player nodes in a pyramid-style tournament, after step g. The bracket rules are still open.
+- [ ] g. Results site, **Tic Tac Toe Stadium**: GitHub only, no server (kajjeb's choice; options compared in `doc/results-site-options.md`). Separate public repo [kajjeb/Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium), live at https://kajjeb.github.io/Tic-tac-toe-stadium/; its first version is up, with a 3D arena (three.js) and original Meshy AI characters: two rigged fighters with idle, victory and defeat animations and seven crowd fan types (stadium PRs 2 to 6). English first, French added as we go. Still to do: the GitHub Action that keeps the index and RSS feed current, the French text, and the gateway upload (one JSON file per tournament). The "intranet café" now belongs to BobNet (project 2), with its own repo and site later.
+- [ ] h. More player nodes in a pyramid-style tournament, after step g (added to the plan 2026-12-08). The number of players, the bracket rules and how a node joins or drops out are still open.
 
 ### Project 2: Bobiverse probes
-Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 3D models for the BobNet site and a list of 26 real stars for the map. It uses this repo's engine (`Mlp<9,6,3>`).
-- [ ] 9-6-3 probe network and simulator (two inputs still to be chosen).
+Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 23 web-ready 3D models (BobNet signs and relays, star-chart table, map pins and scenery, probes in four states, four probe avatars), a list of 26 real stars for the map, and a first **BobNet site** (3D star chart, fleet, avatars, journal) running on sample data, live on GitHub Pages since 2026-12-09. It uses this repo's engine (`Mlp<9,6,3>`).
+Its plan has lettered steps like project 1 (Bobiverse PR 5), each in that repo's README:
+- [ ] a. Simulator on the PC (seeded scenarios, real star distances).
+- [ ] b. Probe brain: the 9-6-3 network evolved in the simulator, then on a SuperMini (two inputs still to be chosen).
+- [ ] c. BobNet radio: the N16R8 gateway over ESP-NOW (TICK, environment events, position reports).
+- [ ] d. Probe nodes: 5 SuperMinis, each growing a population from one founder probe by replication on the node.
+- [ ] e. BobNet screen: 2D fleet map with flight-path tails, arrival sound.
+- [ ] f. BobNet site live: gateway uploads, probes on the 3D star chart, journal.
+- [ ] g. More fleets. h. Helpers ("guppies"): mining, trade, drones. i. Planets and a 3D universe from Earth.
 
 ### Projects 3, 4 and 5: NDT (private repository)
 The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
@@ -93,7 +101,7 @@ The plans, steps, data rules and code for projects 3, 4 and 5 live in the privat
 - **5. 3D UT viewer:** a PC program that shows encoded UT scans in 3D and shares its data with project 4.
 
 ## Ideas and references
-`doc/ideas-from-related-repos.md` maps Karl's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
+`doc/ideas-from-related-repos.md` maps kajjeb's related GitHub repos, forks and saved bookmarks to each step, with what to borrow. Highlights:
 - **microcontroland** is the closest existing model: an N16R8 gateway and S3 nodes over ESP-NOW, an hourly TICK, small networks on each node, and a nightly newspaper the gateway publishes to GitHub Pages.
 - **ESP-NOW** (steps b, d): encrypted unicast and chunked transfers with CRC32 and ACK, from M5PORKCHOP's PigSync.
 - **Gateway display** (step a): androidcrypto's dev board guide uses the same pins; keep its potentiometer and DHT11 jumpers off GPIO 1 and 2.
@@ -103,7 +111,7 @@ The plans, steps, data rules and code for projects 3, 4 and 5 live in the privat
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
 - **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program).
-- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
+- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. Bobiverse has steps a to i, so its BobNet radio (step c) will be 2.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
 | Firmware | Folder | Version now |
@@ -113,7 +121,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Player node | `src/node/` | 1.5.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.1 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -134,20 +142,24 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-09. Steps b, c and d work on the boards; since 2026-12-09 the gateway runs on the N16R8 BAD4 (headless, the screen is not wired yet) and the Cardputer is free. Step 1e is in review (PR 32) and the step 1g site is live.
+Updated 2026-12-09. The N16R8 gateway has arrived and runs `gateway_headless` 1.6.4 with nodes Vegeta and Goku, so steps b, c and d work on the final gateway board and the Cardputer is free. Step 1e is merged (PR 32) and being tested on the boards overnight. The step 1g site is live.
 
-### Now: step 1e, nodes keep learning between games ([PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), open)
-Written in node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments play for 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`.
-- [ ] On the boards: Vegeta on node 1.5.0 against Goku on 1.3.0, gateway 1.6.4 on the N16R8 (already flashed 2026-12-09), `vary 20` on both; steps and log summary in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
-- [ ] Two cores on the SuperMini: measure speed and move-reply time with the WiFi task on core 0.
+### Now: step 1e, nodes keep learning between games (merged in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), board test running)
+Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments: 1000 games or 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`; board test steps in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
+- [x] Gateway 1.6.4 flashed on the N16R8 (`gateway_headless`), 2026-12-09.
+- [x] Baseline, both nodes on 1.3.0: two tournaments, Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332 (Vegeta: 33.0% wins, 31.5% draws, 35.6% losses).
+- [ ] Vegeta on 1.5.0 against Goku on 1.3.0, running overnight from 2026-12-09: compare Vegeta's losses with the baseline (the PC simulation predicts about 7 to 9 points fewer).
+- [ ] Tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
+- [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
 ### Step 1g: Tic Tac Toe Stadium site
 GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. First version of the site is up.
+- [x] 3D arena from the warrior's view, with kajjeb's Meshy AI fighters (idle, victory and defeat animations) and seven crowd fan types; stand-in shapes hidden while the models load (stadium PRs 2 to 6).
 - [ ] GitHub Action that keeps the index and the RSS feed current.
 - [ ] French text (English first, French added as we go).
 - [ ] Gateway upload: one JSON file per tournament, with a token limited to the site repo.
 
-### Waiting for parts (N16R8 boards, 2.8" screen, MAX98357A, speakers: ordered, not yet received)
+### Waiting for parts (N16R8 gateway received 2026-12-09; 2.8" screen wiring, MAX98357A and speakers still to come)
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
 - [x] 1b on the N16R8 (2026-12-09): `gateway_headless` 1.6.4 on N16R8 BAD4 boots with 16 MB flash and 8 MB PSRAM; both nodes joined and a 20-game tournament ran cleanly on the first try. Still to note: retry timing and round trip time (checklist in `doc/gateway-espnow.md`).
 - [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
@@ -159,11 +171,14 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5
-- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
+- Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
+  - [x] Own repo, Meshy prompts, 23 models, real star list (Bobiverse PRs 1, 2).
+  - [x] First BobNet site on sample data: 3D star chart, fleet, avatars, journal (Bobiverse PR 3).
+  - [x] GitHub Pages on for the BobNet site (2026-12-09).
 - Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
-- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
+- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time. Decided 2026-12-09: probes replicate inside their own node (5 SuperMini nodes, one founder each, drift in the fixed-at-birth inputs), so no networks go over ESP-NOW; how many probes fit per node is still to measure. Probes pick a name at birth from a geek-lore list (`data/names.json` in the Bobiverse repo), the one closest to their personality. Factions (and later faction conflicts) and events that shift the probes' inputs are future ideas.
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
