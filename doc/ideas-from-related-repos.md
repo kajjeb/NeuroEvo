@@ -52,14 +52,19 @@ microcontroland's site is a possible pattern:
 - [skills-github-pages](https://github.com/kajjeb/skills-github-pages): Karl's GitHub Pages exercise.
 
 ## Project 2: Bobiverse probes
+Since 2026-12-08 Project 2 is planned in its own repository; [its `doc/plan.md`](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-/blob/main/doc/plan.md) gathers the points below. The site's star map uses its own list of real stars (`data/stars.json` there), not the bobiverse-map data, so the CC BY-SA licence is not needed.
 - [Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-) (Karl's own): the full roadmap. A 2D space sim, a fleet over ESP-NOW, a genetic algorithm, Preferences saves, BobNet's hourly web map with flight trails on GitHub Pages, the 9-6-3 explore/travel/replicate network, then guppies, planets and trade.
 - [bobiverse-map](https://github.com/kajjeb/bobiverse-map): a single HTML file with a canvas star map on real coordinates, a timeline slider, Bobs moving between stars and colours by lineage. A ready-made base for the BobNet site. Its licence is CC BY-SA 4.0, so anything built on it must use the same licence.
 - microcontroland's citizens report fear, anger and satisfaction. Similar to the Bob personality inputs.
 - Still open, not decided: the two missing inputs, and which personality inputs are fixed at birth.
+- To look at (2026-12-08): a tiny LLM on the ESP32-S3 as an on-board journal writer. A 28.9M-parameter language model runs at about 9.5 tokens/s on an S3 with 8 MB PSRAM and 16 MB flash (the N16R8 class): [the author's write-up](https://www.hackster.io/marinmandarinegirl/i-trained-my-own-30m-parameter-ai-to-run-on-an-esp32-898629), [Hackster news](https://hackster.io/news/running-a-28-9m-parameter-llm-on-an-8-microcontroller-173f1f370708).
+  - How it fits: 4-bit weights (about 15 MB in all); per-layer embeddings, a big lookup table left in flash and read in pieces of about 450 bytes per token; work split between the fast internal SRAM and the PSRAM.
+  - Use for project 2: each probe writes its own journal and bravado entries on board, instead of the gateway writing them.
+  - Rule check: custom inference code, not ESP-DL or TFLite Micro, and its licence is not checked yet. Use it as a learning reference, not a dependency.
 
-## Project 3: NDT
+## Projects 3 and 4: NDT defect recognition
 - [ESP32-RT-ANN-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ANN-ndt-evaluation) (Karl's own): only two idea links so far.
-- [yolov5](https://github.com/kajjeb/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection.
+- [yolov5](https://github.com/kajjeb/yolov5): training on the PC, with export to int8 TFLite. A small classifier fits the ESP32-S3 better than YOLO detection. Not usable as is: Ultralytics YOLO is AGPL, and projects 3 and 4 take permissive licences only.
 - esp32-ai (above): the memory split for models larger than SRAM.
 
 ## From Karl's Chrome bookmarks (AI folder)

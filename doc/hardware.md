@@ -4,17 +4,17 @@ Every board, part and machine used in the NeuroEvo projects. Keep it up to date 
 
 **How to edit:** change the row, or copy a row and fill it in. Status is one of `owned`, `ordered`, `planned`, `maybe`.
 Leave a cell empty when you don't know it. Prices in the currency you paid in, shipping included if you like (say so in Notes).
-Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 NDT.
+Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 3D UT viewer (PC). "NDT" in a row means projects 3 and 4.
 
 ## Boards
 
 | Item | Role / project | Qty | Status | Where bought | Price | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | M5Stack Cardputer ADV (ESP32-S3) | 0: trainer and test bench (`cardputer_ttt`, `gateway_cardputer`) | 1 | owned | | | Runs the reference sketch. COM22 on the PC. Built-in screen 240x135, keyboard, speaker |
-| ESP32-S3 N16R8 dev board | 1 and 2: gateway; 3: NDT prototype | 5 | ordered | AliExpress | | 16 MB flash, 8 MB PSRAM. Keep GPIO 35-37 free (used by the PSRAM) |
+| ESP32-S3 N16R8 dev board | 1 and 2: gateway; 3, 4: NDT prototype | 5 | ordered | AliExpress | | 16 MB flash, 8 MB PSRAM. Keep GPIO 35-37 free (used by the PSRAM) |
 | ESP32-S3 SuperMini (S3FH4R2) | 1: player nodes (2 needed); 2: Bobiverse probes | 5 | owned | AliExpress | | 4 MB flash, 2 MB PSRAM, no screen |
-| M5Stack CoreP4X (ESP32-P4X) | 3: NDT, after the S3 prototype | | planned | | | 32 MB PSRAM, 480x480 touch, no radio. Not for nodes or gateways (no ESP-NOW with official firmware) |
-| Raspberry Pi 5 | 3: NDT, step g | | maybe | | | Only if the ESP32 boards fall short |
+| M5Stack CoreP4X (ESP32-P4X) | 3, 4: NDT, after the S3 prototype | | planned | | | 32 MB PSRAM, 480x480 touch, no radio. Not for nodes or gateways (no ESP-NOW with official firmware) |
+| Raspberry Pi 5 | 3, 4: NDT, step g | | maybe | | | Only if the ESP32 boards fall short |
 
 ## Identified boards
 
@@ -24,6 +24,7 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1B88 | ESP32-S3 SuperMini | 1: player node "Vegeta" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00` |
 | 1024 | ESP32-S3 SuperMini | 1: player node "Goku" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
+| BAD4 | ESP32-S3 N16R8 dev board | 1: gateway | ESP32-S3 | 16 MB (boot log) | 8 MB (boot log, 8192 KB) | `f8:5b:1b:8b:ba:d4` | 2026-12-09 | `usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00` (the port marked USB) |
 | E170 | M5Stack Cardputer ADV | 0: trainer and test bench; 1: gateway for tests (`gateway_cardputer`) | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
 
 ### How to identify a board
@@ -45,8 +46,8 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 
 | Item | Role / project | Qty | Status | Where bought | Price | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2.8" ILI9341 TFT with XPT2046 touch | 1: gateway screen; 3: NDT prototype screen | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mtYurcJ) | | Screen and touch on separate SPI buses. Wiring in `doc/gateway-display.md` |
-| Board to mount the display on the ESP32-S3 N16R8 | 1: gateway; 3: NDT prototype | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mr98y0F) | | |
+| 2.8" ILI9341 TFT with XPT2046 touch | 1: gateway screen; 3, 4: NDT prototype screen | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mtYurcJ) | | Screen and touch on separate SPI buses. Wiring in `doc/gateway-display.md` |
+| Board to mount the display on the ESP32-S3 N16R8 | 1: gateway; 3, 4: NDT prototype | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mr98y0F) | | |
 | MAX98357A I2S amplifier breakout | 1f: gateway arrival sound | | ordered | [AliExpress](https://a.aliexpress.com/_mP9VDx5) | | Wiring in `doc/gateway-sound.md` (BCLK GPIO 4, LRC 5, DIN 6) |
 | Speaker, 2 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
 | Speaker, 3 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 2 W one |
@@ -54,9 +55,9 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | Breadboards | prototyping (for example the I2S amp) | 2 | owned | | | [Same kind on AliExpress](https://a.aliexpress.com/_mKoI6iJ). Quantity "a couple" |
 | USB hub | powers and connects the boards | 1 | owned | | | [Similar one on AliExpress](https://a.aliexpress.com/_m01Z7A3) |
 | microSD card | 0: M5Launcher apps on the Cardputer | 1 | owned | | | See COMMANDS.md, "Cardputer with M5Launcher" |
-| Raspberry Pi AI HAT+ (or AI HAT+ 2) | 3: NDT, step g | | maybe | | | Goes with the Raspberry Pi 5 |
-| Raspberry Pi Touch Display 2 (7") | 3: NDT, step g | | maybe | | | |
-| SmartiPi Touch Pro 3 Large case | 3: NDT, step g | | maybe | | | Holds the Pi 5 and the 7" display |
+| Raspberry Pi AI HAT+ (or AI HAT+ 2) | 3, 4: NDT, step g | | maybe | | | Goes with the Raspberry Pi 5 |
+| Raspberry Pi Touch Display 2 (7") | 3, 4: NDT, step g | | maybe | | | |
+| SmartiPi Touch Pro 3 Large case | 3, 4: NDT, step g | | maybe | | | Holds the Pi 5 and the 7" display |
 
 ## Development machines
 

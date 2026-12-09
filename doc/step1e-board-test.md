@@ -15,7 +15,7 @@ Commands are for the Steam Deck in the `dev` box, from `~/dev/NeuroEvo`. On the 
 ```bash
 cd ~/dev/NeuroEvo
 git fetch origin
-GW=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<N16R8 MAC>-if00   # N16R8 gateway, its "USB" port; name from ls /dev/serial/by-id/
+GW=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00   # N16R8 gateway BAD4 (its "USB" port)
 VEGETA=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00  # node 1B88
 GOKU=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00    # node 1024
 ls -l $GW $VEGETA $GOKU    # all three must exist; if not, check the hub and `ls /dev/serial/by-id/`
@@ -34,6 +34,8 @@ pio run -e node -t upload --upload-port $VEGETA     # only for the baseline (par
 Flashing keeps the champion, name and `vary` (they are in NVS), so both nodes resume where they were. If an upload needed BOOT held, press reset afterwards.
 
 ## 2. Flash gateway 1.6.4 (from the step e branch)
+
+Already done on 2026-12-09: the N16R8 BAD4 runs `gateway_headless` 1.6.4 (16 MB flash, 8 MB PSRAM). Skip this step unless it was flashed with something else since.
 
 Only one gateway may be on at a time: switch the Cardputer off, or flash it back to the trainer, or the nodes may join the wrong one.
 
