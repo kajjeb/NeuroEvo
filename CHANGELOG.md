@@ -89,4 +89,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 
 - 2026-12-08  NeuroEvo #39  `[docs]` README: N16R8 gateway running, step 1e board test, stadium 3D characters, BobNet site, GitHub cleanup.
 
+- 2026-12-08  NeuroEvo #40  `[docs]` Project 2 gets lettered steps a-i (with Bobiverse PR 5); branch names step2a- to step2i-.
+
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
