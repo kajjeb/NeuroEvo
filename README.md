@@ -85,7 +85,14 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 
 ### Project 2: Bobiverse probes
 Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 23 web-ready 3D models (BobNet signs and relays, star-chart table, map pins and scenery, probes in four states, four probe avatars), a list of 26 real stars for the map, and a first **BobNet site** (3D star chart, fleet, avatars, journal) running on sample data; GitHub Pages is still to be turned on. It uses this repo's engine (`Mlp<9,6,3>`).
-- [ ] 9-6-3 probe network and simulator (two inputs still to be chosen).
+Its plan has lettered steps like project 1 (Bobiverse PR 5), each in that repo's README:
+- [ ] a. Simulator on the PC (seeded scenarios, real star distances).
+- [ ] b. Probe brain: the 9-6-3 network evolved in the simulator, then on a SuperMini (two inputs still to be chosen).
+- [ ] c. BobNet radio: the N16R8 gateway over ESP-NOW (TICK, environment events, position reports).
+- [ ] d. Probe nodes that keep evolving and replicate.
+- [ ] e. BobNet screen: 2D fleet map with flight-path tails, arrival sound.
+- [ ] f. BobNet site live: gateway uploads, probes on the 3D star chart, journal.
+- [ ] g. More fleets. h. Helpers ("guppies"): mining, trade, drones. i. Planets and a 3D universe from Earth.
 
 ### Projects 3, 4 and 5: NDT (private repository)
 The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
@@ -104,7 +111,7 @@ The plans, steps, data rules and code for projects 3, 4 and 5 live in the privat
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
 - **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program).
-- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
+- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. Bobiverse has steps a to i, so its BobNet radio (step c) will be 2.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
 | Firmware | Folder | Version now |
@@ -114,7 +121,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Player node | `src/node/` | 1.3.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.0 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2-<topic>` for Bobiverse, `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -166,14 +173,14 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5
-- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
+- Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
   - [x] Own repo, Meshy prompts, 23 models, real star list (Bobiverse PRs 1, 2).
   - [x] First BobNet site on sample data: 3D star chart, fleet, avatars, journal (Bobiverse PR 3).
   - [ ] Turn on GitHub Pages for the BobNet site (Settings, Pages, branch `main`, folder `/`).
 - Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
-- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time.
+- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time. New: how a copy reaches a new board in step 2d (its network over ESP-NOW, or the new board evolves its own).
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
