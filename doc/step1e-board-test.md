@@ -2,7 +2,7 @@
 
 Goal: check on the real boards what the PC simulation showed (`doc/player-node.md`, "PC simulation of step e"). There, a node scored as it plays lost 24-28% of its games instead of 32-37%.
 
-Setup: Vegeta runs the new node 1.5.0 (step e), Goku keeps the old node 1.3.0, and the Cardputer runs gateway 1.6.4 (15-minute tournaments). Both nodes use `vary 20`. The gateway's serial log is saved to a file, and `tools/tournament_log.py` adds up the results.
+Setup: Vegeta runs the new node 1.5.0 (step e), Goku keeps the old node 1.3.0, and the N16R8 runs gateway 1.6.4 (15-minute tournaments; `gateway_headless` until the screen is wired, the Cardputer's `gateway_cardputer` also works). Both nodes use `vary 20`. The gateway's serial log is saved to a file, and `tools/tournament_log.py` adds up the results.
 
 Two parts:
 - **A. Baseline** (optional, recommended): both nodes on 1.3.0 for 2 or 3 tournaments. This shows how the two champions compare before either learns, so a later gain isn't just "Vegeta was already stronger".
@@ -15,10 +15,10 @@ Commands are for the Steam Deck in the `dev` box, from `~/dev/NeuroEvo`. On the 
 ```bash
 cd ~/dev/NeuroEvo
 git fetch origin
-CARD=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00   # Cardputer (gateway)
+GW=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<N16R8 MAC>-if00   # N16R8 gateway, its "USB" port; name from ls /dev/serial/by-id/
 VEGETA=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00  # node 1B88
 GOKU=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00    # node 1024
-ls -l $CARD $VEGETA $GOKU    # all three must exist; if not, check the hub and `ls /dev/serial/by-id/`
+ls -l $GW $VEGETA $GOKU    # all three must exist; if not, check the hub and `ls /dev/serial/by-id/`
 ```
 
 The variables only live in that terminal. Set them again in each new terminal.
@@ -35,9 +35,11 @@ Flashing keeps the champion, name and `vary` (they are in NVS), so both nodes re
 
 ## 2. Flash gateway 1.6.4 (from the step e branch)
 
+Only one gateway may be on at a time: switch the Cardputer off, or flash it back to the trainer, or the nodes may join the wrong one.
+
 ```bash
 git checkout step1e-learn-from-games && git pull
-pio run -e gateway_cardputer -t upload --upload-port $CARD
+pio run -e gateway_headless -t upload --upload-port $GW    # or -e gateway once the screen is wired
 ```
 
 ## 3. Check each node's settings
@@ -59,7 +61,7 @@ Keep the logs out of the repository folder:
 
 ```bash
 mkdir -p ~/dev/NeuroEvo-logs && cd ~/dev/NeuroEvo-logs
-pio device monitor -p $CARD -b 115200 -f time -f log2file
+pio device monitor -p $GW -b 115200 -f time -f log2file
 ```
 
 - `-f time` puts the time at the start of each line. `-f log2file` also writes everything to `platformio-device-monitor-<date>-<time>.log` in this folder.
