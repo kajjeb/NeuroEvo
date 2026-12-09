@@ -27,14 +27,28 @@ Each board has a fixed port name under `/dev/serial/by-id/` built from its MAC a
 ```
 ls -l /dev/serial/by-id/
 ```
-On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyACM1` = Cardputer E170, `ttyACM2` = node 1B88, `ttyACM3` = node 1024. Those numbers can change; the names below do not. Labels and MACs are listed in `doc/hardware.md`, "Identified boards".
+On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyACM1` = Cardputer E170, `ttyACM2` = node 1B88, `ttyACM3` = node 1024. Those numbers can change; the names below do not. To find a new board: run `ls /dev/serial/by-id/` with it unplugged, then plugged in; the new line is that board. Labels and MACs are listed in `doc/hardware.md`, "Identified boards".
 
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
+
+**N16R8 gateway BAD4** (since 2026-12-09; plug it in by the port marked **USB**, not COM)
+```
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00
+# without the screen (serial only), until the 2.8" screen is wired:
+pio run -e gateway_headless -t upload --upload-port $P
+pio device monitor -e gateway_headless --port $P
+# with the screen and touch:
+pio run -e gateway -t upload --upload-port $P
+pio device monitor -e gateway --port $P
+# log everything to a file as well (keep logs out of the repo folder):
+mkdir -p ~/dev/NeuroEvo-logs && cd ~/dev/NeuroEvo-logs && pio device monitor -p $P -b 115200 -f time -f log2file
+```
+Serial keys: `s` status, `t` start a tournament now, `g` games per tournament, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
 
 **Cardputer ADV E170**
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
-# as the gateway (project 1 tests): build and flash over USB, then watch serial (a = play the arrival clip, s = status, r = restart)
+# as a stand-in gateway (before the N16R8; only if the N16R8 gateway is off): a = arrival clip, s = status, r = restart
 pio run -e gateway_cardputer -t upload --upload-port $P
 pio device monitor -e gateway_cardputer --port $P
 # the trainer
@@ -48,15 +62,16 @@ Flashing over USB removes M5Launcher if it is installed (NVS and the champion st
 **SuperMini node 1B88** Vegeta
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
-pio run -e node -t upload --upload-port $P        # player node (step 1c)
+pio run -e node -t upload --upload-port $P        # player node
 pio device monitor -e node --port $P
 # or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
 ```
+Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off` (from node 1.5.0), `reset` twice. Press reset after flashing so it looks for the gateway again.
 
 **SuperMini node 1024** Goku
 ```
 P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
-pio run -e node -t upload --upload-port $P        # player node (step 1c)
+pio run -e node -t upload --upload-port $P        # player node
 pio device monitor -e node --port $P
 # or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
 ```
