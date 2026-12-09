@@ -5,7 +5,7 @@ Code: `lib/TttLink/src/TttMessages.h` (layouts, encode, decode) and `lib/TttLink
 Tests: `test/test_link/` (`pio test -e native -f test_link`).
 Gateway and node sides of the protocol (step b): `lib/TttGateway/` and `lib/TttLink/src/NodeLink.h`, tested together in `test/test_gateway_link/`; how to run and test them on the boards is in `doc/gateway-espnow.md`, with the choices made where this spec left room.
 
-Items marked **(guess)** are first choices to be checked on the boards. Items marked **(confirmed)** were approved by Karl on 2026-12-05.
+Items marked **(guess)** are first choices to be checked on the boards. Items marked **(confirmed)** were approved by kajjeb on 2026-12-05.
 
 ## Ground rules
 
@@ -128,7 +128,7 @@ ESP-NOW loses packets, and its own delivery callback only says the radio heard t
 
 ESP-NOW and WiFi share one radio, so they always use the same channel. When the gateway joins the router, the router's channel becomes the ESP-NOW channel too. The nodes do not join WiFi, so they must find that channel.
 
-The gateway reports to the website once an hour the way Karl's earlier gateway code does: switch to `WIFI_AP_STA`, join the router (with a timeout), POST the JSON, disconnect, back to `WIFI_STA`. Fitted to this protocol:
+The gateway reports to the website once an hour the way kajjeb's earlier gateway code does: switch to `WIFI_AP_STA`, join the router (with a timeout), POST the JSON, disconnect, back to `WIFI_STA`. Fitted to this protocol:
 
 - **Gateway, at boot:** join the router once to learn its channel, then stay on that channel for ESP-NOW (`esp_wifi_set_channel`). Without a router (no credentials, or the join times out) use channel 1. **(guess)**
 - **Nodes:** find the gateway by channel scan. Broadcast the boot StatusReport on channel 1, wait for the Ack, and if none comes try channels 2 to 13. Keep the channel that answered in NVS and try it first at the next boot. No message format change is needed. **(guess)**
@@ -140,7 +140,7 @@ The gateway reports to the website once an hour the way Karl's earlier gateway c
 
 ## End-of-game and end-of-tournament messages
 
-Karl's answers to the open questions, 2026-12-05:
+kajjeb's answers to the open questions, 2026-12-05:
 
 1. **Keep both versions for now, leaning to the fuller one.** The gateway firmware keeps a setting for each:
    - Minimal: no end-of-game notices; ModeCommand(train) at the end without a summary.

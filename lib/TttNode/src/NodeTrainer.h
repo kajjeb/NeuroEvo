@@ -17,7 +17,7 @@ constexpr uint16_t kDataVersion = 4;
 constexpr const char* kChampionKey = "champ";
 // Flash wears out with writes, so improvements are saved at most every 30 s.
 constexpr uint32_t kSaveMinIntervalMs = 30000;
-// Karl's choice (2026-12-07): nodes vary their play by sometimes taking their
+// kajjeb's choice (2026-12-07): nodes vary their play by sometimes taking their
 // second-best move. 20 percent is a first guess, changed over serial ("vary 30").
 constexpr uint8_t kDefaultVariety = 20;
 

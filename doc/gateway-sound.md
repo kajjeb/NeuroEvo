@@ -4,7 +4,7 @@ When a new player node joins the gateway over ESP-NOW, the gateway plays a clip.
 Project 1 (this gateway): "A legendary Champion has entered the arena!"
 Project 2 (BobNet gateway, later): "A Bob is born!"
 
-The clip in the repo, `data/sounds/arrival_ttt.wav` (4.4 s, 140 KB), is Karl's pick from
+The clip in the repo, `data/sounds/arrival_ttt.wav` (4.4 s, 140 KB), is kajjeb's pick from
 `tools/hype_voices.sh`: the **stadium** style ("Ladies and gentlemen! A legendary Champion has entered the
 arena!", fast and bright, with echo and a crowd roar), with the Piper voice `en_US-ljspeech-high`.
 That voice is trained on the LJ Speech dataset, which is **public domain**, so the clip is free to use like the

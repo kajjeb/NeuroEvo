@@ -62,7 +62,7 @@ Its firmware is not published. Everything below comes from the docs and the data
 **Project 2 (Bobiverse)**
 - It is the closest existing system: 9-6-3 int8 brains with personality inputs, running on S3 nodes, reporting to a gateway.
 - Their inputs suggest candidates for our two missing Bobiverse inputs (for example charisma or threat) and a split between fixed traits (ego, charisma, ambition) and changing state (fear, anger, satisfaction).
-- These are candidates only. The choice is still open and is Karl's to make.
+- These are candidates only. The choice is still open and is kajjeb's to make.
 - Biographies with life steps fit Bob lineages (born, cloned, met aliens, and so on).
 
 **Engine**

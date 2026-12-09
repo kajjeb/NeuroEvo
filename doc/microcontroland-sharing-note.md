@@ -60,7 +60,7 @@ Si ça t'intéresse, je peux ajouter `crossover()` au moteur avec des tests. Le 
 
 Au plaisir de voir naître la première génération!
 
-Karl
+kajjeb
 
 ---
 
@@ -118,4 +118,4 @@ If you're interested, I can add `crossover()` to the engine with tests. `doc/glo
 
 Looking forward to seeing the first generation born!
 
-Karl
+kajjeb
