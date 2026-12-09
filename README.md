@@ -151,9 +151,9 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 
 ### Waiting for parts (N16R8 boards, 2.8" screen, MAX98357A, speakers: ordered, not yet received)
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
-- [ ] 1b on the N16R8: the radio test with the real gateway and both nodes (checklist in `doc/gateway-espnow.md`): retry timing, channel scan, round trip time.
+- [x] 1b on the N16R8 (2026-12-09): `gateway_headless` 1.6.4 on N16R8 BAD4 boots with 16 MB flash and 8 MB PSRAM; both nodes joined and a 20-game tournament ran cleanly on the first try. Still to note: retry timing and round trip time (checklist in `doc/gateway-espnow.md`).
 - [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
-- [ ] Fill in the N16R8 rows in `doc/hardware.md` ("How to identify a board").
+- [x] N16R8 BAD4 row in `doc/hardware.md` (2026-12-09).
 
 ### Later in project 1
 - [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
