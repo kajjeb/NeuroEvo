@@ -84,12 +84,12 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [ ] h. More player nodes in a pyramid-style tournament, after step g (added to the plan 2026-12-08). The number of players, the bracket rules and how a node joins or drops out are still open.
 
 ### Project 2: Bobiverse probes
-Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 23 web-ready 3D models (BobNet signs and relays, star-chart table, map pins and scenery, probes in four states, four probe avatars), a list of 26 real stars for the map, and a first **BobNet site** (3D star chart, fleet, avatars, journal) running on sample data; GitHub Pages is still to be turned on. It uses this repo's engine (`Mlp<9,6,3>`).
+Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 23 web-ready 3D models (BobNet signs and relays, star-chart table, map pins and scenery, probes in four states, four probe avatars), a list of 26 real stars for the map, and a first **BobNet site** (3D star chart, fleet, avatars, journal) running on sample data, live on GitHub Pages since 2026-12-09. It uses this repo's engine (`Mlp<9,6,3>`).
 Its plan has lettered steps like project 1 (Bobiverse PR 5), each in that repo's README:
 - [ ] a. Simulator on the PC (seeded scenarios, real star distances).
 - [ ] b. Probe brain: the 9-6-3 network evolved in the simulator, then on a SuperMini (two inputs still to be chosen).
 - [ ] c. BobNet radio: the N16R8 gateway over ESP-NOW (TICK, environment events, position reports).
-- [ ] d. Probe nodes that keep evolving and replicate.
+- [ ] d. Probe nodes: 5 SuperMinis, each growing a population from one founder probe by replication on the node.
 - [ ] e. BobNet screen: 2D fleet map with flight-path tails, arrival sound.
 - [ ] f. BobNet site live: gateway uploads, probes on the 3D star chart, journal.
 - [ ] g. More fleets. h. Helpers ("guppies"): mining, trade, drones. i. Planets and a 3D universe from Earth.
@@ -176,11 +176,11 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
   - [x] Own repo, Meshy prompts, 23 models, real star list (Bobiverse PRs 1, 2).
   - [x] First BobNet site on sample data: 3D star chart, fleet, avatars, journal (Bobiverse PR 3).
-  - [ ] Turn on GitHub Pages for the BobNet site (Settings, Pages, branch `main`, folder `/`).
+  - [x] GitHub Pages on for the BobNet site (2026-12-09).
 - Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
-- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time. New: how a copy reaches a new board in step 2d (its network over ESP-NOW, or the new board evolves its own).
+- Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time. Decided 2026-12-09: probes replicate inside their own node (5 SuperMini nodes, one founder each, drift in the fixed-at-birth inputs), so no networks go over ESP-NOW; how many probes fit per node is still to measure.
 - Whether the gateway only needs to send nodes an end-of-tournament message (for now both the end-of-game and end-of-tournament messages are sent, fuller by default).
 - Step 1a: screen rotation 1 or 3 on the N16R8.
 - Step 1h: the bracket rules of the pyramid-style tournament with more player nodes.
