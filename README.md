@@ -7,7 +7,7 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 
 0. **Engine**: the hardware-free library in `lib/NeuroEvo/`, with the Cardputer trainer as its test bench.
 1. **Tic-Tac-Toe nodes**: one player per ESP32-S3 SuperMini, a gateway (ESP32-S3 N16R8) that referees and displays the board, talking over ESP-NOW. Weights stay on each node; only small messages go over the air.
-2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel.
+2. **Bobiverse probes**: a 9-6-3 network per probe (explore, travel, replicate), with a BobNet gateway feeding some inputs and a website showing the travel. Planned and built in its own repository, [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-).
 3. **RT ADR** (automated defect recognition on X-ray radiographs): an offline, portable aid that flags possible defects for a qualified inspector. A small int8 CNN trained on the PC by backpropagation (not neuroevolution), first prototyped on an ESP32-S3 N16R8 with the 2.8" touch screen, then tried on an M5Stack CoreP4X. Separate track.
 4. **UT ADR** (ultrasonic testing: PAUT / TFM encoded scans from FMC data): the same CNN approach as project 3, run on reduced inputs (TFM frames or C-scan strips treated as images). Separate track.
 5. **3D UT viewer** (PC): shows an encoded UT scan as a transparent "glass" part with every indication in full 3D, like industrial CT does for X-rays. Reads the same scan files as project 4 and builds the same 3D volume, which then feeds both the viewer and the project 4 model. Runs on the PC, not on an ESP32.
@@ -83,7 +83,8 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [ ] h. More player nodes in a pyramid-style tournament, after step g. The bracket rules are still open.
 
 ### Project 2: Bobiverse probes
-- [ ] 9-6-3 probe network and simulator (two inputs still to be chosen). Roadmap in the Von-Neumann-probe-Bobiverse- repo; the bobiverse-map fork is a possible BobNet site base.
+Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 3D models for the BobNet site and a list of 26 real stars for the map. It uses this repo's engine (`Mlp<9,6,3>`).
+- [ ] 9-6-3 probe network and simulator (two inputs still to be chosen).
 
 ### Projects 3, 4 and 5: NDT (private repository)
 The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
@@ -160,7 +161,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5
-- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. The "intranet café" site moves here: BobNet gets its own repo and site later.
+- Project 2, Bobiverse: starts after project 1. First the environment simulator, then the 9-6-3 network. Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
 - Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)

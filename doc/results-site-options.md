@@ -110,7 +110,7 @@ Karl's choice (2026-12-08): a battle stadium in the spirit of 1990s console mons
 - **Pages:** Arena (latest tournament), Fighters (one card per node: record, streak, mood, generation, firmware), Interviews (post-match words from the winner, newest first), Archive (every tournament, raw JSON, RSS feed).
 - English first, French added as we go.
 
-The "intranet café" look (late-1990s cybercafé, green text, guestbook) moves to Project 2's BobNet site.
+The "intranet café" look (late-1990s cybercafé, green text, guestbook) moves to Project 2's BobNet site. Its assets and plan are in the [Project 2 repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-).
 
 ## Proposed order of work (once an option is chosen)
 1. Agree on the data format above and write it in `doc/` (data dictionary, like microcontroland's).
