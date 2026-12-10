@@ -68,12 +68,12 @@ mkdir -p ~/dev/NeuroEvo-logs && cd ~/dev/NeuroEvo-logs
 pio device monitor -p $GW -b 115200 -f time -f log2file
 ```
 
-- `-f time` puts the time at the start of each line. `-f log2file` also writes everything to `platformio-device-monitor-<date>-<time>.log` in this folder.
+- `-f time` puts the time at the start of each line. `-f log2file` also writes everything to a log file. Which folder and name depends on the PlatformIO version: newer ones write `logs/device-monitor-<date>-<time>.log` inside the folder where you started the monitor (this is what happened on 2026-12-09), older ones write `platformio-device-monitor-<date>-<time>.log` there. Find it with `find ~/dev/NeuroEvo-logs -name '*device-monitor*.log'`.
 - Leave this terminal open for the whole test. Turn off the Deck's sleep in desktop mode (System Settings > Power Management, or Energy Saving) while it runs, or the log stops.
 - In the monitor, type `s` to see the gateway status. It must say `1000 games or 15 min per tournament` and list Vegeta and Goku as player 1 and player 2. Type `t` to start a tournament now, instead of waiting for the first hourly TICK, which comes an hour after the gateway boots.
 - A tournament runs 15 minutes (or 1000 games) and ends with a line like `[tournament 1] over after 812 games: Vegeta 300 wins, Goku 250 wins, 262 draws`. After that, the nodes train until the next TICK, an hour later.
 
-For the baseline (part A), let 2 or 3 tournaments run, then stop the monitor with Ctrl+C and rename the log: `mv platformio-device-monitor-*.log baseline.log`.
+For the baseline (part A), let 2 or 3 tournaments run, then stop the monitor with Ctrl+C and copy or rename the log to `baseline.log` (use the name `find` showed).
 
 ## 5. Flash the new node 1.5.0 on Vegeta (part B)
 
@@ -96,7 +96,7 @@ Vegeta's first tournament on 1.5.0 is still almost a baseline: its scoring chang
 From `~/dev/NeuroEvo-logs`:
 
 ```bash
-mv platformio-device-monitor-<date>-<time>.log test.log     # the part B gateway log
+cp logs/device-monitor-<date>-<time>.log test.log     # the part B gateway log (name from find)
 python3 ~/dev/NeuroEvo/tools/tournament_log.py baseline.log test.log
 ```
 

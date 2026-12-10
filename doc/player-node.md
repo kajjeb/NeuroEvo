@@ -47,6 +47,20 @@ Second round (kajjeb's go, same setup, 900 games): node A's fitness also counts 
 - **Scoring as played pays clearly**: with `vary 20` most games were decided by a node's own second-choice moves, which the fitness never saw. Counting them cut A's losses on both pairs by 7 to 9 points. The rival model on top changes little (-33 and +94 net). So node 1.5.0 scores as played by default, with the rival model on.
 - Run it: `pio run -e rival_sim`, then `.pio/build/rival_sim/program 900 1 6 6750 11 22 c11.txt c22.txt` (see the top of `src/rival_sim/main.cpp`).
 
+## Board test of step e (2026-12-09)
+
+Vegeta on node 1.5.0 (learning), Goku on node 1.3.0, both `vary 20`, gateway 1.6.4 on the N16R8, 1000-game tournaments, one per hour (`doc/step1e-board-test.md`). Vegeta's losses are Goku's wins.
+
+| Run | Tournaments | Vegeta wins | Draws | Vegeta losses |
+|---|---|---|---|---|
+| Baseline, both on 1.3.0 | 2 | 33.0% | 31.4% | 35.5% |
+| First 3 tournaments after flashing Vegeta | 3 | 38.1%, 40.0%, 42.7% | 26.2%, 34.6%, 37.6% | 35.7%, 25.4%, 19.7% |
+| Overnight (about 17 h) | 16 | 37.9% | 39.9% | 22.2% |
+
+- **Losses fell from 35.5% to about 22%**, 13 points, more than the 7 to 9 the PC simulation predicted. Goku kept training the whole time and still lost more. Draws rose to about 40%: both nodes defend perfectly (defence 100.00% in the status reports; random score Vegeta 95.0%, Goku 97.6%).
+- **Caveat**: one pair of nodes and one night. To be sure the gain comes from the firmware and not from Vegeta's champion, flash 1.5.0 on Goku too (or swap the versions) and repeat.
+- **Both nodes went silent at once** at 16:00:14 (uptime about 17 h, tournament 17, game 16773): five forfeits, then every later tournament stopped at once with 0 games ("a node stopped answering") until the log ends at 20:58. Cause not known yet. The gateway kept running. Next check: whether the nodes still print `[train]` lines (then the radio path is the problem) or are dead (power or crash).
+
 ## Serial commands (115200, type and press Enter)
 
 | Command | Does |
