@@ -32,7 +32,12 @@ public:
     }
 
     bool send(const tttlink::Mac& to, const uint8_t* buf, size_t len) override {
-        return esp_now_send(to.b, buf, len) == ESP_OK;
+        esp_err_t err = esp_now_send(to.b, buf, len);
+        if (err != ESP_OK) {   // e.g. the radio's send queue is full or stuck: counted so `s` can show it
+            sendErrors_.fetch_add(1, std::memory_order_relaxed);
+            lastSendError_.store(int(err), std::memory_order_relaxed);
+        }
+        return err == ESP_OK;
     }
 
     void addPeer(const tttlink::Mac& mac) override {
@@ -76,6 +81,12 @@ public:
     // Packets dropped because loop() fell behind; should stay 0.
     static uint32_t overflows() { return overflows_.load(std::memory_order_relaxed); }
 
+    // Times esp_now_send() refused a packet since boot, and the last esp_err_t
+    // code it gave (0 = none). Should stay 0; a growing count means the radio
+    // is stuck (seen as a silent gateway on 2026-12-09, see doc/gateway-espnow.md).
+    static uint32_t sendErrors() { return sendErrors_.load(std::memory_order_relaxed); }
+    static int lastSendError() { return lastSendError_.load(std::memory_order_relaxed); }
+
 private:
     static constexpr int kQueueLen = 24;
 
@@ -95,4 +106,6 @@ private:
     static inline QueueHandle_t queue_ = nullptr;
     // Written in the WiFi task, read in loop(): atomic, since ++ on volatile is deprecated in C++20.
     static inline std::atomic<uint32_t> overflows_{0};
+    static inline std::atomic<uint32_t> sendErrors_{0};
+    static inline std::atomic<int> lastSendError_{0};
 };

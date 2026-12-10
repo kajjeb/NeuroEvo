@@ -61,19 +61,18 @@ Do the same for Vegeta (`fw 1.3.0` for the baseline, or `fw 1.5.0` after step 5)
 
 ## 4. Start logging the gateway
 
-Keep the logs out of the repository folder:
+Use the logging script. It always writes to `~/dev/NeuroEvo-logs/<board>/`:
 
 ```bash
-mkdir -p ~/dev/NeuroEvo-logs && cd ~/dev/NeuroEvo-logs
-pio device monitor -p $GW -b 115200 -f time -f log2file
+~/dev/NeuroEvo/tools/monitor.sh gateway     # also: vegeta, goku (one terminal each)
 ```
 
-- `-f time` puts the time at the start of each line. `-f log2file` also writes everything to a log file. Which folder and name depends on the PlatformIO version: newer ones write `logs/device-monitor-<date>-<time>.log` inside the folder where you started the monitor (this is what happened on 2026-12-09), older ones write `platformio-device-monitor-<date>-<time>.log` there. Find it with `find ~/dev/NeuroEvo-logs -name '*device-monitor*.log'`.
+- The time is put at the start of each line. The log file name is chosen by PlatformIO and can differ between versions, so the summary tool reads every `.log` in the folder.
 - Leave this terminal open for the whole test. Turn off the Deck's sleep in desktop mode (System Settings > Power Management, or Energy Saving) while it runs, or the log stops.
 - In the monitor, type `s` to see the gateway status. It must say `1000 games or 15 min per tournament` and list Vegeta and Goku as player 1 and player 2. Type `t` to start a tournament now, instead of waiting for the first hourly TICK, which comes an hour after the gateway boots.
 - A tournament runs 15 minutes (or 1000 games) and ends with a line like `[tournament 1] over after 812 games: Vegeta 300 wins, Goku 250 wins, 262 draws`. After that, the nodes train until the next TICK, an hour later.
 
-For the baseline (part A), let 2 or 3 tournaments run, then stop the monitor with Ctrl+C and copy or rename the log to `baseline.log` (use the name `find` showed).
+For the baseline (part A), let 2 or 3 tournaments run, then stop the monitor with Ctrl+C. Nothing to rename: start the part B log in a new folder by moving the baseline first: `mv ~/dev/NeuroEvo-logs/gateway ~/dev/NeuroEvo-logs/gateway-baseline`.
 
 ## 5. Flash the new node 1.5.0 on Vegeta (part B)
 
@@ -88,20 +87,17 @@ Vegeta's first tournament on 1.5.0 is still almost a baseline: its scoring chang
 
 ## 6. Watch it (optional)
 
-- Vegeta prints a `[rival]` line after each tournament (positions known, its score against the rival model). To see it, open its monitor in a second terminal: `pio device monitor -p $VEGETA -b 115200 -f time -f log2file`.
+- Vegeta prints a `[rival]` line after each tournament (positions known, its score against the rival model). To see it, open its monitor in a second terminal: `~/dev/NeuroEvo/tools/monitor.sh vegeta`.
 - Vegeta's `[train]` fitness drops when it resumes training in phase 2. That is expected: its own second-choice mistakes now count.
 
 ## 7. Compare
 
-From `~/dev/NeuroEvo-logs`:
-
 ```bash
-cp logs/device-monitor-<date>-<time>.log test.log     # the part B gateway log (name from find)
-python3 ~/dev/NeuroEvo/tools/tournament_log.py baseline.log test.log
+python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway-baseline ~/dev/NeuroEvo-logs/gateway
 ```
 
 The script prints each tournament and, per node, the share of wins, draws and losses, plus the net (wins minus losses). What to look for:
-- **Vegeta's losses** in `test.log` (leaving out its first tournament) compared with `baseline.log`. The simulation predicts a drop of about 7 to 9 points.
+- **Vegeta's losses** in the `gateway` folder (leaving out its first tournament) compared with `gateway-baseline`. The simulation predicts a drop of about 7 to 9 points.
 - **Luck**: in a tournament of about 800 games, the net swings by about ±25 on luck alone. Differences of 50 or more per tournament, repeated over several tournaments, are real.
 
 Paste the script's output in the thread and I'll read it with you.
