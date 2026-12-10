@@ -99,5 +99,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 
 - 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
 - 2026-12-09  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 1000-game tournaments with a 15-minute limit (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`, board test steps.
+- 2026-12-10  NeuroEvo #43  `[docs]` Step 1e board test results, log file names, tournament_log.py totals.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).
