@@ -24,7 +24,7 @@
 //   reset        twice within 5 s: forget the champion and start over
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.5.1"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>

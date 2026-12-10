@@ -26,7 +26,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware. Not kDataVersion, which is the saved format.
-#define FW_VERSION "0.0.4"
+#define FW_VERSION "0.0.5"
 
 #include <M5Cardputer.h>
 #include <NeuroEvo.h>

@@ -275,6 +275,41 @@ static void test_rival_score_rewards_punishing_a_habit() {
     ctx.phase = 1;
 }
 
+// vary > 0 scores each board once and remembers it (c.dpMemo). Running a score
+// twice, on the same Context or on a fresh one, must give the same number,
+// and a leftover memo from another score must never leak in.
+static void test_remembered_scores_do_not_depend_on_leftovers() {
+    Rng r(21);
+    static ttt::Context fresh;
+    ttt::setup(fresh);
+    for (int k = 0; k < 5; k++) {
+        ttt::Genome g;
+        ttt::Net::randomize(g, r);
+        ctx.vary = fresh.vary = 25;
+        ctx.phase = fresh.phase = 2;
+        int first = ttt::fitness(g, &ctx);
+        ttt::randomScore(g, ctx);   // dirties the memo with another score
+        TEST_ASSERT_EQUAL_INT32(first, ttt::fitness(g, &ctx));
+        TEST_ASSERT_EQUAL_INT32(first, ttt::fitness(g, &fresh));
+        ctx.vary = fresh.vary = 0;
+        ctx.phase = fresh.phase = 1;
+    }
+}
+
+// The random-opponent (attack) score always looks at the best moves only,
+// and hands c.vary back unchanged.
+static void test_random_score_ignores_vary_and_restores_it() {
+    Rng r(22);
+    ttt::Genome g;
+    ttt::Net::randomize(g, r);
+    ctx.vary = 0;
+    int best = ttt::randomScore(g, ctx);
+    ctx.vary = 30;
+    TEST_ASSERT_EQUAL_INT32(best, ttt::randomScore(g, ctx));
+    TEST_ASSERT_EQUAL_UINT8(30, ctx.vary);
+    ctx.vary = 0;
+}
+
 int main() {
     ttt::setup(ctx);
     UNITY_BEGIN();
@@ -293,5 +328,7 @@ int main() {
     RUN_TEST(test_rival_counts_fade_and_make_room);
     RUN_TEST(test_rival_score_with_an_empty_model_is_the_score_against_perfect_play);
     RUN_TEST(test_rival_score_rewards_punishing_a_habit);
+    RUN_TEST(test_remembered_scores_do_not_depend_on_leftovers);
+    RUN_TEST(test_random_score_ignores_vary_and_restores_it);
     return UNITY_END();
 }
