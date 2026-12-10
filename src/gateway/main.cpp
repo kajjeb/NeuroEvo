@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.4"
+#define FW_VERSION "1.6.5"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -120,6 +120,26 @@ public:
         }
         Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
                       (unsigned long)((gw->nextTickMs() - millis()) / 60000));
+        // Radio stall guard (gateway 1.6.5): on 2026-12-09 nothing was heard from
+        // either node for 5 hours, so one tournament stopped after 773 games and
+        // every later one stopped at once with 0 games. After
+        // kStopsBeforeRestart stopped tournaments in a row (a node stopped
+        // answering), restart: the players are forgotten, the nodes find the
+        // gateway again, and no tournament starts until two nodes have joined.
+        if (!completed) stopsInRow_++;
+        else stopsInRow_ = 0;
+        if (stopsInRow_ > 0) {
+            Serial.printf("[gateway] radio check: send errors %lu (last code %d), %s last heard %lu s ago, %s last heard %lu s ago\n",
+                          (unsigned long)EspNowRadio::sendErrors(), EspNowRadio::lastSendError(), a.name,
+                          (unsigned long)((millis() - a.lastSeenMs) / 1000), b.name,
+                          (unsigned long)((millis() - b.lastSeenMs) / 1000));
+        }
+        if (stopsInRow_ >= kStopsBeforeRestart) {
+            Serial.printf("[gateway] %d tournaments in a row stopped: restarting the gateway\n", stopsInRow_);
+            Serial.flush();
+            delay(200);
+            ESP.restart();
+        }
         screen::drawAll(gw->match(), extras());
     }
 
@@ -127,6 +147,8 @@ private:
     char moves_[96];   // this game's moves as text, printed when it ends
     int len_ = 0;
     bool refusedOnce_ = false;
+    int stopsInRow_ = 0;   // tournaments in a row that stopped because a node stopped answering
+    static constexpr int kStopsBeforeRestart = 2;
 };
 
 static Log events;
@@ -145,9 +167,10 @@ static void printStatus() {
     tttgw::Settings& s = gw->settings();
     Serial.printf("[gateway] fw %s  mac %s  channel %u  %s\n", FW_VERSION, macText(EspNowRadio::ownMac()),
                   radio.channel(), phases[uint8_t(gw->phase())]);
-    Serial.printf("[gateway] %u games or %lu min per tournament, %s messages, next tick in %ld s, rx overflows %lu\n",
+    Serial.printf("[gateway] %u games or %lu min per tournament, %s messages, next tick in %ld s, rx overflows %lu, send errors %lu (last code %d)\n",
                   s.games, (unsigned long)(s.timeLimitMs / 60000), s.fuller ? "fuller" : "minimal",
-                  (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows());
+                  (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows(),
+                  (unsigned long)EspNowRadio::sendErrors(), EspNowRadio::lastSendError());
     for (int i = 0; i < 2; i++) {
         const tttgw::Node& n = gw->node(i);
         if (!n.used) Serial.printf("[gateway] player %d: none yet\n", i + 1);

@@ -22,6 +22,7 @@ Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]`
 - 1.6.1  2026-12-08  gateway: serial `r` restarts the gateway (instead of the Cardputer's small reset button); players are forgotten and join again. Arrival clip checked on the Cardputer (`a` and node joins).
 - 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by kajjeb with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
 - 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), kajjeb's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
+- 1.6.5  2026-12-10  gateway: counts ESP-NOW send errors (shown in `s`), logs a radio check after a stopped tournament and restarts itself after 2 stopped tournaments in a row (guard against a radio stall, step 1e overnight test).
 - 1.6.4  2026-12-08  gateway: tournaments play for the 15-minute limit by default (games cap 1000), so the step e nodes see many games; `g` cycles 6, 20, 100, 1000.
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
 - 1.3.0  2026-12-06  node: first version, steps c and d. SuperMini player node: trains its own network (same curriculum as the Cardputer trainer, stall-breaker A, one core), champion in flash (`ttt_node`), finds the gateway by channel scan, status every 30 s, plays the champion in tournaments, varied play (20 percent of moves are the second choice, `vary` to change), serial commands s, save, name, vary, reset. Checked on the boards 2026-12-07 with the Cardputer gateway (before varied play was added).
@@ -98,6 +99,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-08  NeuroEvo #41  `[docs]` Project 2 answers: BobNet site live, replication inside each node, geek-lore name list (with Bobiverse PR 6).
 
 - 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
+- 2026-12-10  `[gateway]` Gateway 1.6.5: send-error count, radio check and self-restart after 2 stopped tournaments; `tools/monitor.sh` logs each board to a fixed folder, `tournament_log.py` reads folders.
 - 2026-12-09  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 1000-game tournaments with a 15-minute limit (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`, board test steps.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).

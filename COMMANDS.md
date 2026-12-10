@@ -40,9 +40,12 @@ pio device monitor -e gateway_headless --port $P
 # with the screen and touch:
 pio run -e gateway -t upload --upload-port $P
 pio device monitor -e gateway --port $P
-# log everything to a file as well (keep logs out of the repo folder):
-mkdir -p ~/dev/NeuroEvo-logs && cd ~/dev/NeuroEvo-logs && pio device monitor -p $P -b 115200 -f time -f log2file
+# monitor + log to a fixed folder (~/dev/NeuroEvo-logs/gateway), no searching for files:
+~/dev/NeuroEvo/tools/monitor.sh gateway
+# tournament summary of everything logged there:
+python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway
 ```
+Same for the nodes: `tools/monitor.sh vegeta` and `tools/monitor.sh goku` (logs in `~/dev/NeuroEvo-logs/vegeta` and `.../goku`). Gateway 1.6.5 prints send errors in `s` and restarts itself after 2 stopped tournaments in a row.
 Serial keys: `s` status, `t` start a tournament now, `g` games per tournament, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
 
 **Cardputer ADV E170**
