@@ -117,7 +117,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.4 |
-| Gateway | `src/gateway/` | 1.6.5 |
+| Gateway | `src/gateway/` | 1.6.6 |
 | Player node | `src/node/` | 1.5.0 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.1 |
 
