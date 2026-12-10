@@ -149,7 +149,7 @@ Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second
 - [x] Gateway 1.6.4 flashed on the N16R8 (`gateway_headless`), 2026-12-09.
 - [x] Baseline, both nodes on 1.3.0: two tournaments, Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332 (Vegeta: 33.0% wins, 31.5% draws, 35.6% losses).
 - [x] Vegeta on 1.5.0 against Goku on 1.3.0, one night (2026-12-09, 16 tournaments of 1000 games): Vegeta's losses fell from 35.5% to 22.2% (the PC simulation predicted 7 to 9 points), draws rose from 31.4% to 39.9% (`doc/player-node.md`, "Board test of step e"). One pair and one night only: next, flash 1.5.0 on Goku too, or swap the versions, to rule out a stronger Vegeta champion.
-- [ ] Both nodes went silent at once after about 17 hours (gateway kept running; every tournament after that stopped with 0 games): find out why, starting with whether the nodes still print `[train]` lines.
+- [ ] Both nodes went silent at once after about 17 hours (gateway kept running; every tournament after that stopped with 0 games), and all three boards restarted together at about 21:16 with nobody touching them. Probably shared USB or hub power, not firmware; confirm, and use a powered hub with the Deck's sleep off.
 - [ ] Tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
 - [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
