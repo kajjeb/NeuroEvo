@@ -97,7 +97,7 @@ python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway-basel
 ```
 
 The script prints each tournament and, per node, the share of wins, draws and losses, plus the net (wins minus losses). What to look for:
-- **Vegeta's losses** in `test.log` (leaving out its first tournament) compared with `baseline.log`. The simulation predicts a drop of about 7 to 9 points.
+- **Vegeta's losses** in the `gateway` folder (leaving out its first tournament) compared with `gateway-baseline`. The simulation predicts a drop of about 7 to 9 points.
 - **Luck**: in a tournament of about 800 games, the net swings by about ±25 on luck alone. Differences of 50 or more per tournament, repeated over several tournaments, are real.
 
 Paste the script's output in the thread and I'll read it with you.
