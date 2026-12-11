@@ -47,7 +47,6 @@ Stand-ins cannot be removed without a reboot, and once both player slots are tak
 | `x` | stop the tournament after the current game |
 | `l` | add a stand-in player (at most two, only into free slots) |
 | `f` | switch fuller / minimal end-of-game and end-of-tournament messages |
-| `g` | games per tournament: 6, 20, 100 or 1000 (default: in practice "play for 15 minutes") |
 | `s` | status: MAC, channel, phase, players, next TICK |
 | `h` | help |
 
@@ -85,7 +84,7 @@ In `tttgw::Settings` (`lib/TttGateway/src/Gateway.h`): 1000 games or 15 minutes 
 For the N16R8 gateway, when it arrives. The referee and tournament flow already ran on the Cardputer (`gateway_cardputer`) with both SuperMini nodes on 2026-12-07 (see `doc/player-node.md`); the boot log now shows the current version (1.6.3 or later).
 
 - [ ] Boot log shows `[boot] gateway 1.2.0`, flash 16 MB, PSRAM 8192 KB, display on or off as built.
-- [ ] Two stand-ins (`l`, `l`, `g` until 20, `t`): 20 games, a winner, both back in training.
+- [ ] Two stand-ins (`l`, `l`, `t`): 1000 games or 15 minutes, a winner, both back in training.
 - [ ] `fake_node` finds the gateway: `found the gateway on channel 1` on the fake node, `[node] Fake-.... joined` on the gateway.
 - [ ] One fake node and one stand-in: a tournament completes with no `[referee]` lines and no forfeits.
 - [ ] Unplug the fake node during a tournament: it loses 3 games by forfeit and the tournament stops; plug it back in and it joins the same slot.

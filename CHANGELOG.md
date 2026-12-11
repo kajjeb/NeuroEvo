@@ -23,6 +23,7 @@ Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]`
 - 1.6.1  2026-12-08  gateway: serial `r` restarts the gateway (instead of the Cardputer's small reset button); players are forgotten and join again. Arrival clip checked on the Cardputer (`a` and node joins).
 - 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by kajjeb with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
 - 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), kajjeb's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
+- 1.6.6  2026-12-10  gateway: the `g` key is gone; every tournament plays 1000 games or 15 minutes (a stray `g` press had turned the overnight swap test into 6-game tournaments).
 - 1.6.5  2026-12-10  gateway: counts ESP-NOW send errors (shown in `s`), logs a radio check after a stopped tournament and restarts itself after 2 stopped tournaments in a row (guard against a radio stall, step 1e overnight test).
 - 1.6.4  2026-12-08  gateway: tournaments play for the 15-minute limit by default (games cap 1000), so the step e nodes see many games; `g` cycles 6, 20, 100, 1000.
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
@@ -102,6 +103,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 
 - 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
 - 2026-12-10  `[gateway]` Gateway 1.6.5: send-error count, radio check and self-restart after 2 stopped tournaments; `tools/monitor.sh` logs each board to a fixed folder, `tournament_log.py` reads folders.
+- 2026-12-10  `[gateway]` Gateway 1.6.6: `g` key removed, tournaments always play 1000 games or 15 minutes.
 - 2026-12-10  `[node]` Node 1.5.1: faster phase 2 scoring (remembered positions, attack score without `vary`), PC profile and simulation in doc/player-node.md; cardputer_ttt 0.0.5 rebuilt.
 - 2026-12-09  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 1000-game tournaments with a 15-minute limit (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`, board test steps.
 - 2026-12-10  NeuroEvo #43  `[docs]` Step 1e board test results, log file names, tournament_log.py totals.
