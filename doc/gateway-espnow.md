@@ -91,3 +91,7 @@ For the N16R8 gateway, when it arrives. The referee and tournament flow already 
 - [ ] Status reports every 30 s while training.
 - [ ] `s` shows `rx overflows 0` after a tournament.
 - [ ] Round trip time: note how long a 20-game headless tournament takes; the retry interval (100 ms) is a guess to check against it.
+
+## Incident 2026-12-11: radio wedge mid-tournament
+
+During tournament 4 (game 583, 02:25 Toronto) every send of the gateway was refused with `ESP_ERR_ESPNOW_NO_MEM` (code 12391; 43 in 5 seconds) and both nodes stopped hearing it. The nodes stayed in play mode for hours; the 1.6.5 guard restarted the gateway an hour later, but the nodes never rejoined. Same pattern as 2026-12-09, 16:00. Not tied to uptime (gateway up 28 h, nodes 3.7 h). The cause of the refused sends is still unknown. Fixes: gateway 1.6.7 restarts at once when a stopped tournament had 10 or more refused sends; node 1.5.3 leaves play mode after 2 minutes of silence and searches again. The send-error counter and `[gateway] radio check` lines stay in the log to catch the next one.

@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.6"
+#define FW_VERSION "1.6.7"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -74,6 +74,7 @@ public:
                       s.randomScore / 10.0, s.freeHeapKb, (unsigned long)s.uptimeS);
     }
     void tournamentStarted(uint16_t id) override {
+        errorsAtStart_ = EspNowRadio::sendErrors();
         const gwui::Match& m = gw->match();
         Serial.printf("[tournament %u] start, tick %lu: %s vs %s, up to %u games or %lu min\n", id,
                       (unsigned long)gw->tick(), m.name(0), m.name(1), gw->settings().games,
@@ -129,8 +130,15 @@ public:
                           (unsigned long)((millis() - a.lastSeenMs) / 1000), b.name,
                           (unsigned long)((millis() - b.lastSeenMs) / 1000));
         }
-        if (stopsInRow_ >= kStopsBeforeRestart) {
-            Serial.printf("[gateway] %d tournaments in a row stopped: restarting the gateway\n", stopsInRow_);
+        // 2026-12-11: the radio wedged mid-tournament (43 sends refused with
+        // "out of memory" in 5 seconds). Waiting for a second stopped tournament
+        // would idle an hour for nothing, so a stop with many refused sends
+        // restarts at once. The nodes now rejoin by themselves (NodeLink play timeout).
+        uint32_t refused = EspNowRadio::sendErrors() - errorsAtStart_;
+        bool wedged = !completed && refused >= kRefusedForQuickRestart;
+        if (stopsInRow_ >= kStopsBeforeRestart || wedged) {
+            if (wedged) Serial.printf("[gateway] %lu sends refused during the tournament: restarting the gateway\n", (unsigned long)refused);
+            else Serial.printf("[gateway] %d tournaments in a row stopped: restarting the gateway\n", stopsInRow_);
             Serial.flush();
             delay(200);
             ESP.restart();
@@ -144,6 +152,8 @@ private:
     bool refusedOnce_ = false;
     int stopsInRow_ = 0;   // tournaments in a row that stopped because a node stopped answering
     static constexpr int kStopsBeforeRestart = 2;
+    uint32_t errorsAtStart_ = 0;   // EspNowRadio::sendErrors() when the tournament began
+    static constexpr uint32_t kRefusedForQuickRestart = 10;
 };
 
 static Log events;

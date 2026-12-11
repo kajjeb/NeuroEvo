@@ -75,7 +75,7 @@ Sent at boot, after every mode change, and on a timer while training **(confirme
 | games, wins, draws, losses | u16 each | this node's tournament result |
 | rank | u8 | 1 = best win percentage |
 
-- Play: the node finishes the current generation, keeps its champion, and waits for MoveRequests. It does not train in play mode.
+- Play: the node finishes the current generation, keeps its champion, and waits for MoveRequests. It does not train in play mode. If nothing at all arrives from the gateway for 2 minutes (`kPlayTimeoutMs`, node 1.5.3), the node goes back to training and searches for the gateway again, because a node in play mode sends nothing and would never notice a dead gateway.
 - Train: the node goes back to evolving. When sent at the end of a tournament it carries the node's result (summary fields) unless the gateway setting turns that off; see below.
 
 ### 5. Ack, either direction (11 bytes)

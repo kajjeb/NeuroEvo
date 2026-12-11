@@ -18,6 +18,11 @@ namespace tttlink {
 constexpr uint32_t kStatusEveryMs = 30000;
 constexpr uint8_t kLostAfterFailures = 3;
 constexpr uint32_t kSearchPauseMs = 500;
+// In play mode a node sends nothing of its own, so a dead gateway would never
+// show. If nothing at all arrives from the gateway for this long, the node
+// goes back to training and searches for it again. A tournament never goes
+// quiet this long: moves arrive every few milliseconds.
+constexpr uint32_t kPlayTimeoutMs = 120000;
 
 class NodeLink {
 public:
@@ -49,6 +54,14 @@ public:
     // Call often. Sends due retries, searches for the gateway, reports status.
     void poll(uint32_t nowMs) {
         now_ = nowMs;
+        if (mode_ == Mode::Play && connected_ && (int32_t)(nowMs - lastHeardMs_) >= (int32_t)kPlayTimeoutMs) {
+            mode_ = Mode::Train;   // the gateway is gone (stalled, restarted, lost): train and search again
+            connected_ = false;
+            failuresInRow_ = 0;
+            out_.cancel();
+            nextStatusMs_ = nowMs;
+            playTimeouts_++;
+        }
         if (out_.due(nowMs)) {
             radio_.send(outTo_, out_.buf(), out_.len());
         } else if (!out_.busy() && out_.failed() && !failSeen_) {
@@ -72,10 +85,14 @@ public:
         if (!peekHeader(buf, len, h)) return;
         if (h.type == uint8_t(Type::Ack)) {
             Ack a;
-            if (decode(buf, len, a)) onAck(from, a);
+            if (decode(buf, len, a)) {
+                if (connected_ && from == gateway_) lastHeardMs_ = nowMs;
+                onAck(from, a);
+            }
             return;
         }
         if (!connected_ || from != gateway_) return;   // only the gateway gives orders
+        lastHeardMs_ = nowMs;
         if (inbox_.isRepeat(h.seq)) {
             radio_.send(gateway_, inbox_.answer(), inbox_.answerLen());
             return;
@@ -92,6 +109,8 @@ public:
     // Failed broadcast rounds since boot: the firmware moves to the next WiFi
     // channel each time this goes up.
     uint32_t searchRounds() const { return searchRounds_; }
+    // Times the node gave up on a silent gateway in play mode (kPlayTimeoutMs) since boot.
+    uint32_t playTimeouts() const { return playTimeouts_; }
     uint16_t movesPlayed() const { return moves_; }
     // From end-of-game notices (fuller messages only).
     uint16_t gamesSeen() const { return games_; }
@@ -177,6 +196,7 @@ private:
     void onModeCommand(const ModeCommand& m) {
         Mode before = mode_;
         mode_ = Mode(m.mode);
+        lastHeardMs_ = now_;   // the play timeout counts from the last word of the gateway
         if (m.hasSummary) summary_ = m;
         if (mode_ == Mode::Play) out_.cancel();   // no status reports during a tournament
         sendAck(m.h.seq, Type::ModeCommand, AckCode::Ok);
@@ -194,7 +214,7 @@ private:
     Mac outTo_ = Mac::broadcast();
     Mac gateway_ = Mac::broadcast();
     uint16_t ackSeq_;
-    uint32_t now_ = 0, nextStatusMs_ = 0, searchRounds_ = 0;
+    uint32_t now_ = 0, nextStatusMs_ = 0, searchRounds_ = 0, lastHeardMs_ = 0, playTimeouts_ = 0;
     uint8_t failuresInRow_ = 0;
     bool connected_ = false, failSeen_ = true;
     Mode mode_ = Mode::Train;
