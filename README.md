@@ -160,6 +160,7 @@ Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_E
 - [ ] ESP-NOW stress test, apart from the game (`espnow_stress` firmware, written; steps in `doc/espnow-stress.md`): one board sends to another as fast as it can and counts sends until the first refusal, then the same with a fixed gap (for example 10 and 50 per second), then paced (one in flight). If the wedge comes after about the same number of sends at every speed, the number of sends is the issue; if only the fast runs wedge, speed is. Also tells the real send rate limit.
 - [ ] Pacing: one packet in flight, the next after the send callback (deadline about 20 ms); compare refusals with pacing on and off.
 - [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes.
+- [ ] Staggered radio start: every board waits 1.5 s plus a random 0 to 3 s before starting WiFi, so boards on one power supply do not all draw their start-up peak (about 730 mA on an S3) at once after a power cut (idea from the microcontroland author; may explain the restart of all three boards on 2026-12-09).
 - [ ] Optional: more WiFi send buffers (build setting) if pacing is not enough; Espressif's suggestion in the issue.
 - [ ] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost.
 
