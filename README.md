@@ -158,7 +158,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [x] 3D arena from the warrior's view, with kajjeb's Meshy AI fighters (idle, victory and defeat animations) and seven crowd fan types; stand-in shapes hidden while the models load (stadium PRs 2 to 6).
 - [ ] GitHub Action that keeps the index and the RSS feed current.
 - [ ] French text (English first, French added as we go).
-- [ ] Gateway upload: one JSON file per tournament, with a token limited to the site repo.
+- [x] Gateway upload (gateway 1.7.0, `doc/gateway-site-upload.md`): one JSON file per tournament, token limited to the site repo. Written and tested on the PC; not yet run on the board.
 
 ### Waiting for parts (N16R8 gateway received 2026-12-09; 2.8" screen wiring, MAX98357A and speakers still to come)
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
