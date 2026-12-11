@@ -191,8 +191,10 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `accepted`, `done`, in flight | Gateway 1.6.8: sends `esp_now_send` took (`accepted`), send callbacks received (`done`), and the difference (in flight): packets still waiting inside the radio. |
 | `undelivered` ("not acked") | Done sends whose peer's radio never acked them (node off, out of range, or busy). |
 | internal RAM (`MALLOC_CAP_INTERNAL`) | The chip's own fast memory, as opposed to PSRAM (the extra 8 MB chip). The WiFi driver takes its send buffers from it. "Lowest" = the least ever free since boot; "largest block" = the biggest piece still free in one run (small pieces scattered around = fragmentation). |
-| `RadioWatch`, streak | Gateway 1.6.8 (`lib/TttLink/src/RadioWatch.h`): a streak is refused sends in a row. The watch tries cures in order: wait (a burst clears by itself), `reinit` after 1 s (`kReinitAfterMs`), board restart 3 s later (`kRestartAfterMs`), and logs which one worked. |
+| `RadioWatch`, streak | Gateway 1.6.8 (`lib/TttLink/src/RadioWatch.h`): a streak is refused sends in a row. The watch tries cures in order: wait (a burst clears by itself), `reinit` after 1 s (`kReinitAfterMs`), `wifiRestart` and then a board restart, each 2 s after the last (`kNextStepMs`), and logs which one worked (`Cure`). |
 | `reinit` | Restart ESP-NOW only (`esp_now_deinit` then `esp_now_init`) and add the peers again; WiFi stays on. |
+| `wifiRestart` | Stop and start the whole WiFi driver (`WiFi.mode(WIFI_OFF)` then station mode again), then ESP-NOW, same channel and peers. |
+| pacing | Sending the next packet only after the previous one's send callback (one packet in flight). Espressif's advice; planned after the 1.6.8 logs. |
 | probe | A one-byte broadcast with no protocol header, sent while sends are refused to test whether the radio takes sends again. Nodes drop it unread. |
 | `ESP_ERR_ESPNOW_NO_MEM` (12391) | The error `esp_now_send` gave on 2026-12-09 and 2026-12-11: "out of memory", no room to queue another packet. |
 | `you` | The side the node plays: +1 X, -1 O. |

@@ -262,8 +262,16 @@ static void startSound() {
 }
 
 // Gateway 1.6.8: acts on a streak of refused sends at once (RadioWatch.h):
-// wait, then restart ESP-NOW, then restart the board, and logs which cure
+// wait, then restart ESP-NOW, then WiFi, then the board, and logs which cure
 // worked. The log lines are what tells where the fault is.
+static const char* cureName(tttlink::RadioWatch::Cure c) {
+    switch (c) {
+        case tttlink::RadioWatch::Cure::Reinit: return "ESP-NOW restart";
+        case tttlink::RadioWatch::Cure::WifiRestart: return "WiFi restart";
+        default: return "waiting";
+    }
+}
+
 static void watchRadio(uint32_t now) {
     using A = tttlink::RadioWatch::Action;
     tttlink::RadioWatch& w = radio.watch();
@@ -280,8 +288,16 @@ static void watchRadio(uint32_t now) {
             radio.probe();
             lastProbeMs = now;
             break;
+        case A::WifiRestart:
+            Serial.printf("[radio] still refused after the ESP-NOW restart (%lu ms): restarting WiFi\n",
+                          (unsigned long)w.streakMs(now));
+            printRadioLine("before WiFi restart");
+            if (!radio.wifiRestart()) Serial.println("[radio] ESP-NOW failed to start after the WiFi restart");
+            radio.probe();
+            lastProbeMs = now;
+            break;
         case A::Restart:
-            Serial.printf("[radio] still refused after the ESP-NOW restart (%lu ms, %lu sends in all): restarting the gateway\n",
+            Serial.printf("[radio] still refused after the WiFi restart (%lu ms, %lu sends in all): restarting the gateway\n",
                           (unsigned long)w.streakMs(now), (unsigned long)w.streak());
             printRadioLine("before restart");
             Serial.flush();
@@ -291,7 +307,7 @@ static void watchRadio(uint32_t now) {
         case A::Recovered:
             Serial.printf("[radio] sends accepted again after %lu refused in %lu ms (cure: %s)\n",
                           (unsigned long)w.lastStreak(), (unsigned long)w.lastStreakMs(),
-                          w.recoveredBy() == tttlink::RadioWatch::Cure::Reinit ? "ESP-NOW restart" : "waiting");
+                          cureName(w.recoveredBy()));
             printRadioLine("recovered");
             break;
         case A::None:

@@ -153,6 +153,15 @@ Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second
 - [ ] Tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
 - [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
+### Now: ESP-NOW "out of memory" wedge (step 1b, [PR 49](https://github.com/kajjeb/NeuroEvo/pull/49))
+Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_ESPNOW_NO_MEM` until a restart. It matches an open ESP-IDF bug on the ESP32-S3 ([issue 18682](https://github.com/espressif/esp-idf/issues/18682)). Traffic per mode and the analysis: `doc/gateway-espnow.md`.
+- [x] Gateway 1.6.7 and node 1.5.3: restart and rejoin after a wedge (PR 48).
+- [ ] Gateway 1.6.8: log sends, send callbacks and RAM; cure ladder wait, ESP-NOW restart, WiFi restart, board restart (PR 49). Flash the gateway, run overnight, read the `[radio]` lines after the next wedge.
+- [ ] Pacing: one packet in flight, the next after the send callback (deadline about 20 ms); compare refusals with pacing on and off.
+- [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes.
+- [ ] Optional: more WiFi send buffers (build setting) if pacing is not enough; Espressif's suggestion in the issue.
+- [ ] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost.
+
 ### Step 1g: Tic Tac Toe Stadium site
 GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. First version of the site is up.
 - [x] 3D arena from the warrior's view, with kajjeb's Meshy AI fighters (idle, victory and defeat animations) and seven crowd fan types; stand-in shapes hidden while the models load (stadium PRs 2 to 6).

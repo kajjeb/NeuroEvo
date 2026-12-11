@@ -105,12 +105,33 @@ What the code tells us, before any new log:
 - The gateway did not log its own memory, so a leak could not be ruled out.
 - A restart cures it (the 3-hour run after PR 48 was clean), so the fault lives in the gateway's RAM or driver state, not in the room's radio traffic.
 
+**A known ESP-IDF bug matches.** [esp-idf issue 18682](https://github.com/espressif/esp-idf/issues/18682) (open, no fix yet) reports the same wedge on the ESP32-S3: after tens of thousands to over a million sends, every `esp_now_send` returns `ESP_ERR_ESPNOW_NO_MEM` for good, because the WiFi driver's send buffers are never handed back. An ESP-NOW restart did not reliably cure it there; a full WiFi stop and start (or `WiFi.mode` off and on) did. One reporter made it practically disappear by keeping one packet in flight (send the next only after the send callback). A related report ([issue 19269](https://github.com/espressif/esp-idf/issues/19269)) shows sends that are accepted but never go out and never get a callback; after 20 to 30 of those the driver runs out of buffers. Our numbers fit: about 17,000 gateway sends per tournament (below), so the two wedges came after very roughly 60,000 and 290,000 gateway sends since boot (estimated from the tournament and game numbers). Espressif could not reproduce it and suggested bigger send buffers.
+
 Three possible causes, and the log line that tells them apart (`[radio] sends refused: ...`, printed at the first refusal):
 
 | Cause | in flight | RAM free / largest block | Cured by |
 |---|---|---|---|
 | Burst: sends faster than the air | a few, falling | normal | waiting (`cure: waiting`, a few ms) |
-| ESP-NOW or WiFi send path stuck (callbacks stop) | high and stuck; `last done` many seconds ago | normal | ESP-NOW restart if the fault is in ESP-NOW; board restart if it is in the WiFi driver |
+| ESP-NOW or WiFi send path stuck (callbacks stop; the known bug) | high and stuck; `last done` many seconds ago | normal | ESP-NOW restart if the fault is in ESP-NOW; WiFi restart if it is in the WiFi driver (what issue 18682 found) |
 | Memory: leak or fragmentation | near 0 | low, or largest block small; falling from one `after tournament` line to the next | board restart only |
 
+The ladder in 1.6.8 has four steps: wait (1 s), ESP-NOW restart, WiFi restart (2 s later), board restart (2 s later). The `cure:` word in the `recovered` line names the step that worked.
+
 Leave `tools/monitor.sh gateway` running as before; after the next incident, `grep '\[radio\]'` in the gateway log shows the snapshot, the cure tried and whether it worked. Fixes then depend on the answer: pacing sends to the callbacks (one packet in flight at a time) for bursts, the ESP-NOW restart kept as the cure for a stuck send path, or finding the leak.
+
+### How much the boards send (from the code, gateway 1.6.8, node 1.5.3)
+
+Every message is a small ESP-NOW packet (12 to 25 bytes). An answer that does not come within 100 ms brings a resend, up to 5 tries; the counts below assume no losses.
+
+| Mode | Who sends | Packets |
+|---|---|---|
+| Training (between tournaments) | each node: a status report every 30 s (the `[status]` line on the gateway); the gateway acks it | 2 per node per 30 s, about 8 a minute in all |
+| Tournament start and end | gateway: a mode command to each node; each node acks | 4 |
+| Each move | gateway: move request to the mover; node: move reply; gateway: ack with the result and next turn | 3 (gateway 2, node 1) |
+| End of each game (fuller messages) | gateway: end-of-game notice to both nodes, in the same millisecond as the last move's ack; each node acks | 4 (gateway 2, nodes 2) |
+
+A game has 5 to 9 moves (about 8 on average, with many draws), so about 18 gateway sends and 28 packets on the air per game. Headless, 1000 games take about 3 min 12 s (100 ms pause between games, no pause between moves): about 5 games a second, so **about 90 gateway sends a second and 150 packets a second on the air, with bursts of 3 sends at once at each game end**, for about 17,000 gateway sends per tournament. Between tournaments the radio is almost silent. At ESP-NOW's default 1 Mbit/s a packet with its radio ack takes about 1 ms of air, so the channel is about 15 % busy during a tournament (more if the home WiFi shares channel 1).
+
+Two ways to lower the load, and what each does to the wedge:
+- **Slower tournaments** (kajjeb, 2026-12-11: 1000 games in about 10 minutes is plenty): a 500 ms pause between games (`gameGapMs`) gives about 600 ms per game, so about 30 sends a second. Fewer sends per second, but the same 17,000 per tournament; if the bug is "after N sends", it comes as late in tournaments as before, only later in minutes.
+- **Pacing** (Espressif's advice and the cure reported in issue 18682): send the next packet only after the previous one's send callback, with a short deadline (about 20 ms) in case a callback never comes. There is no published "best delay": the callback is the signal. A unicast callback normally arrives 1 to 3 ms after the send. Plan: measure it in the `[radio]` lines, then test pacing on and off against the refusal count.

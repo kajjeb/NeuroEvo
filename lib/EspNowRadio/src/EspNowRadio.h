@@ -52,6 +52,21 @@ public:
         return startEspNow();
     }
 
+    // Stops and starts the whole WiFi driver (WiFi.mode OFF runs
+    // esp_wifi_stop and esp_wifi_deinit), then ESP-NOW, same channel and peers.
+    // Step 3 of the RadioWatch ladder: in esp-idf issue 18682 (the same "out of
+    // memory" wedge on the ESP32-S3) only this cured it, not an ESP-NOW restart.
+    bool wifiRestart() {
+        esp_now_deinit();
+        done_.store(accepted_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        WiFi.mode(WIFI_OFF);
+        delay(50);
+        WiFi.mode(WIFI_STA);
+        WiFi.disconnect();
+        setChannel(channel_);
+        return startEspNow();
+    }
+
     // A send nobody answers, to test whether the radio accepts sends again
     // (used while sends are refused and the protocol has nothing to send).
     // Byte 0 is not the protocol's magic number, so nodes drop it unread.
@@ -77,6 +92,7 @@ public:
     // router connection the channel can only be set in promiscuous mode
     // (listen-to-everything mode, switched on just long enough to change it).
     void setChannel(uint8_t channel) {
+        channel_ = channel;   // kept for wifiRestart()
         esp_wifi_set_promiscuous(true);
         esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
         esp_wifi_set_promiscuous(false);
@@ -165,6 +181,7 @@ private:
     static void onSent(const uint8_t*, esp_now_send_status_t st) { sentStatus(st == ESP_NOW_SEND_SUCCESS); }
 #endif
 
+    uint8_t channel_ = 1;
     tttlink::Mac peers_[kMaxPeers];
     int peerCount_ = 0;
     tttlink::RadioWatch watch_;
