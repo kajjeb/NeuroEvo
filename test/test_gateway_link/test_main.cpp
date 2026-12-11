@@ -26,6 +26,7 @@ struct SimRadio : Radio {
     Air* air;
     Mac self;
     bool deaf = false;   // drops everything sent to this station
+    bool mute = false;   // sends nothing: a radio that is wedged
     bool send(const Mac& to, const uint8_t* buf, size_t len) override;
 };
 
@@ -54,6 +55,7 @@ struct Air {
 };
 
 bool SimRadio::send(const Mac& to, const uint8_t* buf, size_t len) {
+    if (mute) return false;
     air->push(self, to, buf, len);
     return true;
 }
@@ -318,6 +320,36 @@ static void test_a_silent_node_loses_and_the_tournament_stops() {
     TEST_ASSERT_EQUAL(Mode::Train, w.a->mode());   // the live node goes back to training
 }
 
+// The overnight failure of 2026-12-11: the gateway's radio wedged in the middle
+// of a tournament (every send refused), so the nodes sat in play mode for ever.
+// A node must give up after kPlayTimeoutMs, train again, and rejoin a gateway
+// that has been restarted.
+static void test_a_node_leaves_play_mode_when_the_gateway_goes_silent_and_rejoins() {
+    World w(manual(1000));
+    w.run(50);
+    w.gw->startTournament(w.now);
+    w.run(200);
+    TEST_ASSERT_EQUAL(Mode::Play, w.a->mode());
+    w.gwRadio.mute = true;   // the gateway wedges
+    w.run(kPlayTimeoutMs - 1000);
+    TEST_ASSERT_EQUAL(Mode::Play, w.a->mode());   // not yet
+    TEST_ASSERT_EQUAL_UINT32(0, w.a->playTimeouts());
+    w.run(3000);
+    TEST_ASSERT_EQUAL(Mode::Train, w.a->mode());
+    TEST_ASSERT_EQUAL(Mode::Train, w.b->mode());
+    TEST_ASSERT_FALSE(w.a->connected());
+    TEST_ASSERT_EQUAL_UINT32(1, w.a->playTimeouts());
+    // the gateway restarts (a new Gateway object, empty player list) and the radio works again
+    w.rec = Recorder();
+    delete w.gw;
+    w.gw = new Gateway(w.gwRadio, w.rec, w.settings, 1000);
+    w.gwRadio.mute = false;
+    w.run(2000);
+    TEST_ASSERT_TRUE(w.a->connected());
+    TEST_ASSERT_TRUE(w.b->connected());
+    TEST_ASSERT_EQUAL(2, w.gw->nodeCount());
+}
+
 // A radio that sends nothing: the node is switched on but never heard.
 struct MuteRadio : Radio {
     bool send(const Mac&, const uint8_t*, size_t) override { return true; }
@@ -496,6 +528,7 @@ int main() {
     RUN_TEST(test_a_late_reply_for_an_old_move_is_stale);
     RUN_TEST(test_a_rebooted_node_keeps_its_slot);
     RUN_TEST(test_a_network_player_never_forfeits);
+    RUN_TEST(test_a_node_leaves_play_mode_when_the_gateway_goes_silent_and_rejoins);
     RUN_TEST(test_status_reports_come_on_a_timer_while_training);
     RUN_TEST(test_a_node_sees_every_opponent_move);
     return UNITY_END();

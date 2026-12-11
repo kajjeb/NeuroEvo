@@ -25,7 +25,7 @@
 //   reset        twice within 5 s: forget the champion and start over
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.5.2"
+#define FW_VERSION "1.5.3"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -94,6 +94,14 @@ static void reportChanges() {
     static bool wasConnected = false;
     static tttlink::Mode lastMode = tttlink::Mode::Train;
     static uint16_t lastGames = 0, lastTournament = 0;
+    static uint32_t lastTimeouts = 0;
+
+    // Play mode and no word from the gateway for 2 minutes: the node went back to
+    // training by itself and is searching for the gateway again.
+    if (nodeLink->playTimeouts() != lastTimeouts) {
+        lastTimeouts = nodeLink->playTimeouts();
+        Serial.println("[link] no word from the gateway for 2 minutes in play mode: back to training, searching again");
+    }
 
     // No answer from a gateway on this channel: try the next (spec: WiFi channel).
     if (nodeLink->searchRounds() != rounds) {
