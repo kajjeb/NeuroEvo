@@ -14,13 +14,14 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.7"
+#define FW_VERSION "1.7.0"
 
 #include <Arduino.h>
 #include <Gateway.h>
 #include <GatewaySound.h>
 #include <GatewayUi.h>
 #include <TicTacToe.h>
+#include <TournamentReport.h>
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
 #endif
@@ -29,11 +30,27 @@
 #include "Screen.h"
 #include "Sound.h"
 #include "StandIns.h"
+#include "Upload.h"
 
 static GatewayRadio radio;               // ESP-NOW plus the stand-in players (StandIns.h)
 static tttgw::Gateway* gw = nullptr;     // gw = the gateway logic (lib/TttGateway), made in setup()
 static sound::GatewaySpeaker speaker;    // the speaker picked by GW_SOUND (Sound.h)
 static gwsound::Announcer announcer(speaker);   // plays the clips one after another
+
+// Step 1g: the tournament result file for the site. Log fills `rec` while games
+// are played; when the tournament ends it is queued in `pending` and sent from
+// loop() (sendReport) once the nodes are training again.
+static ttreport::Recorder rec;
+static upload::Config netCfg;
+static struct Pending {
+    bool on = false;
+    ttreport::Recorder rec;     // copy of the finished tournament (small: about 0.5 KB)
+    uint32_t startMs = 0, endMs = 0;   // millis() at start and end, turned into clock time once the internet gives it
+    uint32_t nextTryMs = 0;
+    int tries = 0;
+} pending;
+static constexpr int kUploadTries = 4;
+static constexpr uint32_t kRetryMs = 5UL * 60000;
 
 static const char* macText(const tttlink::Mac& m) {
     static char buf[18];
@@ -74,6 +91,15 @@ public:
                       s.randomScore / 10.0, s.freeHeapKb, (unsigned long)s.uptimeS);
     }
     void tournamentStarted(uint16_t id) override {
+        startMs_ = millis();
+        ttreport::Player p[2];
+        for (int i = 0; i < 2; i++) {
+            const tttgw::Node& n = gw->node(i);
+            snprintf(p[i].id, sizeof p[i].id, "%02x%02x", n.mac.b[4], n.mac.b[5]);   // last 4 hex digits of the MAC
+            snprintf(p[i].name, sizeof p[i].name, "%s", n.name);
+            p[i].generation = n.last.generation;
+        }
+        rec.begin(id, FW_VERSION, p[0], p[1]);
         errorsAtStart_ = EspNowRadio::sendErrors();
         const gwui::Match& m = gw->match();
         Serial.printf("[tournament %u] start, tick %lu: %s vs %s, up to %u games or %lu min\n", id,
@@ -84,11 +110,13 @@ public:
         Serial.printf("[tick %lu] no tournament: %s\n", (unsigned long)gw->tick(), why);
     }
     void gameStarted(const gwui::Match& m) override {
+        nMoves_ = 0;
         len_ = snprintf(moves_, sizeof moves_, "[game %u] X %s, O %s:", m.gameId(), m.name(m.playerOf(1)),
                         m.name(m.playerOf(-1)));
         screen::drawAll(m, extras());
     }
     void moved(const gwui::Match& m, int previousLastMove) override {
+        if (nMoves_ < 9) cells_[nMoves_++] = (uint8_t)m.lastMove();
         if (len_ < (int)sizeof moves_ - 4) len_ += snprintf(moves_ + len_, sizeof moves_ - len_, " %d", m.lastMove());
         screen::drawMove(m, previousLastMove, extras());
     }
@@ -98,6 +126,8 @@ public:
     }
     void gameEnded(const gwui::Match& m) override {
         ttt::Status st = m.status();
+        int winnerSlot = st == ttt::kDraw ? -1 : m.playerOf(st == ttt::kXWins ? 1 : -1);
+        rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
         const char* why = m.forfeited() ? " (forfeit)" : "";
         if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_);
         else Serial.printf("%s -> %s wins%s\n", moves_, m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
@@ -134,6 +164,7 @@ public:
         // "out of memory" in 5 seconds). Waiting for a second stopped tournament
         // would idle an hour for nothing, so a stop with many refused sends
         // restarts at once. The nodes now rejoin by themselves (NodeLink play timeout).
+        queueReport();
         uint32_t refused = EspNowRadio::sendErrors() - errorsAtStart_;
         bool wedged = !completed && refused >= kRefusedForQuickRestart;
         if (stopsInRow_ >= kStopsBeforeRestart || wedged) {
@@ -146,7 +177,21 @@ public:
         screen::drawAll(gw->match(), extras());
     }
 
+    // Called at the end of tournamentEnded, before any restart.
+    void queueReport() {
+        if (rec.gamesPlayed() == 0) return;   // nothing to show
+        pending.on = true;
+        pending.rec = rec;
+        pending.startMs = startMs_;
+        pending.endMs = millis();
+        pending.nextTryMs = millis();
+        pending.tries = 0;
+    }
+
 private:
+    uint8_t cells_[9];   // this game's moves, for the site file
+    int nMoves_ = 0;
+    uint32_t startMs_ = 0;
     char moves_[96];   // this game's moves as text, printed when it ends
     int len_ = 0;
     bool refusedOnce_ = false;
@@ -159,12 +204,87 @@ private:
 static Log events;
 
 // ---------------------------------------------------------------------------
+// Upload to the site (step 1g)
+
+// Tries once to send the pending tournament file. Blocks for up to about 40 s
+// (WiFi join, clock, HTTPS), so loop() only calls it while the nodes train.
+static void sendReport() {
+    pending.tries++;
+    pending.nextTryMs = millis() + kRetryMs;
+    int64_t now = upload::connectAndSync(netCfg);
+    bool ok = false;
+    if (now) {
+        // Times for the file: now minus how long ago the tournament started and ended.
+        uint32_t t = millis();
+        int64_t start = now - (int64_t)((t - pending.startMs) / 1000), end = now - (int64_t)((t - pending.endMs) / 1000);
+        char startIso[21], endIso[21], path[32];
+        ttreport::isoTime(start, startIso);
+        ttreport::isoTime(end, endIso);
+        std::string json, body;
+        pending.rec.build(startIso, endIso, json);
+        char msg[48];
+        snprintf(msg, sizeof msg, "Tournament %u", (unsigned)pending.rec.tournament());
+        // One file per hour: a second tournament in the same hour gets HHMM.json instead.
+        for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+            ttreport::filePath(start, attempt == 1, path);
+            upload::makeBody(netCfg, json, msg, body);
+            String answer;
+            int code = upload::put(netCfg, path, body, answer);
+            Serial.printf("[upload] PUT %s: HTTP %d, %u bytes of JSON\n", path, code, (unsigned)json.size());
+            if (code == 200 || code == 201) ok = true;
+            else if (code != 422) { Serial.printf("[upload] %.200s\n", answer.c_str()); break; }   // 422 = name taken: try the minute name
+        }
+    }
+    upload::disconnect();
+    radio.setChannel(GW_CHANNEL);   // back to the players' channel
+    Serial.printf("[upload] %s; ESP-NOW back on channel %u\n", ok ? "done" : "failed", radio.channel());
+    if (ok) pending.on = false;
+    else if (pending.tries >= kUploadTries) {
+        pending.on = false;
+        Serial.println("[upload] giving up on this tournament: its file is dropped (the next one will be sent)");
+    } else Serial.printf("[upload] retry %d of %d in %lu min\n", pending.tries + 1, kUploadTries, (unsigned long)(kRetryMs / 60000));
+}
+
+// ":wifi <name> <password>", ":token <github token>", ":repo owner/name",
+// ":branch name", ":net" (show what is set; secrets are hidden).
+static void handleLine(String line) {
+    line.trim();
+    int sp = line.indexOf(' ');
+    String cmd = sp < 0 ? line : line.substring(0, sp), arg = sp < 0 ? "" : line.substring(sp + 1);
+    arg.trim();
+    if (cmd == "wifi") {
+        int s2 = arg.indexOf(' ');
+        String name = s2 < 0 ? arg : arg.substring(0, s2), pass = s2 < 0 ? "" : arg.substring(s2 + 1);
+        upload::save("ssid", name);
+        upload::save("pass", pass);
+        Serial.printf("[net] wifi saved: %s (%u password characters)\n", name.c_str(), (unsigned)pass.length());
+    } else if (cmd == "token") {
+        upload::save("token", arg);
+        Serial.printf("[net] token saved (%u characters)\n", (unsigned)arg.length());
+    } else if (cmd == "repo") {
+        upload::save("repo", arg);
+        Serial.printf("[net] repo saved: %s\n", arg.c_str());
+    } else if (cmd == "branch") {
+        upload::save("branch", arg);
+        Serial.printf("[net] branch saved: %s\n", arg.c_str());
+    } else if (cmd != "net") {
+        Serial.println("[net] commands: :wifi <name> <password>  :token <t>  :repo owner/name  :branch name  :net");
+        return;
+    }
+    netCfg = upload::load();
+    Serial.printf("[net] wifi %s, token %s, repo %s, branch %s, report waiting: %s\n",
+                  netCfg.ssid.length() ? netCfg.ssid.c_str() : "(none)", netCfg.token.length() ? "set" : "(none)",
+                  netCfg.repo.c_str(), netCfg.branch.c_str(), pending.on ? "yes" : "no");
+}
+
+// ---------------------------------------------------------------------------
 // Commands
 
 static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  s status   h help");
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
+    Serial.println("          u upload the last report now   :net shows the site upload settings (":" lines, see :help)");
 }
 
 static void printStatus() {
@@ -212,6 +332,10 @@ static void handleCommand(char c) {
             Serial.printf("[sound] %s\n", announcer.muted() ? "off" : "on");
             break;
         case 's': printStatus(); break;
+        case 'u':
+            if (!pending.on) Serial.println("[upload] nothing waiting");
+            else pending.nextTryMs = millis();   // loop() sends it as soon as the nodes train
+            break;
         case 'r':
             // Same as the reset button: players are forgotten and join again (with
             // their fanfare). The USB serial port drops for a moment; the monitor reconnects.
@@ -263,6 +387,8 @@ void setup() {
     // The pio env is based on the 8 MB DevKitC board definition; these show the N16R8 settings took.
     Serial.printf("[boot] flash %u MB, PSRAM %u KB, display %s\n", (unsigned)(ESP.getFlashChipSize() >> 20),
                   (unsigned)(ESP.getPsramSize() >> 10), GW_DISPLAY ? "on" : "off (headless)");
+    netCfg = upload::load();
+    Serial.printf("[boot] site upload: %s\n", netCfg.ready() ? "wifi and token set" : "not set up (:net)");
     printStatus();
     printHelp();
     screen::drawAll(gw->match(), extras());
@@ -276,7 +402,29 @@ void loop() {
     gw->poll(now);
     announcer.poll();
 
-    while (Serial.available()) handleCommand((char)Serial.read());
+    // A line starting with ":" is a settings line (read to the Enter key); anything else is a one-letter command.
+    static String line;
+    static bool inLine = false;
+    while (Serial.available()) {
+        char c = (char)Serial.read();
+        if (inLine) {
+            if (c == '\n' || c == '\r') { inLine = false; handleLine(line); line = ""; }
+            else if (line.length() < 200) line += c;
+        } else if (c == ':') {
+            inLine = true;
+            line = "";
+        } else {
+            handleCommand(c);
+        }
+    }
+    // The report goes out between tournaments, while nodes train; never mid-tournament.
+    if (pending.on && gw->phase() == tttgw::Phase::Idle && (int32_t)(millis() - pending.nextTryMs) >= 0) {
+        if (netCfg.ready()) sendReport();
+        else {
+            Serial.println("[upload] not set up: send :wifi <name> <password> and :token <token>, then u");
+            pending.nextTryMs = millis() + kRetryMs;
+        }
+    }
     switch (screen::pollTap(now)) {
         case gwui::Button::kNew: handleCommand('t'); break;    // NEW: tournament now
         case gwui::Button::kMode: handleCommand('l'); break;   // MODE: add a stand-in player

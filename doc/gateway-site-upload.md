@@ -1,0 +1,30 @@
+# Step 1g: the gateway sends tournament results to the site
+
+After every tournament the gateway sends one JSON file to the site repo (`kajjeb/tic-tac-toe-stadium`). GitHub Pages shows it. Chosen design: option A of [results-site-options.md](results-site-options.md), GitHub only, no server.
+
+## Flow
+1. The tournament ends, the nodes go back to training (gateway `Phase::Idle`).
+2. The gateway joins the router (`WIFI_STA`), gets the time from NTP, and builds the file with `ttreport::Recorder` (lib/TournamentReport).
+3. One HTTPS `PUT` to `api.github.com/repos/<repo>/contents/data/YYYY/MM/DD/HH.json` (UTC time of the tournament start). A name already taken (HTTP 422) is retried once as `HHMM.json`.
+4. The gateway leaves the router and sets the radio back to the ESP-NOW channel (`GW_CHANNEL`, 1). Nodes may miss a few status reports meanwhile; they carry on alone.
+5. In the site repo, a GitHub Action (`.github/workflows/index.yml`) rebuilds `data/index.json` and `data/journal.json`; Pages publishes.
+6. If the upload fails (no WiFi, bad token), it is tried again 5 minutes later, 4 tries in all. The report is kept in RAM only: a reboot loses it.
+
+Only the first 20 games are listed move by move; the standings count all of them. Reason: 1000 games with moves is about 75 KB a file, which would fill the 1 GB Pages limit within a year. A file is about 3 KB.
+
+## Setting up the gateway (once, over serial, 115200)
+```
+:wifi <network name> <password>
+:token <fine-grained GitHub token>
+:net
+```
+The lines are saved in the board's NVS and survive reboots. `:repo owner/name` and `:branch name` change the target (defaults: `kajjeb/tic-tac-toe-stadium`, `main`). Lines start with `:` and end with Enter; one-letter commands work as before. `u` sends the waiting report now.
+
+Token: GitHub, Settings, Developer settings, Fine-grained tokens. Only repository `tic-tac-toe-stadium`, permission "Contents: Read and write", nothing else. If the board is lost, delete the token.
+
+## What to look for on the first run
+Serial lines starting `[upload]`: `WiFi up on channel N`, `PUT data/...: HTTP 201`, `done; ESP-NOW back on channel 1`. A TLS or HTTP error text follows a failure.
+
+## Not in this step
+- Node `fw` and `vary` are written as `null` (the status message does not carry them).
+- `reports` is empty and `story` is a fixed sentence; moods and interview sentences are a later job.

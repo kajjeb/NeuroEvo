@@ -1,0 +1,129 @@
+#pragma once
+// Step 1g: sends one tournament file to the site repo over HTTPS (GitHub
+// Contents API: one PUT writes one file and makes one commit). The site's
+// GitHub Action then rebuilds the index and GitHub Pages shows it.
+//
+// Secrets (WiFi name and password, GitHub token) live in the gateway's NVS
+// (non-volatile storage, namespace "gw_net"), set over serial with ":wifi",
+// ":token" and ":repo" (see main.cpp). They are never in the code or in
+// platformio.ini. Use a fine-grained token for the site repo only, with
+// "Contents: read and write" and nothing else.
+//
+// ESP-NOW and the router share the one radio, so while connected to the
+// router the radio sits on the router's channel. Players and the gateway
+// then briefly lose each other; the gateway sets the radio back to
+// GW_CHANNEL afterwards. Only called while nodes train (between tournaments).
+#include <Arduino.h>
+#include <HTTPClient.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <esp_arduino_version.h>
+#include <esp_wifi.h>
+#include <time.h>
+
+#include <TournamentReport.h>
+
+#if ESP_ARDUINO_VERSION_MAJOR < 3
+// Arduino-ESP32 2.x: the certificate bundle (the list of root certificates
+// that browsers also trust) is built into the firmware; this is its start address.
+extern const uint8_t x509_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
+#endif
+
+namespace upload {
+
+struct Config {
+    String ssid, pass, token;
+    String repo = "kajjeb/tic-tac-toe-stadium";   // owner/name of the site repo
+    String branch = "main";
+    bool ready() const { return ssid.length() && token.length(); }
+};
+
+inline Config load() {
+    Preferences p;
+    Config c;
+    p.begin("gw_net", true);
+    c.ssid = p.getString("ssid", "");
+    c.pass = p.getString("pass", "");
+    c.token = p.getString("token", "");
+    c.repo = p.getString("repo", c.repo);
+    c.branch = p.getString("branch", c.branch);
+    p.end();
+    return c;
+}
+
+inline void save(const char* key, const String& value) {
+    Preferences p;
+    p.begin("gw_net", false);
+    p.putString(key, value);
+    p.end();
+}
+
+// Joins the router and gets the time from the internet (NTP). Returns UTC
+// seconds since 1970, or 0 on failure.
+inline int64_t connectAndSync(const Config& c) {
+    WiFi.persistent(false);   // do not write the password to the flash
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(c.ssid.c_str(), c.pass.c_str());
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(100);
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.printf("[upload] WiFi join failed (status %d)\n", (int)WiFi.status());
+        return 0;
+    }
+    uint8_t ch = 0;
+    wifi_second_chan_t second;
+    esp_wifi_get_channel(&ch, &second);
+    Serial.printf("[upload] WiFi up on channel %u, %d dBm\n", ch, (int)WiFi.RSSI());
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    t0 = millis();
+    while (time(nullptr) < 1700000000 && millis() - t0 < 10000) delay(100);
+    int64_t now = time(nullptr);
+    if (now < 1700000000) {
+        Serial.println("[upload] no time from the internet (NTP)");
+        return 0;
+    }
+    return now;
+}
+
+inline void disconnect() {
+    WiFi.disconnect(false, false);   // leave the router, keep the radio on
+}
+
+// PUT one file. body = ready JSON for the API. Returns the HTTP status (201 created,
+// 200 updated, 422 name already used) or a negative HTTPClient error.
+inline int put(const Config& c, const char* path, const std::string& body, String& answer) {
+    WiFiClientSecure client;
+#if ESP_ARDUINO_VERSION_MAJOR < 3
+    client.setCACertBundle(x509_crt_bundle_start);
+#endif
+    // Arduino-ESP32 3.x uses its built-in certificate bundle when no certificate is set.
+    client.setTimeout(15);
+    HTTPClient http;
+    String url = "https://api.github.com/repos/" + c.repo + "/contents/" + path;
+    if (!http.begin(client, url)) return -100;
+    http.setConnectTimeout(15000);
+    http.setTimeout(20000);
+    http.addHeader("Authorization", "Bearer " + c.token);
+    http.addHeader("Accept", "application/vnd.github+json");
+    http.addHeader("X-GitHub-Api-Version", "2022-11-28");
+    http.addHeader("User-Agent", "neuroevo-gateway");   // GitHub refuses requests without one
+    http.addHeader("Content-Type", "application/json");
+    int code = http.sendRequest("PUT", (uint8_t*)body.data(), body.size());
+    answer = code > 0 ? http.getString() : HTTPClient::errorToString(code);
+    http.end();
+    return code;
+}
+
+// Builds the API body: {"message", "branch", "content" (Base64)}.
+inline void makeBody(const Config& c, const std::string& json, const char* message, std::string& body) {
+    body = "{\"message\":\"";
+    body += message;
+    body += "\",\"branch\":\"";
+    body += c.branch.c_str();
+    body += "\",\"content\":\"";
+    ttreport::base64((const uint8_t*)json.data(), json.size(), body);
+    body += "\"}";
+}
+
+}  // namespace upload
