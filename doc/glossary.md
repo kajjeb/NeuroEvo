@@ -195,6 +195,9 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `reinit` | Restart ESP-NOW only (`esp_now_deinit` then `esp_now_init`) and add the peers again; WiFi stays on. |
 | `wifiRestart` | Stop and start the whole WiFi driver (`WiFi.mode(WIFI_OFF)` then station mode again), then ESP-NOW, same channel and peers. |
 | pacing | Sending the next packet only after the previous one's send callback (one packet in flight). Espressif's advice; planned after the 1.6.8 logs. |
+| stress test (`src/espnow_stress`) | A firmware that sends ESP-NOW packets from one spare board to another for hours, to see whether the number of sends or their speed makes the radio wedge (`doc/espnow-stress.md`). Modes `fast`, `gap`, `paced`; `[tx]` lines on the sender, `[rx]` on the receiver. |
+| hello | The stress test's 2-byte broadcast (`SH`), once a second, by which each board learns the other's address. |
+| dead-man timer, deadline (`kPacedDeadlineUs`) | In `paced` mode, if a send callback has not come 20 ms after a send, the next packet goes anyway and the miss is counted (`deadlines missed`). |
 | probe | A one-byte broadcast with no protocol header, sent while sends are refused to test whether the radio takes sends again. Nodes drop it unread. |
 | `ESP_ERR_ESPNOW_NO_MEM` (12391) | The error `esp_now_send` gave on 2026-12-09 and 2026-12-11: "out of memory", no room to queue another packet. |
 | `you` | The side the node plays: +1 X, -1 O. |

@@ -151,8 +151,15 @@ pio run -e fake_node -t upload --upload-port PORT   # stand-in player instead (h
 ```
 With two nodes and a gateway plugged in, name the port every time (see "Choosing the port").
 
+## ESP-NOW stress test (two spare boards)
+```
+pio run -e espnow_stress -t upload --upload-port $P   # once per board (second N16R8, Cardputer, ...)
+pio device monitor -b 115200 -p $P                    # one terminal per board; then type: fast, paced, gap 10, s, stop
+```
+Steps and how to read the result: `doc/espnow-stress.md`.
+
 ## Before a pull request
 ```
 pio test -e native
-pio run -e cardputer_ttt -e gateway -e gateway_cardputer -e node -e fake_node   # build several envs in one go
+pio run -e cardputer_ttt -e gateway -e gateway_cardputer -e node -e fake_node -e espnow_stress   # build several envs in one go
 ```

@@ -1,0 +1,54 @@
+# ESP-NOW stress test (step 1b)
+
+Why: twice the gateway's sends were all refused with "out of memory" (`ESP_ERR_ESPNOW_NO_MEM`) until a restart
+(`doc/gateway-espnow.md`). This test, apart from the game, tells whether the **number** of sends or their **speed**
+causes it, and what send rate is safe. Firmware: `src/espnow_stress` (env `espnow_stress`, version 1.2.0).
+
+## Boards
+Two spare ESP32-S3 boards, for example the second N16R8 and the Cardputer, so the game (gateway and nodes) can keep
+running. The test uses WiFi channel 6 by default, away from the game on channel 1. Flash the same firmware on both:
+
+```
+pio run -e espnow_stress -t upload --upload-port $P     # P = the board's port, once per board
+pio device monitor -b 115200 -p $P                      # one terminal per board
+```
+
+Each board prints `[stress] peer found: ...` within a second or two of the other one starting. The board you type a
+run command on becomes the sender; the other one receives and prints a `[rx ...]` line every 10,000 packets.
+To keep a log, use `tools/monitor.sh` as for the game boards, or `pio device monitor ... | tee stress.log`.
+
+## Commands (on the sender)
+| Command | What it does |
+|---|---|
+| `fast [N]` | Sends as fast as the radio takes them. |
+| `gap <ms> [N]` | One send every `<ms>` milliseconds. |
+| `paced [N]` | Next send only after the previous one's send callback (one packet in flight); 20 ms deadline if a callback never comes. |
+| `stop` | Ends the run. |
+| `s` | Status: counts, RAM, peer. |
+| `ch <1..13>` | Changes the channel; type it on both boards. |
+
+N = sends in the run, default 1,000,000. Every 10,000 sends the sender prints a `[tx ...]` line: sends, rate, refusals,
+callbacks, packets not acked, in flight, sends since boot and since WiFi last started, internal RAM.
+
+## Suggested runs
+Restart both boards (reset button) between runs, so each run starts from a fresh radio.
+
+1. `fast` : the real top speed, and whether and when it wedges.
+2. `paced` : Espressif's advice. Rate close to `fast`? Does it wedge?
+3. `gap 10` : 100 a second, about the gateway's tournament rate (90 a second).
+4. `gap 100 200000` : 10 a second, a slow run (about 5.5 hours); good for overnight.
+
+## Reading the result
+A wedge prints `[wedge] sends refused for ... ms after X sends this run, Y since boot, Z since WiFi start`, then the
+cures it tries (ESP-NOW restart, WiFi restart, board restart) and `[radio] sends accepted again ... (cure: ...)`.
+
+- **Wedge after about the same number of sends at every speed**: the number is the problem (a leak per send, as in
+  [esp-idf issue 18682](https://github.com/espressif/esp-idf/issues/18682)). Fix: fewer sends per tournament, and a
+  WiFi restart between tournaments if that is the cure that works.
+- **Only `fast` (or `gap 10`) wedges, `paced` and slow runs never**: speed is the problem. Fix: pacing in the gateway,
+  at a rate below the fastest one that stayed clean.
+- **No wedge at all**: the trigger is something the game does and this test does not (bursts of 3, two peers,
+  replies coming back at the same time). Next test: a game-like pattern.
+- On the receiver, `lost` above a few percent means the air is busy (home WiFi, or the game on the same channel).
+
+Post the `[tx]`, `[rx]` and `[wedge]` lines in the thread.
