@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.5"
+#define FW_VERSION "1.6.6"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -34,11 +34,6 @@ static GatewayRadio radio;               // ESP-NOW plus the stand-in players (S
 static tttgw::Gateway* gw = nullptr;     // gw = the gateway logic (lib/TttGateway), made in setup()
 static sound::GatewaySpeaker speaker;    // the speaker picked by GW_SOUND (Sound.h)
 static gwsound::Announcer announcer(speaker);   // plays the clips one after another
-// Games per tournament, cycled with g. 1000 (the default) means "play for
-// the 15-minute time limit": step 1e nodes learn from the games they see, and
-// 20 games were too few to show anything in the PC simulation.
-static const uint16_t kGameChoices[] = {6, 20, 100, 1000};
-static const int kGameChoiceCount = sizeof kGameChoices / sizeof kGameChoices[0];
 
 static const char* macText(const tttlink::Mac& m) {
     static char buf[18];
@@ -158,7 +153,7 @@ static Log events;
 
 static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
-    Serial.println("          f fuller/minimal messages  g games per tournament   s status   h help");
+    Serial.println("          f fuller/minimal messages  s status   h help");
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
 }
 
@@ -199,13 +194,6 @@ static void handleCommand(char c) {
             s.fuller = !s.fuller;
             Serial.printf("[gateway] %s messages\n", s.fuller ? "fuller" : "minimal");
             break;
-        case 'g': {
-            int i = 0;
-            while (i < kGameChoiceCount - 1 && kGameChoices[i] != s.games) i++;
-            s.games = kGameChoices[(i + 1) % kGameChoiceCount];
-            Serial.printf("[gateway] %u games per tournament\n", s.games);
-            break;
-        }
         case 'a':
             if (!announcer.play(gwsound::Clip::Arrival)) Serial.println("[sound] not queued: muted or queue full");
             break;

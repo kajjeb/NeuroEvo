@@ -46,7 +46,7 @@ pio device monitor -e gateway --port $P
 python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway
 ```
 Same for the nodes: `tools/monitor.sh vegeta` and `tools/monitor.sh goku` (logs in `~/dev/NeuroEvo-logs/vegeta` and `.../goku`). Gateway 1.6.5 prints send errors in `s` and restarts itself after 2 stopped tournaments in a row.
-Serial keys: `s` status, `t` start a tournament now, `g` games per tournament, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
+Serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
 
 **Cardputer ADV E170**
 ```
