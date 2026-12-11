@@ -1,22 +1,34 @@
 #!/usr/bin/env bash
 # Opens a board's serial monitor and logs it to a FIXED place, so nobody has to
-# search for log files.   Usage: tools/monitor.sh gateway|vegeta|goku
-# Logs: ~/dev/NeuroEvo-logs/<name>/  (file name set by PlatformIO; tools look in the whole folder)
-# Each board is found by its USB id (see doc/hardware.md, COMMANDS.md).
+# search for log files.   Usage: tools/monitor.sh <ID>      e.g. BAD4, 1B88, 1024, E170
+# Old names still work as aliases: gateway=BAD4, vegeta=1B88, goku=1024.
+# Logs: ~/dev/NeuroEvo-logs/<ID>/  (file name set by PlatformIO; the summary tool searches the whole folder)
+# Boards and ports come from tools/boards.sh.
 set -eu
-name="${1:-}"
-case "$name" in
-  gateway) id="F8:5B:1B:8B:BA:D4" ;;
-  vegeta)  id="8C:45:98:0C:1B:88" ;;
-  goku)    id="8C:45:98:0C:10:24" ;;
-  *) echo "usage: $0 gateway|vegeta|goku"; exit 1 ;;
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=boards.sh
+. "$here/boards.sh"
+
+arg="${1:-}"
+case "$arg" in    # old nicknames -> ids
+  gateway) arg=BAD4 ;;
+  vegeta)  arg=1B88 ;;
+  goku)    arg=1024 ;;
 esac
-port="/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${id}-if00"
-dir="$HOME/dev/NeuroEvo-logs/$name"
+if [ -z "$arg" ] || ! board_lookup "$arg"; then
+  echo "unknown board '${1:-}'"; board_usage; exit 1
+fi
+port="$(board_port)"
+if [ ! -e "$port" ]; then
+  echo "port missing: $port"
+  echo "Board unplugged, or the Deck has not given you access? Check: ls /dev/serial/by-id/"
+  echo "Permission problem: run on the host (not in the box): sudo chmod a+rw /dev/ttyACM*"
+  exit 1
+fi
+dir="$HOME/dev/NeuroEvo-logs/$BOARD_ID"
 mkdir -p "$dir"
 cd "$dir"
-echo "Logging $name to $dir (PlatformIO may put the file in a logs/ subfolder, any name)"
-echo "Summary later: python3 ~/dev/NeuroEvo/tools/tournament_log.py $dir"
-# log2file writes in the current folder; the summary tool searches the whole folder,
-# so the exact file name does not matter.
+echo "Logging $BOARD_ID to $dir"
+echo "Summary later: python3 $here/tournament_log.py $dir"
+# log2file writes in the current folder, so we cd there first.
 exec pio device monitor -p "$port" -b 115200 -f time -f log2file

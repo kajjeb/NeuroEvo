@@ -112,5 +112,6 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-10  `[node]` Node 1.5.1: faster phase 2 scoring (remembered positions, attack score without `vary`), PC profile and simulation in doc/player-node.md; cardputer_ttt 0.0.5 rebuilt.
 - 2026-12-09  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 1000-game tournaments with a 15-minute limit (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`, board test steps.
 - 2026-12-10  NeuroEvo #43  `[docs]` Step 1e board test results, log file names, tournament_log.py totals.
+- 2026-12-11  `[docs]` Tooling: `tools/flash.sh <ID>` (build, flash, reset prompt, monitor with logs) and `tools/boards.sh` board table; `tools/monitor.sh` takes the 4-digit ids, logs in `~/dev/NeuroEvo-logs/<ID>/`. No firmware change, no version bump.
 
 Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour stability run, then closed).

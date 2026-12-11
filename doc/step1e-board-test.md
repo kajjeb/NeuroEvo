@@ -64,7 +64,7 @@ Do the same for Vegeta (`fw 1.3.0` for the baseline, or `fw 1.5.0` after step 5)
 Use the logging script. It always writes to `~/dev/NeuroEvo-logs/<board>/`:
 
 ```bash
-~/dev/NeuroEvo/tools/monitor.sh gateway     # also: vegeta, goku (one terminal each)
+~/dev/NeuroEvo/tools/monitor.sh BAD4     # also: 1B88 (Vegeta), 1024 (Goku); old names still work (one terminal each)
 ```
 
 - The time is put at the start of each line. The log file name is chosen by PlatformIO and can differ between versions, so the summary tool reads every `.log` in the folder.

@@ -31,60 +31,35 @@ On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyAC
 
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 
-**N16R8 gateway BAD4** (since 2026-12-09; plug it in by the port marked **USB**, not COM)
-```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00
-# without the screen (serial only), until the 2.8" screen is wired:
-pio run -e gateway_headless -t upload --upload-port $P
-pio device monitor -e gateway_headless --port $P
-# with the screen and touch:
-pio run -e gateway -t upload --upload-port $P
-pio device monitor -e gateway --port $P
-# monitor + log to a fixed folder (~/dev/NeuroEvo-logs/gateway), no searching for files:
-~/dev/NeuroEvo/tools/monitor.sh gateway
-# tournament summary of everything logged there:
-python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway
-```
-Same for the nodes: `tools/monitor.sh vegeta` and `tools/monitor.sh goku` (logs in `~/dev/NeuroEvo-logs/vegeta` and `.../goku`). Gateway 1.6.5 prints send errors in `s` and restarts itself after 2 stopped tournaments in a row.
-Serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
+**One command per board: `tools/flash.sh <ID>`**
+The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer. The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
 
-**Cardputer ADV E170**
+The Deck has four terminals, one board each, run from the repo root (`~/dev/NeuroEvo`, inside the `dev` box):
 ```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
-# as a stand-in gateway (before the N16R8; only if the N16R8 gateway is off): a = arrival clip, s = status, r = restart
-pio run -e gateway_cardputer -t upload --upload-port $P
-pio device monitor -e gateway_cardputer --port $P
-# the trainer
-pio run -e cardputer_ttt -t upload --upload-port $P
-pio device monitor -e cardputer_ttt --port $P
+tools/flash.sh 1B88     # terminal "Vegeta"
+tools/flash.sh 1024     # terminal "Goku"
+tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gateway for the screen build)
+                        # terminal "Commands": for git, pio test, tournament_log.py
+tools/flash.sh E170     # Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
 ```
-If the monitor hangs after a reset, press Ctrl+C and run the monitor command again (the board's USB port disappears for a moment while it restarts).
-Without `-t upload`, `pio run` only builds: the Cardputer keeps its old firmware (check with `s`, which shows the `fw` version).
-Flashing over USB removes M5Launcher if it is installed (NVS and the champion stay). To install from Launcher's SD menu instead, see "Cardputer with M5Launcher" below.
+Options: `--env ENV` another PlatformIO env, `--no-monitor` stop after flashing, `--dry-run` print the commands without running them. Only the monitor, no flashing: `tools/monitor.sh <ID>` (the old names gateway, vegeta, goku still work there). Summary of a board's logs: `python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/<ID>`. Older logs stay in the folders named gateway, vegeta and goku.
+The table of boards is in `tools/boards.sh`: a new board is one new line there (and a row in `doc/hardware.md`).
+If it says "port missing": check `ls /dev/serial/by-id/`; for permission errors run on the host (not in the box) `sudo chmod a+rw /dev/ttyACM*`.
 
-**SuperMini node 1B88** Vegeta
+**Raw commands (fallback, what the script runs).** Set `P` to the board's port, then:
 ```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
-pio run -e node -t upload --upload-port $P        # player node
-pio device monitor -e node --port $P
-# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00
+pio run -e ENV -t upload --upload-port $P
+pio device monitor -e ENV --port $P
 ```
-Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off` (from node 1.5.0), `reset` twice. Press reset after flashing so it looks for the gateway again.
-
-**SuperMini node 1024** Goku
-```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
-pio run -e node -t upload --upload-port $P        # player node
-pio device monitor -e node --port $P
-# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
-```
+`<MAC>` and the default ENV per board: BAD4 `F8:5B:1B:8B:BA:D4` with `gateway_headless` (or `gateway` with screen; plug it into the port marked **USB**); 1B88 `8C:45:98:0C:1B:88` and 1024 `8C:45:98:0C:10:24` with `node` (or `fake_node`, a stand-in player); E170 `B8:1F:3F:6F:E1:70` with `cardputer_ttt` or `gateway_cardputer`.
+Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
+Gateway serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off`, `reset` twice. Cardputer: if the monitor hangs after a reset, Ctrl+C and start it again; without `-t upload`, `pio run` only builds. Flashing over USB removes M5Launcher if installed (NVS and the champion stay).
 
 **Read a board's chip, flash, PSRAM and MAC** (with `P` set as above):
 ```
 pio pkg exec -p tool-esptoolpy -- esptool.py --port $P flash_id
 ```
-
-`P=...` only lasts for that terminal; set it again in a new one. Each board's `P` is set in its own terminal, so you can monitor two boards side by side.
 
 If an upload cannot connect, hold **BOOT** (G0 on the Cardputer) while plugging the board in, then upload again. A board flashed this way stays in download mode afterwards: press its reset button (or unplug and replug it) to start the new firmware. Until then its serial log stays silent.
 
