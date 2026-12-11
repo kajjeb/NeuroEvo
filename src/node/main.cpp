@@ -331,7 +331,8 @@ void loop() {
     uint32_t now = millis();
     if (now - lastLogMs >= kLogEveryMs) {
         uint32_t gens = trainer->generations();
-        uint32_t rate10 = lastLogMs ? (gens - lastGens) * 10000 / (now - lastLogMs) : 0;   // gens/s x10
+        // gens < lastGens after a reset: the counter went back to 0, so show 0 once instead of a huge number
+        uint32_t rate10 = lastLogMs && gens >= lastGens ? (gens - lastGens) * 10000 / (now - lastLogMs) : 0;   // gens/s x10
         Serial.printf("[train] gen %lu phase %d fitness %ld  %lu.%lu gens/s  heap free %u KB  min %u KB\n",
                       (unsigned long)gens, trainer->phase(), (long)trainer->champion().fitness,
                       (unsigned long)(rate10 / 10), (unsigned long)(rate10 % 10), freeHeapKb(),
