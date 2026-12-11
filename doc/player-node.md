@@ -14,7 +14,7 @@ Firmware `src/node/` (env `node`) for the two ESP32-S3 SuperMini player nodes. E
 
 ## Choices made (say if any should change)
 
-- **One core** for training in this version. The Cardputer trainer runs about twice as fast on two cores; the node can do the same once the link is proven on the boards (the second core also runs the WiFi task, so it needs measuring).
+- **Two cores** for training since node 1.5.2, the same scheme as the Cardputer trainer: both cores score the children of a generation from a shared counter (a worker task on core 0 with its own 59 KB Context; the loop core also serves the radio between children). The results are the same as on one core (a test checks it), only faster. Core 0 also runs the WiFi task, which preempts the worker, so the real gain is measured on the board with `cores 1` and `cores 2`. One small race is accepted: a move request that arrives while the last children of a generation are still being scored can add to the rival model while the worker reads it; it can only nudge one child's score.
 - **Names**: `Node-` plus the last 4 hex digits of the MAC until set over serial (`name Vegeta`), kept in flash. Names are 11 letters at most (the message has 12 bytes).
 - **Fresh networks**: a new node starts untrained, so the first tournaments are close to random play. Phase 1 took a few minutes on the Cardputer.
 - **Flash wear**: automatic champion saves at most every 15 minutes, the rival model once per tournament; `s` shows the flash writes since boot.
@@ -61,7 +61,7 @@ On the boards Goku (node 1.5.0) trained at 0.6 generations per second against 3.
 
 - Counting second choices (`vary`) makes the game tree branch, and the same board is reached by many move orders. The defence and rival scores now remember each board once (`c.dpMemo`), as the random-opponent score already did. The rival score is exactly the same as before. The defence score with `vary` above 0 is rounded to 1/65534, which moves it by at most about 1 point of 10000. With `vary` 0 the original exact sum is kept, because the test against the original sketch pins it down.
 - The attack score (0..1000, against a random opponent) no longer counts second choices. In the PC simulation (900 games per tournament, two champion pairs, node learning on) A's losses were 27.7% and 27.6% with that change, 30.1% and 26.7% with it counting second choices (unfinished runs), and 39.4% and 29.6% without any as-played scoring. So nothing visible was lost.
-- Next: two-core training on the node, as on the Cardputer.
+- Two-core training came next (node 1.5.2).
 
 ## Board test of step e (2026-12-09)
 
@@ -86,6 +86,7 @@ Vegeta on node 1.5.0 (learning), Goku on node 1.3.0, both `vary 20`, gateway 1.6
 | `name Vegeta` | set the player name |
 | `vary 20` | percent of moves played as the second choice, 0..100 (0 = always the best); kept in flash |
 | `learn off` / `learn on` | train against the rival model or not (on by default); kept in flash. Moves are recorded either way. |
+| `cores 1` / `cores 2` | train on one or two cores (two is the default); not saved. For comparing speeds: the `[train]` line shows gens/s. |
 | `reset` | twice within 5 s: forget the champion and the rival model, train from scratch |
 
 After each tournament a `[rival]` line shows the positions known and the champion's score against the model. Every 10 s a `[train]` line shows the generation, phase, fitness, speed and free heap.

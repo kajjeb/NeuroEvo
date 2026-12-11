@@ -88,6 +88,9 @@ public:
     void reset();   // forget the champion and the rival model: random networks, phase 1, nothing saved
 
     ttt::Evo& evo() { return evo_; }
+    // The scoring Context, for the loop core of a two-core scorer; a second
+    // core gets its own copy (ttt::syncScoring keeps it in step).
+    ttt::Context& context() { return ctx_; }
     const ttt::Genome& champion() const { return evo_.champion(); }
     int phase() const { return ctx_.phase; }
     uint32_t generations() const { return evo_.generations(); }

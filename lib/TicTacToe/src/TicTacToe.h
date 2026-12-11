@@ -56,6 +56,15 @@ struct Context {
 // b = board, 9 cells row by row (cells 0 1 2 on top).
 Status status(const int8_t* b);
 int boardCode(const int8_t* b);   // board as one number 0..19682, a table index
+// Two-core training scores children on a second Context. The solved table is
+// copied once (memcpy of the whole Context after setup); before each
+// generation this copies what scoring reads from the first one: the phase, the
+// variety (vary) and the rival model pointer.
+inline void syncScoring(const Context& from, Context& to) {
+    to.phase = from.phase;
+    to.vary = from.vary;
+    to.rival = from.rival;
+}
 // Solves the game and sets phase 1. Run once before anything below that takes a Context.
 void setup(Context& c);
 

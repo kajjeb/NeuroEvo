@@ -21,18 +21,27 @@
 //   vary 20      percent of moves played as the second choice (0 = always the best), kept in flash
 //   learn off    stop (or "learn on": start) training against the rival model, kept in flash;
 //                off on one node gives a fair comparison. Moves are recorded either way.
+//   cores 1|2    train on one or two cores (to compare speeds; two is the default)
 //   reset        twice within 5 s: forget the champion and start over
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.5.1"
+#define FW_VERSION "1.5.2"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
 #include <Preferences.h>
 #include <PreferencesStorage.h>
 #include <TttNode.h>
+#include <atomic>
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
+#endif
+
+// 1 = score each generation's children on both cores (same results as one
+// core, only faster; costs a second 59 KB Context). 0 = one core. The serial
+// command `cores 1` / `cores 2` switches at run time to compare speeds.
+#ifndef NODE_DUAL_CORE
+#define NODE_DUAL_CORE 1
 #endif
 
 // NVS (flash key-value) namespaces. The champion has its own, because
@@ -136,6 +145,79 @@ static void serviceRadio() {
 static void tick(void*) { serviceRadio(); }
 
 // ---------------------------------------------------------------------------
+// Two-core training, the same scheme as the Cardputer trainer. A worker task
+// on core 0 scores children with its own Context copy (the solved table is
+// read-only after setup, the DP scratch must not be shared). Both cores take
+// the next unscored child from a shared counter, so the faster core does more,
+// and a child's fitness does not depend on who scores it. The loop core keeps
+// serving the radio between children, so a node never makes the gateway wait.
+// Words: a task is a thread; a semaphore is a signal one core waits on (Take)
+// until the other sends it (Give); std::atomic lets both cores bump one
+// counter without losing a count.
+static ttt::Context* ctx2 = nullptr;   // core 0's Context; nullptr = one core only
+static SemaphoreHandle_t workStart = nullptr, workDone = nullptr;
+static ttt::Genome* workChildren = nullptr;   // this generation's children
+static int workCount = 0;
+static std::atomic<int> workNext(0);          // index of the next unscored child
+static bool dualOn = false;
+
+static void scoreShared(ttt::Context* c, bool loopCore) {
+    for (int i; (i = workNext.fetch_add(1)) < workCount;) {
+        workChildren[i].fitness = ttt::fitness(workChildren[i], c);
+        if (loopCore) serviceRadio();
+    }
+}
+
+static void trainWorker(void*) {
+    for (;;) {
+        xSemaphoreTake(workStart, portMAX_DELAY);
+        scoreShared(ctx2, false);
+        xSemaphoreGive(workDone);
+    }
+}
+
+static void scoreTwoCores(ttt::Genome* children, int count, void*) {
+    ttt::syncScoring(trainer->context(), *ctx2);
+    workChildren = children;
+    workCount = count;
+    workNext.store(0);
+    xSemaphoreGive(workStart);
+    scoreShared(&trainer->context(), true);
+    xSemaphoreTake(workDone, portMAX_DELAY);
+}
+
+static void setCores(bool two) {
+    if (two && ctx2) {
+        trainer->evo().setBatchScorer(scoreTwoCores);
+        trainer->evo().setTick(nullptr);   // the batch scorer serves the radio itself
+    } else {
+        trainer->evo().setBatchScorer(nullptr);
+        trainer->evo().setTick(tick);
+    }
+    dualOn = two && ctx2;
+}
+
+static void startDualCore() {
+#if NODE_DUAL_CORE && portNUM_PROCESSORS > 1
+    ctx2 = (ttt::Context*)malloc(sizeof(ttt::Context));
+    workStart = xSemaphoreCreateBinary();
+    workDone = xSemaphoreCreateBinary();
+    if (ctx2 && workStart && workDone) {
+        memcpy(ctx2, &trainer->context(), sizeof(ttt::Context));
+        // Stack: the fitness recursion is at most 9 moves deep with small frames.
+        if (xTaskCreatePinnedToCore(trainWorker, "train0", 8192, nullptr, 1, nullptr, 0) == pdPASS) {
+            setCores(true);
+            Serial.println("[boot] training on two cores");
+            return;
+        }
+    }
+    free(ctx2);
+    ctx2 = nullptr;
+    Serial.println("[boot] two cores unavailable, training on one");
+#endif
+}
+
+// ---------------------------------------------------------------------------
 // Serial commands
 
 static void printStatus() {
@@ -149,6 +231,7 @@ static void printStatus() {
                   (unsigned long)t.generation, t.phase, t.defence / 100.0, t.randomScore / 10.0,
                   trainer->unsaved() ? "unsaved" : "saved", nodeLink->movesPlayed(),
                   (unsigned long)trainer->secondChoices(), trainer->variety());
+    Serial.printf("[node] training on %s\n", dualOn ? "two cores" : "one core");
     Serial.printf("[node] rival: learning %s, %u positions known, champion scores %.1f%% against it; flash writes since boot %lu\n",
                   trainer->learning() ? "on" : "off", trainer->rival().used, trainer->rivalScore() / 10.0,
                   (unsigned long)trainer->saves());
@@ -186,8 +269,11 @@ static void runCommand(char* line) {
             resetArmedMs = millis();
             Serial.println("[node] type reset again within 5 s to forget the champion");
         }
+    } else if (strcmp(line, "cores 1") == 0 || strcmp(line, "cores 2") == 0) {
+        setCores(line[6] == '2');
+        Serial.printf("[node] training on %s\n", dualOn ? "two cores" : "one core");
     } else if (line[0]) {
-        Serial.println("[node] commands: s, save, name <name>, vary <percent>, learn on|off, reset");
+        Serial.println("[node] commands: s, save, name <name>, vary <percent>, learn on|off, cores 1|2, reset");
     }
 }
 
@@ -218,6 +304,7 @@ void setup() {
     Serial.println("[boot] solving the game table...");
     bool resumed = trainer->begin();
     trainer->evo().setTick(tick);
+    startDualCore();
     Serial.printf("[boot] %s, gen %lu, phase %d\n", resumed ? "champion loaded from flash" : "no champion saved: new networks",
                   (unsigned long)trainer->generations(), trainer->phase());
 
@@ -244,7 +331,8 @@ void loop() {
     uint32_t now = millis();
     if (now - lastLogMs >= kLogEveryMs) {
         uint32_t gens = trainer->generations();
-        uint32_t rate10 = lastLogMs ? (gens - lastGens) * 10000 / (now - lastLogMs) : 0;   // gens/s x10
+        // gens < lastGens after a reset: the counter went back to 0, so show 0 once instead of a huge number
+        uint32_t rate10 = lastLogMs && gens >= lastGens ? (gens - lastGens) * 10000 / (now - lastLogMs) : 0;   // gens/s x10
         Serial.printf("[train] gen %lu phase %d fitness %ld  %lu.%lu gens/s  heap free %u KB  min %u KB\n",
                       (unsigned long)gens, trainer->phase(), (long)trainer->champion().fitness,
                       (unsigned long)(rate10 / 10), (unsigned long)(rate10 % 10), freeHeapKb(),
