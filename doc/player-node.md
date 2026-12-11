@@ -47,6 +47,22 @@ Second round (kajjeb's go, same setup, 900 games): node A's fitness also counts 
 - **Scoring as played pays clearly**: with `vary 20` most games were decided by a node's own second-choice moves, which the fitness never saw. Counting them cut A's losses on both pairs by 7 to 9 points. The rival model on top changes little (-33 and +94 net). So node 1.5.0 scores as played by default, with the rival model on.
 - Run it: `pio run -e rival_sim`, then `.pio/build/rival_sim/program 900 1 6 6750 11 22 c11.txt c22.txt` (see the top of `src/rival_sim/main.cpp`).
 
+## Speed of the step e scoring (profile, 2026-12-10)
+
+On the boards Goku (node 1.5.0) trained at 0.6 generations per second against 3.6 for Vegeta (node 1.3.0). The PC profile of one phase 2 fitness call (same champion, rival model of 119 positions) shows where the time went:
+
+| Scoring | Time (PC) | Network evaluations |
+|---|---|---|
+| 1.3.0 (no `vary`, no rival) | 152 us | 692 |
+| `vary` 20 only | 791 us | 2219 |
+| `vary` 0 + rival | 220 us | 1000 |
+| 1.5.0 (`vary` 20 + rival) | 1135 us (7.5x) | 3057 |
+| 1.5.1 (same, remembered positions, attack score without `vary`) | 505 us (3.3x) | 1159 |
+
+- Counting second choices (`vary`) makes the game tree branch, and the same board is reached by many move orders. The defence and rival scores now remember each board once (`c.dpMemo`), as the random-opponent score already did. The rival score is exactly the same as before. The defence score with `vary` above 0 is rounded to 1/65534, which moves it by at most about 1 point of 10000. With `vary` 0 the original exact sum is kept, because the test against the original sketch pins it down.
+- The attack score (0..1000, against a random opponent) no longer counts second choices. In the PC simulation (900 games per tournament, two champion pairs, node learning on) A's losses were 27.7% and 27.6% with that change, 30.1% and 26.7% with it counting second choices (unfinished runs), and 39.4% and 29.6% without any as-played scoring. So nothing visible was lost.
+- Next: two-core training on the node, as on the Cardputer.
+
 ## Board test of step e (2026-12-09)
 
 Vegeta on node 1.5.0 (learning), Goku on node 1.3.0, both `vary 20`, gateway 1.6.4 on the N16R8, 1000-game tournaments, one per hour (`doc/step1e-board-test.md`). Vegeta's losses are Goku's wins.

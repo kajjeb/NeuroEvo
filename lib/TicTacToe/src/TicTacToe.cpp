@@ -247,11 +247,69 @@ static uint32_t lossMass(const Genome& g, Context& c, int8_t* b, int player, boo
     return loss;
 }
 
+// The same loss, as a share out of kOne that is remembered per board. Used when vary > 0,
+// where the tree is much bigger. (vary 0 keeps the exact sum above.)
+// Share of games the network loses to a perfect player that picks uniformly
+// among its optimal moves (network ties branch uniformly too), from this board
+// on. The share is a whole number out of kOne (65534 = 100 %), so there is no
+// floating point and every chip gets the same result. Each board is worked
+// out once and remembered in c.dpMemo (read as unsigned; 0xFFFF = "not worked
+// out yet"): the same board is reached by several move orders, and with the
+// network's second choices (vary) there are many more orders. Rounding to the
+// nearest whole number keeps the memo's error far below one fitness point.
+static constexpr uint32_t kOne = 65534;
+
+static uint32_t lossShare(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
+    uint16_t* memo = reinterpret_cast<uint16_t*>(c.dpMemo);
+    int key = boardCode(b);
+    if (memo[key] != 0xFFFF) return memo[key];
+    bool netTurn = (player == 1) == netFirst;
+    int8_t mv[9];
+    int32_t weight[9], total;
+    int n;
+    if (netTurn) {
+        c.netEvals++;
+        n = netPlayedMoves(g, b, player, c.vary, mv, weight, total);
+    } else {
+        n = perfectMoves(c, b, player, mv);
+        for (int k = 0; k < n; k++) weight[k] = 1;
+        total = n;
+    }
+    uint64_t sum = 0;   // sum of weight * child share; divided by total below
+    for (int k = 0; k < n; k++) {
+        b[mv[k]] = player;
+        Status st = status(b);
+        uint32_t child;
+        if (st == kDraw) {
+            child = 0;
+        } else if (st != kPlaying) {
+            bool netWon = (st == kXWins) == netFirst;
+            child = netWon ? 0 : kOne;
+        } else {
+            child = lossShare(g, c, b, -player, netFirst);
+        }
+        b[mv[k]] = 0;
+        sum += (uint64_t)child * weight[k];
+    }
+    uint32_t share = uint32_t((sum + total / 2) / total);
+    memo[key] = (uint16_t)share;   // never 0xFFFF: share <= kOne
+    return share;
+}
+
 int defenceScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
-    uint32_t l1 = lossMass(g, c, b, 1, true, kUnit);    // network plays X
-    uint32_t l2 = lossMass(g, c, b, 1, false, kUnit);   // network plays O
-    uint32_t lost = (uint32_t)(((uint64_t)(l1 + l2) * kDefenceScale) >> 25);   // / (2 * kUnit)
+    if (c.vary == 0) {   // the original exact sum, which the sketch comparison test pins down
+        uint32_t l1 = lossMass(g, c, b, 1, true, kUnit);    // network plays X
+        uint32_t l2 = lossMass(g, c, b, 1, false, kUnit);   // network plays O
+        uint32_t lost = (uint32_t)(((uint64_t)(l1 + l2) * kDefenceScale) >> 25);   // / (2 * kUnit)
+        return kDefenceScale - (int)lost;
+    }
+    uint32_t l[2];
+    for (int side = 0; side < 2; side++) {   // side 0: network plays X, side 1: O
+        memset(c.dpMemo, 0xff, sizeof(c.dpMemo));
+        l[side] = lossShare(g, c, b, 1, side == 0);
+    }
+    uint32_t lost = (uint32_t)(((uint64_t)(l[0] + l[1]) * kDefenceScale + kOne) / (2 * kOne));
     return kDefenceScale - (int)lost;
 }
 
@@ -286,7 +344,17 @@ static int randomDp(const Genome& g, Context& c, int8_t* b, int player, bool net
     return c.dpMemo[k];
 }
 
+// Always scores the network's best moves only (vary 0), even on a node that
+// varies its play: this score is the small attack bonus (0..1000), and counting
+// second choices here made it 3.5 times slower for no visible gain. The PC
+// simulation (doc/player-node.md) had the same losses with and without it.
 int randomScore(const Genome& g, Context& c) {
+    struct KeepVary {   // put c.vary back when this function ends
+        Context& c;
+        uint8_t v;
+        ~KeepVary() { c.vary = v; }
+    } keep{c, c.vary};
+    c.vary = 0;
     int8_t b[9] = {0};
     int total = 0;
     for (int side = 0; side < 2; side++) {   // side 0: network plays X, side 1: O
@@ -296,9 +364,13 @@ int randomScore(const Genome& g, Context& c) {
     return total / 2;
 }
 
-// Expected score x1000 vs the rival model, from this board on. No memo:
-// the perfect stand-in and the network rarely branch, so the tree is small.
+// Expected score x1000 vs the rival model, from this board on. A board's value
+// does not depend on how it was reached, so it is worked out once and kept in
+// c.dpMemo (-1 = not yet), as in randomDp. The result is exactly the same as
+// without the memo.
 static int rivalPlay(const Genome& g, Context& c, int8_t* b, int player, bool netFirst) {
+    int key = boardCode(b);
+    if (c.dpMemo[key] >= 0) return c.dpMemo[key];
     bool netTurn = (player == 1) == netFirst;
     int8_t mv[9];
     int32_t weight[9], netTotal;
@@ -333,12 +405,18 @@ static int rivalPlay(const Genome& g, Context& c, int8_t* b, int player, bool ne
         sum += weight[k] * v;
         total += weight[k];
     }
-    return sum / total;
+    c.dpMemo[key] = (int16_t)(sum / total);
+    return c.dpMemo[key];
 }
 
 int rivalScore(const Genome& g, Context& c) {
     int8_t b[9] = {0};
-    return (rivalPlay(g, c, b, 1, true) + rivalPlay(g, c, b, 1, false)) / 2;
+    int total = 0;
+    for (int side = 0; side < 2; side++) {   // side 0: network plays X, side 1: O
+        memset(c.dpMemo, 0xff, sizeof(c.dpMemo));
+        total += rivalPlay(g, c, b, 1, side == 0);
+    }
+    return total / 2;
 }
 
 bool usesRival(const Context& c) { return c.rival && c.rival->used > 0; }

@@ -116,9 +116,9 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 
 | Firmware | Folder | Version now |
 | --- | --- | --- |
-| Cardputer trainer | `src/cardputer_ttt/` | 0.0.4 |
+| Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
 | Gateway | `src/gateway/` | 1.6.6 |
-| Player node | `src/node/` | 1.5.0 |
+| Player node | `src/node/` | 1.5.1 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.1 |
 
 Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
