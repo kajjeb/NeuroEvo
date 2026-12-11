@@ -9,6 +9,7 @@
 #include <WiFi.h>
 #include <esp_idf_version.h>
 #include <esp_now.h>
+#include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <atomic>
 #include <freertos/FreeRTOS.h>
@@ -25,10 +26,7 @@ public:
         WiFi.mode(WIFI_STA);
         WiFi.disconnect();
         setChannel(channel);
-        if (esp_now_init() != ESP_OK) return false;
-        esp_now_register_recv_cb(onRecv);
-        addPeer(tttlink::Mac::broadcast());   // sending to broadcast needs a peer entry too
-        return true;
+        return startEspNow();
     }
 
     bool send(const tttlink::Mac& to, const uint8_t* buf, size_t len) override {
@@ -36,11 +34,36 @@ public:
         if (err != ESP_OK) {   // e.g. the radio's send queue is full or stuck: counted so `s` can show it
             sendErrors_.fetch_add(1, std::memory_order_relaxed);
             lastSendError_.store(int(err), std::memory_order_relaxed);
+        } else {
+            accepted_.fetch_add(1, std::memory_order_relaxed);
         }
+        watch_.onSend(err == ESP_OK, millis());
         return err == ESP_OK;
     }
 
+    // Restarts ESP-NOW only (WiFi stays on, same channel) and adds the known
+    // peers again. Step 2 of the RadioWatch ladder: if this cures a stall, the
+    // stuck part was ESP-NOW's own send buffers, not the WiFi driver.
+    bool reinit() {
+        esp_now_deinit();
+        // Sends still waiting for their callback are dropped with the old
+        // session: count them as done, so "in flight" starts again from 0.
+        done_.store(accepted_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        return startEspNow();
+    }
+
+    // A send nobody answers, to test whether the radio accepts sends again
+    // (used while sends are refused and the protocol has nothing to send).
+    // Byte 0 is not the protocol's magic number, so nodes drop it unread.
+    void probe() {
+        const uint8_t b = 0;
+        send(tttlink::Mac::broadcast(), &b, 1);
+    }
+
+    tttlink::RadioWatch& watch() { return watch_; }
+
     void addPeer(const tttlink::Mac& mac) override {
+        rememberPeer(mac);
         if (esp_now_is_peer_exist(mac.b)) return;
         esp_now_peer_info_t p = {};
         memcpy(p.peer_addr, mac.b, 6);
@@ -87,8 +110,64 @@ public:
     static uint32_t sendErrors() { return sendErrors_.load(std::memory_order_relaxed); }
     static int lastSendError() { return lastSendError_.load(std::memory_order_relaxed); }
 
+    // Send bookkeeping (gateway 1.6.8), to find out why sends get refused.
+    // Every send esp_now_send() accepts is later reported by the send callback
+    // ("done": on the air and either acked by the peer, or failed after the
+    // radio's own retries). accepted - done = sends still waiting inside the
+    // radio ("in flight"). If this climbs and stays high while sends are
+    // refused, the radio stopped putting packets on the air; if it is near 0,
+    // the refusals come from something else (memory).
+    static uint32_t accepted() { return accepted_.load(std::memory_order_relaxed); }
+    static uint32_t done() { return done_.load(std::memory_order_relaxed); }
+    static uint32_t inFlight() { return accepted() - done(); }
+    // Done sends the peer never acked (a broadcast always counts as delivered).
+    static uint32_t undelivered() { return undelivered_.load(std::memory_order_relaxed); }
+    static uint32_t lastDoneMs() { return lastDoneMs_.load(std::memory_order_relaxed); }
+
+    // Internal RAM (the WiFi driver's buffers come from it), in bytes.
+    struct Heap {
+        uint32_t freeNow, minEver, largest;
+    };
+    static Heap internalHeap() {
+        return {uint32_t(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                uint32_t(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)),
+                uint32_t(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL))};
+    }
+
 private:
     static constexpr int kQueueLen = 24;
+    static constexpr int kMaxPeers = 4;   // broadcast + 2 nodes, and a spare
+
+    bool startEspNow() {
+        if (esp_now_init() != ESP_OK) return false;
+        esp_now_register_recv_cb(onRecv);
+        esp_now_register_send_cb(onSent);
+        addPeer(tttlink::Mac::broadcast());   // sending to broadcast needs a peer entry too
+        for (int i = 0; i < peerCount_; i++) addPeer(peers_[i]);   // after reinit()
+        return true;
+    }
+
+    void rememberPeer(const tttlink::Mac& mac) {
+        for (int i = 0; i < peerCount_; i++)
+            if (peers_[i] == mac) return;
+        if (peerCount_ < kMaxPeers) peers_[peerCount_++] = mac;
+    }
+
+    // Runs in the WiFi task: only counters, nothing slow.
+    static void sentStatus(bool delivered) {
+        done_.fetch_add(1, std::memory_order_relaxed);
+        if (!delivered) undelivered_.fetch_add(1, std::memory_order_relaxed);
+        lastDoneMs_.store(millis(), std::memory_order_relaxed);
+    }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)   // Arduino-ESP32 3.3 and later
+    static void onSent(const wifi_tx_info_t*, esp_now_send_status_t st) { sentStatus(st == ESP_NOW_SEND_SUCCESS); }
+#else
+    static void onSent(const uint8_t*, esp_now_send_status_t st) { sentStatus(st == ESP_NOW_SEND_SUCCESS); }
+#endif
+
+    tttlink::Mac peers_[kMaxPeers];
+    int peerCount_ = 0;
+    tttlink::RadioWatch watch_;
 
     // The queue is a FreeRTOS mailbox: the WiFi task puts packets in, loop() takes them out.
     static void push(const uint8_t* mac, const uint8_t* data, int len) {
@@ -108,4 +187,8 @@ private:
     static inline std::atomic<uint32_t> overflows_{0};
     static inline std::atomic<uint32_t> sendErrors_{0};
     static inline std::atomic<int> lastSendError_{0};
+    static inline std::atomic<uint32_t> accepted_{0};
+    static inline std::atomic<uint32_t> done_{0};
+    static inline std::atomic<uint32_t> undelivered_{0};
+    static inline std::atomic<uint32_t> lastDoneMs_{0};
 };

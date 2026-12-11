@@ -95,3 +95,22 @@ For the N16R8 gateway, when it arrives. The referee and tournament flow already 
 ## Incident 2026-12-11: radio wedge mid-tournament
 
 During tournament 4 (game 583, 02:25 Toronto) every send of the gateway was refused with `ESP_ERR_ESPNOW_NO_MEM` (code 12391; 43 in 5 seconds) and both nodes stopped hearing it. The nodes stayed in play mode for hours; the 1.6.5 guard restarted the gateway an hour later, but the nodes never rejoined. Same pattern as 2026-12-09, 16:00. Not tied to uptime (gateway up 28 h, nodes 3.7 h). The cause of the refused sends is still unknown. Fixes: gateway 1.6.7 restarts at once when a stopped tournament had 10 or more refused sends; node 1.5.3 leaves play mode after 2 minutes of silence and searches again. The send-error counter and `[gateway] radio check` lines stay in the log to catch the next one.
+
+### Finding the cause (gateway 1.6.8)
+
+What the code tells us, before any new log:
+
+- It looks like a sudden wedge, not a slow build-up: from one moment on every send failed until the restart (43 in 5 s is simply the 100 ms retry rate). A normal "queue full for a moment" refusal clears in milliseconds; this one lasted until the restart. So something stopped freeing the radio's send buffers, or the memory they come from ran out.
+- The gateway never waited for ESP-NOW's send callback and did not even register one, so nobody could see whether packets were still leaving. Espressif's guide recommends sending the next packet only after the previous one's callback, and says `ESP_ERR_ESPNOW_NO_MEM` means "delay a while before sending the next data". A headless tournament sends about 50 packets a second, with bursts of three in the same millisecond at the end of each game (final ack plus two end-of-game notices). That is busy but should not wedge the radio for good; it is the first suspect only if the new log shows short bursts of refusals.
+- The gateway did not log its own memory, so a leak could not be ruled out.
+- A restart cures it (the 3-hour run after PR 48 was clean), so the fault lives in the gateway's RAM or driver state, not in the room's radio traffic.
+
+Three possible causes, and the log line that tells them apart (`[radio] sends refused: ...`, printed at the first refusal):
+
+| Cause | in flight | RAM free / largest block | Cured by |
+|---|---|---|---|
+| Burst: sends faster than the air | a few, falling | normal | waiting (`cure: waiting`, a few ms) |
+| ESP-NOW or WiFi send path stuck (callbacks stop) | high and stuck; `last done` many seconds ago | normal | ESP-NOW restart if the fault is in ESP-NOW; board restart if it is in the WiFi driver |
+| Memory: leak or fragmentation | near 0 | low, or largest block small; falling from one `after tournament` line to the next | board restart only |
+
+Leave `tools/monitor.sh gateway` running as before; after the next incident, `grep '\[radio\]'` in the gateway log shows the snapshot, the cure tried and whether it worked. Fixes then depend on the answer: pacing sends to the callbacks (one packet in flight at a time) for bursts, the ESP-NOW restart kept as the cure for a stuck send path, or finding the leak.

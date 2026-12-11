@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.7"
+#define FW_VERSION "1.6.8"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -39,6 +39,24 @@ static const char* macText(const tttlink::Mac& m) {
     static char buf[18];
     snprintf(buf, sizeof buf, "%02X:%02X:%02X:%02X:%02X:%02X", m.b[0], m.b[1], m.b[2], m.b[3], m.b[4], m.b[5]);
     return buf;
+}
+
+// One line on the radio's sending and the internal RAM, to find the cause of
+// the refused sends ("out of memory", 2026-12-09 and 2026-12-11). Printed
+// after each tournament, in `s`, and when a streak of refused sends begins.
+// Read it as: in flight high and stuck = the radio stopped sending packets;
+// in flight near 0 with low free RAM = memory ran out; free RAM falling from
+// one tournament to the next = a leak.
+static void printRadioLine(const char* tag) {
+    EspNowRadio::Heap h = EspNowRadio::internalHeap();
+    uint32_t now = millis();
+    Serial.printf("[radio] %s: sent %lu, done %lu (not acked %lu), in flight %lu, last done %lu ms ago, refused %lu (last code %d); "
+                  "RAM free %lu KB, lowest %lu KB, largest block %lu KB; up %lu s\n",
+                  tag, (unsigned long)EspNowRadio::accepted(), (unsigned long)EspNowRadio::done(),
+                  (unsigned long)EspNowRadio::undelivered(), (unsigned long)EspNowRadio::inFlight(),
+                  (unsigned long)(now - EspNowRadio::lastDoneMs()), (unsigned long)EspNowRadio::sendErrors(),
+                  EspNowRadio::lastSendError(), (unsigned long)(h.freeNow >> 10), (unsigned long)(h.minEver >> 10),
+                  (unsigned long)(h.largest >> 10), (unsigned long)(now / 1000));
 }
 
 // The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
@@ -116,6 +134,7 @@ public:
         }
         Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
                       (unsigned long)((gw->nextTickMs() - millis()) / 60000));
+        printRadioLine("after tournament");
         // Radio stall guard (gateway 1.6.5): on 2026-12-09 nothing was heard from
         // either node for 5 hours, so one tournament stopped after 773 games and
         // every later one stopped at once with 0 games. After
@@ -176,6 +195,7 @@ static void printStatus() {
                   s.games, (unsigned long)(s.timeLimitMs / 60000), s.fuller ? "fuller" : "minimal",
                   (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows(),
                   (unsigned long)EspNowRadio::sendErrors(), EspNowRadio::lastSendError());
+    printRadioLine("status");
     for (int i = 0; i < 2; i++) {
         const tttgw::Node& n = gw->node(i);
         if (!n.used) Serial.printf("[gateway] player %d: none yet\n", i + 1);
@@ -241,6 +261,50 @@ static void startSound() {
     if (!speaker.begin(GW_VOLUME)) Serial.println("[boot] sound: speaker failed to start");
 }
 
+// Gateway 1.6.8: acts on a streak of refused sends at once (RadioWatch.h):
+// wait, then restart ESP-NOW, then restart the board, and logs which cure
+// worked. The log lines are what tells where the fault is.
+static void watchRadio(uint32_t now) {
+    using A = tttlink::RadioWatch::Action;
+    tttlink::RadioWatch& w = radio.watch();
+    static uint32_t lastProbeMs = 0;
+    switch (w.poll(now)) {
+        case A::FirstRefusal:
+            printRadioLine("sends refused");
+            break;
+        case A::Reinit:
+            Serial.printf("[radio] sends refused for %lu ms (%lu in a row): restarting ESP-NOW\n",
+                          (unsigned long)w.streakMs(now), (unsigned long)w.streak());
+            printRadioLine("before ESP-NOW restart");
+            if (!radio.reinit()) Serial.println("[radio] ESP-NOW failed to restart");
+            radio.probe();
+            lastProbeMs = now;
+            break;
+        case A::Restart:
+            Serial.printf("[radio] still refused after the ESP-NOW restart (%lu ms, %lu sends in all): restarting the gateway\n",
+                          (unsigned long)w.streakMs(now), (unsigned long)w.streak());
+            printRadioLine("before restart");
+            Serial.flush();
+            delay(200);
+            ESP.restart();
+            break;
+        case A::Recovered:
+            Serial.printf("[radio] sends accepted again after %lu refused in %lu ms (cure: %s)\n",
+                          (unsigned long)w.lastStreak(), (unsigned long)w.lastStreakMs(),
+                          w.recoveredBy() == tttlink::RadioWatch::Cure::Reinit ? "ESP-NOW restart" : "waiting");
+            printRadioLine("recovered");
+            break;
+        case A::None:
+            break;
+    }
+    // While refused, test the radio every 200 ms even when the protocol has
+    // nothing to send (between tournaments), so a cure is noticed.
+    if (w.streak() > 0 && now - lastProbeMs >= 200) {
+        radio.probe();
+        lastProbeMs = now;
+    }
+}
+
 // ---------------------------------------------------------------------------
 
 void setup() {
@@ -274,6 +338,7 @@ void loop() {
     while (radio.receive(f)) gw->onReceive(f.peer, f.data, f.len, now);
     radio.pollStandIns(now);
     gw->poll(now);
+    watchRadio(now);
     announcer.poll();
 
     while (Serial.available()) handleCommand((char)Serial.read());
