@@ -28,6 +28,7 @@ Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]`
 - 1.6.4  2026-12-08  gateway: tournaments play for the 15-minute limit by default (games cap 1000), so the step e nodes see many games; `g` cycles 6, 20, 100, 1000.
 - 1.2.0  2026-12-06  fake_node: first version. Stand-in player node for any ESP32-S3: scans channels for the gateway, heuristic or random moves, status every 30 s.
 - 1.3.0  2026-12-06  node: first version, steps c and d. SuperMini player node: trains its own network (same curriculum as the Cardputer trainer, stall-breaker A, one core), champion in flash (`ttt_node`), finds the gateway by channel scan, status every 30 s, plays the champion in tournaments, varied play (20 percent of moves are the second choice, `vary` to change), serial commands s, save, name, vary, reset. Checked on the boards 2026-12-07 with the Cardputer gateway (before varied play was added).
+- 1.5.2  2026-12-10  node: trains on two cores (children scored on both, same results, about 1.7 times faster expected; serial `cores 1|2` to compare).
 - 1.5.1  2026-12-10  node: phase 2 scoring about 2.3 times faster (positions are remembered, the attack score skips `vary`); same behaviour, same losses in the simulation.
 - 1.5.0  2026-12-08  node: step e. The node works out its opponent's moves from the boards it is sent and keeps a rival model (128 positions, saved once per tournament); phase 2 adds a score against that model to the fitness, and the fitness counts the node's own second-choice moves as it really plays them (cut losses by 7 to 9 points in the PC simulation). `learn on/off` (kept in flash), a `[rival]` line after each tournament, flash writes in `s`. Champion autosave at most every 15 minutes (was 30 s) to spare the flash. Not yet checked on the boards.
 - 1.2.1  2026-12-08  fake_node: rebuilt with the NodeLink end-of-game callback (step e); behaviour unchanged.
@@ -104,6 +105,7 @@ The project started here as Arduino sketches; the NeuroEvo code lived in its `Ne
 - 2026-12-09  NeuroEvo #42  `[docs]` Public repos show only the handle kajjeb (with Tic-tac-toe PR 21, Stadium PR 7, Bobiverse PR 10).
 - 2026-12-10  `[gateway]` Gateway 1.6.5: send-error count, radio check and self-restart after 2 stopped tournaments; `tools/monitor.sh` logs each board to a fixed folder, `tournament_log.py` reads folders.
 - 2026-12-10  `[gateway]` Gateway 1.6.6: `g` key removed, tournaments always play 1000 games or 15 minutes.
+- 2026-12-10  `[node]` Node 1.5.2: two-core training (second Context 59 KB, worker task on core 0, serial `cores 1|2`).
 - 2026-12-10  `[node]` Node 1.5.1: faster phase 2 scoring (remembered positions, attack score without `vary`), PC profile and simulation in doc/player-node.md; cardputer_ttt 0.0.5 rebuilt.
 - 2026-12-09  NeuroEvo #32  `[node]` Step 1e: nodes scored as they play and learn their rival's habits (node 1.5.0), 1000-game tournaments with a 15-minute limit (gateway 1.6.4), autosaves at most every 15 minutes (cardputer_ttt 0.0.4), PC simulation `rival_sim`, board test steps.
 - 2026-12-10  NeuroEvo #43  `[docs]` Step 1e board test results, log file names, tournament_log.py totals.

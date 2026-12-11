@@ -327,9 +327,45 @@ static void test_scores_as_played_match_sampled_games() {
     TEST_ASSERT_INT_WITHIN_MESSAGE(15, attack, sampledAttack, msg);
 }
 
+// Two-core training scores children on a second Context (src/node/main.cpp).
+// Here the "second core" is the same thread, taking every other child: the run
+// must match the one-core run exactly, also in phase 2 with the rival model.
+static ttt::Context* secondCtx = nullptr;
+static void scoreAlternating(ttt::Genome* children, int count, void* user) {
+    NodeTrainer* t = static_cast<NodeTrainer*>(user);
+    ttt::syncScoring(t->context(), *secondCtx);
+    for (int i = 0; i < count; i++)
+        children[i].fitness = ttt::fitness(children[i], i % 2 ? secondCtx : &t->context());
+}
+
+static void test_two_context_scoring_gives_the_same_run_as_one() {
+    Fixture one, two;
+    one.t->begin();
+    two.t->begin();
+    for (Fixture* f : {&one, &two}) {
+        playRandomGames(*f->t, 4, 9);   // some rival moves, so phase 2 scores the rival too
+        f->t->setVariety(20);
+        f->t->setScoreAsPlayed(true);
+    }
+    secondCtx = new ttt::Context;
+    ttt::setup(*secondCtx);
+    two.t->evo().setBatchScorer(scoreAlternating, two.t);
+    ttt::Context& c1 = one.t->context();
+    ttt::Context& c2 = two.t->context();
+    c1.phase = c2.phase = 2;   // start straight in phase 2: that is where vary and the rival count
+    for (int i = 0; i < 40; i++) {
+        one.t->step(i * 1000);
+        two.t->step(i * 1000);
+    }
+    TEST_ASSERT_EQUAL_INT32(one.t->champion().fitness, two.t->champion().fitness);
+    TEST_ASSERT_EQUAL_MEMORY(&one.t->champion(), &two.t->champion(), sizeof(ttt::Genome));
+    delete secondCtx;
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_new_node_starts_from_scratch);
+    RUN_TEST(test_two_context_scoring_gives_the_same_run_as_one);
     RUN_TEST(test_training_improves_and_autosaves_at_most_every_interval);
     RUN_TEST(test_a_rebooted_node_resumes_its_champion);
     RUN_TEST(test_reset_forgets_the_champion);
