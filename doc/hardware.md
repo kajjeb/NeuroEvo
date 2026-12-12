@@ -26,6 +26,8 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | 1024 | ESP32-S3 SuperMini | 1: player node "Goku" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
 | BAD4 | ESP32-S3 N16R8 dev board | 1: gateway | ESP32-S3 | 16 MB (boot log) | 8 MB (boot log, 8192 KB) | `f8:5b:1b:8b:ba:d4` | 2026-12-09 | `usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00` (the port marked USB) |
 | E170 | M5Stack Cardputer ADV | 0: trainer and test bench; 1: gateway for tests (`gateway_cardputer`) | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
+| 1434 | ESP32-S3 SuperMini | 1: player node (third) | not yet read with esptool | not yet read | not yet read | `8c:45:98:08:14:34` | 2026-12-12 (from port name) | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:08:14:34-if00` |
+| LA86 | ESP32-S3 N16R8 dev board, Lonely Binary (other maker than BAD4) | extra / test board (not a gateway in the project); ESP-NOW stress test pair with 1434 (PR 49, env `espnow_stress`) | to check | to check (N16R8 = 16 MB flash, 8 MB PSRAM) | to check | **unknown, fill in after the first flash** (`esptool chip_id`) | 2026-12-12 | `usb-1a86_USB_Serial-if00-port0` (CH340-type chip: names only the chip type, no MAC) |
 
 ### How to identify a board
 

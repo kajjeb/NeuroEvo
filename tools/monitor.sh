@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens a board's serial monitor and logs it to a FIXED place, so nobody has to
-# search for log files.   Usage: tools/monitor.sh <ID>      e.g. BAD4, 1B88, 1024, E170
+# search for log files.   Usage: tools/monitor.sh <ID>      e.g. BAD4, 1B88, 1024, 1434, E170, LA86
 # Old names still work as aliases: gateway=BAD4, vegeta=1B88, goku=1024.
 # Logs: ~/dev/NeuroEvo-logs/<ID>/  (file name set by PlatformIO; the summary tool searches the whole folder)
 # Boards and ports come from tools/boards.sh.
