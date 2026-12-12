@@ -13,6 +13,10 @@ pio run -e espnow_stress -t upload --upload-port $P     # P = the board's port, 
 pio device monitor -b 115200 -p $P                      # one terminal per board
 ```
 
+Only two boards may run `espnow_stress` at a time: each one pairs with the first hello it hears, so a third board
+(for example the gateway left on the stress firmware) steals the pairing. Reflash the gateway with
+`tools/flash.sh BAD4` when the test is over.
+
 Each board prints `[stress] peer found: ...` within a second or two of the other one starting. The board you type a
 run command on becomes the sender; the other one receives and prints a `[rx ...]` line every 10,000 packets.
 To keep a log, use `tools/monitor.sh` as for the game boards, or `pio device monitor ... | tee stress.log`.
