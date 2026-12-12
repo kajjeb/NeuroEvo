@@ -42,11 +42,8 @@ fi
 cd "$root"
 # Build first, on its own: a compile error must stop here, before anything touches the board.
 run pio run -e "$env" || { echo "BUILD FAILED, nothing flashed"; exit 1; }
-# LA86 (CH340 chip, no native USB-JTAG): esptool normally resets it by itself through the DTR/RTS
-# lines, so BOOT is usually not needed, and after an upload it restarts alone. If the upload
-# cannot connect, hold BOOT while pressing RESET. Not yet tested on this board.
 run pio run -e "$env" -t upload --upload-port "$port" || {
-  echo "UPLOAD FAILED. Hold BOOT while replugging the board (CH340 boards such as LA86: hold BOOT, tap RESET), then run again."
+  echo "UPLOAD FAILED. Hold BOOT while replugging the board, then run again."
   echo "Permission denied? On the host: sudo chmod a+rw /dev/ttyACM*"; exit 1; }
 
 [ "$monitor" = 1 ] || exit 0
