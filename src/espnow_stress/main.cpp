@@ -206,6 +206,8 @@ static bool restartWifi() {
     return startWifi();
 }
 
+static uint32_t inFlight();   // below, with the reports
+
 static bool sendOne() {
     if (inFlight() == 0) cbLastMs.store(millis());   // queue empty: the stall clock starts now
     StressPacket p = {};
