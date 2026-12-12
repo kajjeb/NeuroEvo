@@ -297,6 +297,15 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `/dev/ttyACMx` | The name Linux (and the Steam Deck) gives a USB serial port. On Windows it is `COMx`. |
 | `/dev/serial/by-id/` | A Linux folder with one fixed name per plugged-in serial device, built from its maker and serial number (the MAC for an ESP32-S3). It points at the current `ttyACMx`, so commands that use it keep working after a replug. |
 
+## Boards and ports (COMMANDS.md, tools/boards.sh)
+
+| Name | Meaning |
+|---|---|
+| native USB-JTAG | The USB port built into the ESP32-S3 chip itself. The board shows up under its own MAC address, so its port name is unique. |
+| CH340 | A separate small chip on some boards that turns USB into serial. Its port name (`usb-1a86_USB_Serial-...`) names only the chip type, no MAC, so two such boards plugged in together clash. |
+| DTR/RTS | Two serial control lines. With a CH340 board, the upload tool wiggles them to reset the board and enter download mode by itself. |
+| esptool chip_id | Command that reads the chip's MAC address, used to fill in an unknown MAC. |
+
 ## Ideas (doc/ideas-from-related-repos.md)
 
 | Name | Meaning |
