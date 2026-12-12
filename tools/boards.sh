@@ -9,7 +9,7 @@ BAD4 F8:5B:1B:8B:BA:D4 gateway_headless N16R8 gateway (env gateway = with screen
 E170 B8:1F:3F:6F:E1:70 cardputer_ttt    Cardputer ADV (gateway_cardputer = stand-in gateway)
 1434 8C:45:98:08:14:34 node             SuperMini player node (espnow_stress partner: 6374)
 6374 8C:45:98:0D:63:74 espnow_stress    SuperMini, espnow_stress partner of 1434
-LA86 -                 espnow_stress    PARKED (set aside 2026-12-12, not in use): extra N16R8 from Lonely Binary (CH340 USB chip); not a project gateway
+C2E8 F8:5B:1B:8B:C2:E8 espnow_stress_n16r8 N16R8, ESP-NOW stress-test sender only (gateway-like build; not a project gateway)
 "
 
 # board_lookup ID -> sets BOARD_MAC, BOARD_ENV; returns 1 if unknown. Case does not matter.
@@ -25,16 +25,9 @@ EOT
   return 1
 }
 
-# LA86 is parked (not in use). It has a CH340-type USB serial chip (no native USB-JTAG), so its port name has no MAC in it:
-# "usb-1a86_USB_Serial-if00-port0" only says "a 1a86 chip". If a SECOND 1a86 board is plugged in
-# at the same time, the names clash and this script cannot tell them apart: plug in one at a time.
-# MAC for LA86 is unknown until its first flash (esptool chip_id); then put it in the table above
-# (the MAC column is only used for the port name of native-USB boards).
+# Every board is native USB-JTAG, so its port name is built from the MAC.
 board_port() {
-  case "$BOARD_ID" in
-    LA86) echo "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0" ;;
-    *)    echo "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${BOARD_MAC}-if00" ;;
-  esac
+  echo "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${BOARD_MAC}-if00"
 }
 
 board_usage() {

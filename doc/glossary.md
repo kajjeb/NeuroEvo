@@ -315,9 +315,6 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | Name | Meaning |
 |---|---|
 | native USB-JTAG | The USB port built into the ESP32-S3 chip itself. The board shows up under its own MAC address, so its port name is unique. |
-| CH340 | A separate small chip on some boards that turns USB into serial. Its port name (`usb-1a86_USB_Serial-...`) names only the chip type, no MAC, so two such boards plugged in together clash. |
-| DTR/RTS | Two serial control lines. With a CH340 board, the upload tool wiggles them to reset the board and enter download mode by itself. |
-| esptool chip_id | Command that reads the chip's MAC address, used to fill in an unknown MAC. |
 
 ## Ideas (doc/ideas-from-related-repos.md)
 
