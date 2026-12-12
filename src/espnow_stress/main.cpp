@@ -13,7 +13,8 @@
 //   fast [N]        send as fast as the radio takes them
 //   gap <ms> [N]    one send every <ms> milliseconds (for example 10 or 100)
 //   paced [N]       next send only after the previous one's send callback
-//                   (one packet in flight), deadline 20 ms in case it never comes
+//                   (one packet in flight); if a callback is 20 ms late, send
+//                   anyway, but never more than 4 packets waiting
 //   stop            end the run now
 //   s               status: counts, RAM, peer
 //   ch <1..13>      WiFi channel for both boards (default 6, away from the game on 1)
@@ -60,6 +61,7 @@ static const uint8_t kBroadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 static std::atomic<uint32_t> cbDone{0};          // send callbacks received (cb = callback)
 static std::atomic<uint32_t> cbNotAcked{0};      // of those, packets the peer's radio never acked
+static std::atomic<uint32_t> cbLastMs{0};        // millis() of the last send callback
 static std::atomic<uint32_t> rxPackets{0};       // stress packets received this run
 static std::atomic<uint32_t> rxLost{0};          // gaps in seq = packets that never arrived
 static std::atomic<uint32_t> rxExpected{0};      // next seq we expect
@@ -89,12 +91,20 @@ static uint32_t lastSendUs = 0;
 static uint32_t nextReport = 0;
 static uint32_t lastReportMs = 0, lastReportSent = 0;
 static uint32_t totalSinceBoot = 0;      // accepted sends since boot, all runs
+static uint32_t sentAll = 0;             // every accepted send, hellos too (each gets one callback)
 static uint32_t totalSinceWifiStart = 0; // accepted sends since WiFi last started (the bug may count these)
 static uint8_t channel = 6;
 static RadioWatch watch;
 static uint32_t lastProbeMs = 0;
 static constexpr uint32_t kReportEvery = 10000;
 static constexpr uint32_t kPacedDeadlineUs = 20000;
+// Paced: after a missed deadline, send anyway, but never with more than this
+// many packets waiting for their callback. 1.2.1 wrote a late callback off as
+// done; when it then arrived the count went wrong and, after 36 late callbacks,
+// paced mode quietly turned into fast mode (2026-12-11 evening logs).
+static constexpr uint32_t kPacedMaxInFlight = 4;
+static constexpr uint32_t kCallbackStallMs = 1000;   // packets waiting and no callback this long = stuck
+static bool callbackStallLogged = false;
 
 static const char* modeName(Mode m) {
     switch (m) {
@@ -141,6 +151,7 @@ static void onRecv(const uint8_t* mac, const uint8_t* data, int len) { onRecvDat
 static void sentStatus(bool delivered) {
     cbDone.fetch_add(1);
     if (!delivered) cbNotAcked.fetch_add(1);
+    cbLastMs.store(millis());
 }
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)   // Arduino-ESP32 3.3 and later
 static void onSent(const wifi_tx_info_t*, esp_now_send_status_t st) { sentStatus(st == ESP_NOW_SEND_SUCCESS); }
@@ -184,16 +195,19 @@ static bool startWifi() {
 // Same cures as gateway 1.6.8 (EspNowRadio::reinit and wifiRestart).
 static bool restartEspNow() {
     esp_now_deinit();
+    cbDone.store(sentAll);   // sends dropped with the old session never get a callback
     return startEspNow();
 }
 static bool restartWifi() {
     esp_now_deinit();
+    cbDone.store(sentAll);
     WiFi.mode(WIFI_OFF);   // stops and de-initialises the WiFi driver
     delay(50);
     return startWifi();
 }
 
 static bool sendOne() {
+    if (inFlight() == 0) cbLastMs.store(millis());   // queue empty: the stall clock starts now
     StressPacket p = {};
     p.tag[0] = 'S';
     p.tag[1] = 'T';
@@ -204,6 +218,7 @@ static bool sendOne() {
     watch.onSend(ok, millis());
     lastSendUs = micros();
     if (ok) {
+        sentAll++;
         accepted++;
         totalSinceBoot++;
         totalSinceWifiStart++;
@@ -216,16 +231,18 @@ static bool sendOne() {
 
 static void probe() {   // a hello: tests whether the radio takes sends again
     const uint8_t hello[2] = {'S', 'H'};
-    watch.onSend(esp_now_send(kBroadcast, hello, 2) == ESP_OK, millis());
+    bool ok = esp_now_send(kBroadcast, hello, 2) == ESP_OK;
+    if (ok) sentAll++;
+    watch.onSend(ok, millis());
 }
 
 // ---------------------------------------------------------------------------
 // Reports
 
-// Sends still waiting for their callback. A callback written off by the
-// Paced deadline that turns up later would make this negative: shown as 0.
+// Sends still waiting for their callback (every accepted send, hello or data,
+// gets exactly one). Negative only for a moment after an ESP-NOW restart.
 static uint32_t inFlight() {
-    int32_t n = int32_t(accepted - (cbDone.load() - cbAtStart));
+    int32_t n = int32_t(sentAll - cbDone.load());
     return n > 0 ? uint32_t(n) : 0;
 }
 
@@ -323,14 +340,25 @@ static void runStep() {
         case Mode::Paced:
             if (inFlight() == 0) {
                 sendOne();
-            } else if (nowUs - lastSendUs >= kPacedDeadlineUs) {
-                deadlines++;   // the callback never came: send anyway (a dead-man timer)
-                cbAtStart--;   // count the lost callback as done, so in flight stays honest
+            } else if (nowUs - lastSendUs >= kPacedDeadlineUs && inFlight() < kPacedMaxInFlight) {
+                deadlines++;   // the callback is late: send anyway (a dead-man timer), up to the cap
                 sendOne();
             }
             break;
         default:
             break;
+    }
+    // Packets waiting and no callback for a second: the send path is stuck even
+    // though sends are not refused (the symptom in esp-idf issue 19269).
+    uint32_t nowMs = millis();
+    if (inFlight() > 0 && nowMs - cbLastMs.load() >= kCallbackStallMs) {
+        if (!callbackStallLogged) {
+            Serial.printf("[wedge] no send callback for %lu ms with %lu in flight, after %lu sends this run\n",
+                          (unsigned long)(nowMs - cbLastMs.load()), (unsigned long)inFlight(), (unsigned long)accepted);
+            callbackStallLogged = true;
+        }
+    } else {
+        callbackStallLogged = false;
     }
     if (accepted >= nextReport) {
         printSender("progress");

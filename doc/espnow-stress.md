@@ -63,9 +63,15 @@ Post the `[tx]`, `[rx]` and `[wedge]` lines in the thread.
 |---|---|---|---|---|---|---|
 | `fast` | 270,000 in 6.6 min | about 680/s | 37 per accepted send, in short streaks | 36 all the time | 0 | 250 KB free, steady |
 | `gap 20` | 6,700 | 49/s | 0 | 0 | 0 | 257 KB |
-| `paced` | 41,000 in 73 s | about 540/s | 0 | 1 | 0 | 256 KB; 9 callbacks later than 20 ms |
+| `paced` | 41,000 in 73 s | about 540/s | 0 | 1 | 0 | 256 KB; 9 callbacks later than 20 ms (run too short to hit the 1.2.1 bug below) |
 
-No wedge in 325,000 sends since boot. Read: the radio holds about 36 packets; when that queue is full,
+No wedge in 325,000 sends since boot.
+
+Second session (20:18 to 20:38, 1434 sending to LA86): `fast` 205,000 sends at about 580/s, same picture, 31 not acked.
+The `paced` runs there are not valid: after 36 late callbacks (more than 20 ms) the 1.2.1 code wrote them off,
+counted wrong when they arrived, and from then on sent like `fast` ("deadlines missed 36", "in flight 0" while
+refusals climbed). Fixed in 1.2.2. LA86's own lines were not seen: the firmware prints on the board's native USB
+port, and LA86 was logged on its CH340 (UART) port, which only shows the boot messages. Read: the radio holds about 36 packets; when that queue is full,
 `esp_now_send` answers "out of memory" until a packet goes out, and recovers within milliseconds. So the refusal
 itself is normal flow control; the game's wedge is a queue that never drains. Paced sending costs only about 20 %
 of the top speed and is never refused. Not yet tested: an N16R8 sender built like the gateway (PSRAM on, env
