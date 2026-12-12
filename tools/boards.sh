@@ -8,7 +8,7 @@ BAD4 F8:5B:1B:8B:BA:D4 gateway_headless N16R8 gateway (env gateway = with screen
 1024 8C:45:98:0C:10:24 node             SuperMini player node
 E170 B8:1F:3F:6F:E1:70 cardputer_ttt    Cardputer ADV (gateway_cardputer = stand-in gateway)
 1434 8C:45:98:08:14:34 node             SuperMini player node
-LA86 -                 gateway_headless N16R8 from Lonely Binary (CH340 USB chip; role not decided: spare or second gateway)
+LA86 -                 espnow_stress    extra N16R8 from Lonely Binary (CH340 USB chip), test pair with 1434 for PR 49; not a project gateway
 "
 
 # board_lookup ID -> sets BOARD_MAC, BOARD_ENV; returns 1 if unknown. Case does not matter.

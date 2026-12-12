@@ -32,7 +32,7 @@ On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyAC
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 
 **One command per board: `tools/flash.sh <ID>`**
-The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `LA86` a second N16R8 board from another maker (spare or second gateway, not decided). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
+The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `LA86` a second N16R8 board from another maker (an extra board, not a project gateway; ESP-NOW stress test partner of 1434). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
 
 The Deck has four terminals, one board each, run from the repo root (`~/dev/NeuroEvo`, inside the `dev` box):
 ```
@@ -41,7 +41,7 @@ tools/flash.sh 1024     # terminal "Goku"
 tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gateway for the screen build)
                         # terminal "Commands": for git, pio test, tournament_log.py
 tools/flash.sh 1434     # third node (node)
-tools/flash.sh LA86     # N16R8 from Lonely Binary (see note below)
+tools/flash.sh LA86     # extra N16R8 (espnow_stress, see note below)
 tools/flash.sh E170     # Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
 ```
 Options: `--env ENV` another PlatformIO env, `--no-monitor` stop after flashing, `--dry-run` print the commands without running them. Only the monitor, no flashing: `tools/monitor.sh <ID>` (the old names gateway, vegeta, goku still work there). Summary of a board's logs: `python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/<ID>`. Older logs stay in the folders named gateway, vegeta and goku.
@@ -55,7 +55,7 @@ pio run -e ENV -t upload --upload-port $P
 pio device monitor -e ENV --port $P
 ```
 `<MAC>` and the default ENV per board: BAD4 `F8:5B:1B:8B:BA:D4` with `gateway_headless` (or `gateway` with screen; plug it into the port marked **USB**); 1B88 `8C:45:98:0C:1B:88` and 1024 `8C:45:98:0C:10:24` with `node` (or `fake_node`, a stand-in player); E170 `B8:1F:3F:6F:E1:70` with `cardputer_ttt` or `gateway_cardputer`; 1434 `8C:45:98:08:14:34` with `node`.
-**LA86** differs: it has a CH340-type USB serial chip, so its port is `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` (no MAC in the name; two 1a86 boards plugged in at once would clash, so plug in one at a time). Its MAC is still unknown: after the first flash read it with `pio pkg exec -p tool-esptoolpy -- esptool.py --port $P chip_id` and fill it in `doc/hardware.md`. Upload and reset may behave differently from the native-USB boards (esptool resets it through DTR/RTS; if the upload cannot connect, hold BOOT and tap RESET); untested. The default env `gateway_headless` is a guess: check the boot log shows `flash 16 MB, PSRAM 8192 KB`, and only run one gateway at a time.
+**LA86** differs: it has a CH340-type USB serial chip, so its port is `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` (no MAC in the name; two 1a86 boards plugged in at once would clash, so plug in one at a time). Its MAC is still unknown: after the first flash read it with `pio pkg exec -p tool-esptoolpy -- esptool.py --port $P chip_id` and fill it in `doc/hardware.md`. Upload and reset may behave differently from the native-USB boards (esptool resets it through DTR/RTS; if the upload cannot connect, hold BOOT and tap RESET); untested. Default env is `espnow_stress` (from PR 49, not on main until it merges: build fails until then). Its partner is 1434. Check the boot log for the flash and PSRAM sizes.
 Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
 Gateway serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off`, `reset` twice. Cardputer: if the monitor hangs after a reset, Ctrl+C and start it again; without `-t upload`, `pio run` only builds. Flashing over USB removes M5Launcher if installed (NVS and the champion stay).
 
