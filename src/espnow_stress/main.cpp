@@ -25,7 +25,7 @@
 // also tests the cure ladder of gateway 1.6.8.
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.2.1"
+#define FW_VERSION "1.2.2"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -398,6 +398,7 @@ static void handleLine(char* line) {
     else if (!strcmp(cmd, "gap") && n >= 2) startRun(Mode::Gap, n >= 3 ? b : 1000000, a);
     else if (!strcmp(cmd, "stop")) endRun("stopped");
     else if (!strcmp(cmd, "s")) printStatus();
+    else if (!strcmp(cmd, "h")) printHelp();
     else if (!strcmp(cmd, "ch") && n >= 2 && a >= 1 && a <= 13) {
         channel = uint8_t(a);
         setChannel(channel);
