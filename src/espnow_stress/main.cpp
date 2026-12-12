@@ -25,7 +25,7 @@
 // also tests the cure ladder of gateway 1.6.8.
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -402,21 +402,36 @@ static void handleLine(char* line) {
         channel = uint8_t(a);
         setChannel(channel);
         Serial.printf("[stress] channel %u (set the same on the other board)\n", channel);
-    } else printHelp();
+    } else {
+        Serial.printf("[stress] unknown command '%s'\n", line);
+        printHelp();
+    }
 }
 
+// Reads one command line. Terminals can add invisible bytes: a pasted line
+// arrives wrapped in "bracketed paste" escape codes (ESC [200~ ... ESC [201~),
+// which made every pasted command unknown in 1.2.0. So escape sequences are
+// skipped, CR or LF ends a line, letters are made lower case.
 static void readSerial() {
     static char line[40];
     static int len = 0;
+    static bool inEscape = false;   // inside an ESC [ ... sequence
     while (Serial.available()) {
         char c = (char)Serial.read();
-        if (c == '\r') continue;
-        if (c == '\n') {
+        if (inEscape) {   // a sequence ends with a letter or '~'
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '~') inEscape = false;
+            continue;
+        }
+        if (c == 0x1b) {
+            inEscape = true;
+            continue;
+        }
+        if (c == '\r' || c == '\n') {
             line[len] = 0;
-            handleLine(line);
+            if (len > 0) handleLine(line);   // CR LF gives one line, not two
             len = 0;
-        } else if (len < (int)sizeof line - 1) {
-            line[len++] = c;
+        } else if (c >= ' ' && c < 127 && len < (int)sizeof line - 1) {
+            line[len++] = (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
         }
     }
 }
