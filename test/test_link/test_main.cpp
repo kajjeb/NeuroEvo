@@ -1,5 +1,7 @@
 // ESP-NOW message tests: byte layouts, decode checks, and retries over a
 // simulated lossy link. No radio, no hardware.
+#include <initializer_list>
+
 #include <TicTacToe.h>
 #include <TttLink.h>
 #include <unity.h>
@@ -310,6 +312,80 @@ static void test_a_game_survives_packet_loss() {
     for (int every = 3; every <= 5; every++) playLossyGame(every);
 }
 
+// --- RadioWatch: refused sends ------------------------------------------------
+
+static void test_watch_is_quiet_while_sends_go_through() {
+    RadioWatch w;
+    for (uint32_t t = 0; t < 5000; t += 10) {
+        w.onSend(true, t);
+        TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+    }
+}
+
+static void test_watch_reports_a_short_burst_and_its_end() {
+    RadioWatch w;
+    w.onSend(false, 100);
+    w.onSend(false, 102);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(103)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(104)));   // once per streak
+    w.onSend(true, 120);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(121)));
+    TEST_ASSERT_EQUAL_UINT32(2, w.lastStreak());
+    TEST_ASSERT_EQUAL_UINT32(20, w.lastStreakMs());
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::Wait), int(w.recoveredBy()));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(5000)));  // over: no reinit later
+}
+
+static void test_watch_climbs_the_ladder_when_refusals_last() {
+    RadioWatch w;
+    uint32_t t = 1000;
+    w.onSend(false, t);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(t)));
+    // Refused every 100 ms (the protocol's retries): no action before kReinitAfterMs.
+    for (t = 1100; t < 1000 + RadioWatch::kReinitAfterMs; t += 100) {
+        w.onSend(false, t);
+        TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+    }
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(t)));
+    // Still refused: each next cure once kNextStepMs have passed since the last, not before.
+    for (RadioWatch::Action next : {RadioWatch::Action::WifiRestart, RadioWatch::Action::Restart}) {
+        uint32_t stepAt = t;
+        for (t += 100; t < stepAt + RadioWatch::kNextStepMs; t += 100) {
+            w.onSend(false, t);
+            TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+        }
+        TEST_ASSERT_EQUAL(int(next), int(w.poll(t)));
+    }
+}
+
+static void test_watch_credits_the_reinit_when_it_cures() {
+    RadioWatch w;
+    w.onSend(false, 0);
+    w.poll(0);                                                   // FirstRefusal
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(RadioWatch::kReinitAfterMs)));
+    w.onSend(true, RadioWatch::kReinitAfterMs + 5);              // the probe after the reinit
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(RadioWatch::kReinitAfterMs + 6)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::Reinit), int(w.recoveredBy()));
+    // A later streak starts the ladder from the bottom again.
+    w.onSend(false, 10000);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(10000)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(10000 + RadioWatch::kReinitAfterMs - 1)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(10000 + RadioWatch::kReinitAfterMs)));
+}
+
+static void test_watch_credits_the_wifi_restart_when_it_cures() {
+    RadioWatch w;
+    w.onSend(false, 0);
+    w.poll(0);                                                   // FirstRefusal
+    uint32_t t = RadioWatch::kReinitAfterMs;
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(t)));
+    t += RadioWatch::kNextStepMs;
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::WifiRestart), int(w.poll(t)));
+    w.onSend(true, t + 30);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(t + 31)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::WifiRestart), int(w.recoveredBy()));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_move_request_bytes_are_fixed);
@@ -322,5 +398,10 @@ int main(int, char**) {
     RUN_TEST(test_outbox_stops_on_answer_with_matching_seq_only);
     RUN_TEST(test_inbox_replays_the_same_answer);
     RUN_TEST(test_a_game_survives_packet_loss);
+    RUN_TEST(test_watch_is_quiet_while_sends_go_through);
+    RUN_TEST(test_watch_reports_a_short_burst_and_its_end);
+    RUN_TEST(test_watch_climbs_the_ladder_when_refusals_last);
+    RUN_TEST(test_watch_credits_the_reinit_when_it_cures);
+    RUN_TEST(test_watch_credits_the_wifi_restart_when_it_cures);
     return UNITY_END();
 }
