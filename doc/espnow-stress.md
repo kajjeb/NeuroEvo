@@ -76,3 +76,17 @@ port, and LA86 was logged on its CH340 (UART) port, which only shows the boot me
 itself is normal flow control; the game's wedge is a queue that never drains. Paced sending costs only about 20 %
 of the top speed and is never refused. Not yet tested: an N16R8 sender built like the gateway (PSRAM on, env
 `espnow_stress_n16r8`), and two-way traffic like the game (the gateway receives replies while it sends).
+
+## Overnight paced run (2026-12-11 20:49 to 12-12 12:23, N16R8 C2E8 sending to SuperMini 1434, 1.2.2)
+
+| Sends | Rate | Refused | In flight | Lost at the receiver | RAM |
+|---|---|---|---|---|---|
+| 18.5 million in 15.6 h | 290 to 415/s (receiver 330/s) | 0 | 1 | 0 | 271 KB free, largest block 227 KB, flat |
+
+About 112,000 callbacks (0.6 %) came later than 20 ms; each was waited for. No real stall. The run ended with the
+power cycle of all boards around 12:30. The `[wedge] no send callback for 4294967295 ms with 0 in flight` lines in
+that log are false alarms from the 1.2.2 detector (a callback landed between two reads); fixed in 1.2.3.
+
+Same night, gateway BAD4 on 1.6.8 (no pacing) ran 16 tournaments of 1000 games: 297,064 sends, all with a callback,
+0 refused, internal RAM flat at 256 to 257 KB. So no wedge anywhere that night, paced or not. Paced sending is proven
+safe for a long run; whether it prevents the gateway wedge can only be shown by a gateway that paces and runs for days.
