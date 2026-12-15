@@ -23,6 +23,7 @@ Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]`
 - 1.6.1  2026-12-08  gateway: serial `r` restarts the gateway (instead of the Cardputer's small reset button); players are forgotten and join again. Arrival clip checked on the Cardputer (`a` and node joins).
 - 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by kajjeb with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
 - 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), kajjeb's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
+- 1.7.8  2026-12-14  gateway: HTTPS to GitHub checks the certificate against five pinned root certificates (src/gateway/GithubRoots.h) instead of the built-in bundle, which failed at once on the board (TLS error 1).
 - 1.7.7  2026-12-14  gateway: after the WiFi join, prints the board's IP, router, DNS server and whether pool.ntp.org and api.github.com resolve; waits 20 s for NTP and tries three time servers.
 - 1.7.6  2026-12-14  gateway: an upload that fails before any HTTP answer prints the TLS error, a DNS check and a plain TCP check on port 443.
 - 1.7.5  2026-12-14  gateway: `Secrets.h` can also hold `GW_WIFI_PASS` and `GW_GITHUB_TOKEN`, so nothing has to be typed on serial.

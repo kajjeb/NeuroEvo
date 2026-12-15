@@ -24,11 +24,7 @@
 
 #include <TournamentReport.h>
 
-#if ESP_ARDUINO_VERSION_MAJOR < 3
-// Arduino-ESP32 2.x: the certificate bundle (the list of root certificates
-// that browsers also trust) is built into the firmware; this is its start address.
-extern const uint8_t x509_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
-#endif
+#include "GithubRoots.h"   // the root certificates GitHub's HTTPS chain can end in
 
 // Optional local file src/gateway/Secrets.h (not committed, see .gitignore) can
 // hold the WiFi name, so it never has to be typed on serial:
@@ -169,10 +165,8 @@ inline void disconnect() {
 // 200 updated, 422 name already used) or a negative HTTPClient error.
 inline int put(const Config& c, const char* path, const std::string& body, String& answer) {
     WiFiClientSecure client;
-#if ESP_ARDUINO_VERSION_MAJOR < 3
-    client.setCACertBundle(x509_crt_bundle_start);
-#endif
-    // Arduino-ESP32 3.x uses its built-in certificate bundle when no certificate is set.
+    // Check GitHub's certificate against the pinned roots; same call in Arduino-ESP32 2.x and 3.x.
+    client.setCACert(kGithubRoots);
     client.setTimeout(15);
     HTTPClient http;
     String url = "https://api.github.com/repos/" + c.repo + "/contents/" + path;
