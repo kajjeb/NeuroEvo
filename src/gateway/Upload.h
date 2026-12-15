@@ -141,9 +141,18 @@ inline int64_t connectAndSync(const Config& c) {
     wifi_second_chan_t second;
     esp_wifi_get_channel(&ch, &second);
     Serial.printf("[upload] WiFi up on channel %u, %d dBm\n", ch, (int)WiFi.RSSI());
-    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    // What the router handed out, and whether names resolve: a restricted
+    // (IoT) network often has no internet or blocks NTP or DNS.
+    {
+        IPAddress a, b;
+        bool d1 = WiFi.hostByName("pool.ntp.org", a) == 1, d2 = WiFi.hostByName("api.github.com", b) == 1;
+        Serial.printf("[upload] ip %s, router %s, dns %s; pool.ntp.org %s, api.github.com %s\n", WiFi.localIP().toString().c_str(),
+                      WiFi.gatewayIP().toString().c_str(), WiFi.dnsIP().toString().c_str(), d1 ? a.toString().c_str() : "NOT FOUND",
+                      d2 ? b.toString().c_str() : "NOT FOUND");
+    }
+    configTime(0, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
     t0 = millis();
-    while (time(nullptr) < 1700000000 && millis() - t0 < 10000) delay(100);
+    while (time(nullptr) < 1700000000 && millis() - t0 < 20000) delay(100);
     int64_t now = time(nullptr);
     if (now < 1700000000) {
         Serial.println("[upload] no time from the internet (NTP)");
