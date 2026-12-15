@@ -61,17 +61,32 @@ inline void save(const char* key, const String& value) {
 
 // Joins the router and gets the time from the internet (NTP). Returns UTC
 // seconds since 1970, or 0 on failure.
+// Why the router said no: the last "disconnected" reason code (esp_wifi reason
+// numbers: 2 auth expired, 15 or 204 handshake timeout = wrong password,
+// 201 name not found, 202 auth failed, 205 connection failed). 0 = none yet.
+inline volatile uint8_t lastReason = 0;
+
 inline int64_t connectAndSync(const Config& c) {
+    static bool hooked = false;
+    if (!hooked) {
+        hooked = true;
+        WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) { lastReason = info.wifi_sta_disconnected.reason; },
+                     ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    }
+    lastReason = 0;
     WiFi.persistent(false);   // do not write the password to the flash
     WiFi.mode(WIFI_STA);
     WiFi.begin(c.ssid.c_str(), c.pass.c_str());
     uint32_t t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(100);
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.printf("[upload] WiFi join failed (status %d; 1 = name not found, 4 = wrong password, 6 = disconnected)\n",
-                      (int)WiFi.status());
-        // Say what the radio can see: the gateway's WiFi is 2.4 GHz only.
-        int n = WiFi.scanNetworks();
+        Serial.printf("[upload] WiFi join failed (status %d, router's reason code %u; 201 = name not found, 15 or 204 = wrong password, 202 = auth failed)\n",
+                      (int)WiFi.status(), (unsigned)lastReason);
+        // Say what the radio can see: the gateway's WiFi is 2.4 GHz only. A scan
+        // cannot run while a join is in progress, so stop the join first.
+        WiFi.disconnect(false, false);
+        delay(500);
+        int n = WiFi.scanNetworks(false, true);   // true = also hidden networks
         bool seen = false;
         for (int i = 0; i < n; i++) {
             bool same = WiFi.SSID(i) == c.ssid;
