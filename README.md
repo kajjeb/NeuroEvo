@@ -117,9 +117,10 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.6.7 |
-| Player node | `src/node/` | 1.5.3 |
-| Fake node (test tool) | `src/fake_node/` | 1.2.1 |
+| Gateway | `src/gateway/` | 1.7.8 |
+| Player node | `src/node/` | 1.5.4 |
+| Fake node (test tool) | `src/fake_node/` | 1.2.2 |
+| ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
 
 Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
@@ -142,7 +143,7 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-09. The N16R8 gateway has arrived and runs `gateway_headless` 1.6.4 with nodes Vegeta and Goku, so steps b, c and d work on the final gateway board and the Cardputer is free. Step 1e is merged (PR 32) and being tested on the boards overnight. The step 1g site is live.
+Updated 2026-12-15. Step 1g works live: the gateway (1.7.8) uploads a JSON file per tournament to the stadium repo and the first upload was accepted (HTTP 201) on 2026-12-14. Paced ESP-NOW sends are written (gateway 1.6.9, [PR 59](https://github.com/kajjeb/NeuroEvo/pull/59)) and waiting for a log review. The 2.8" screen is on hold (see "Waiting for parts").
 
 ### Now: step 1e, nodes keep learning between games (merged in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), board test running)
 Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments: 1000 games or 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`; board test steps in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
@@ -158,20 +159,23 @@ Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_E
 - [x] Gateway 1.6.7 and node 1.5.3: restart and rejoin after a wedge (PR 48).
 - [x] Gateway 1.6.8: log sends, send callbacks and RAM; cure ladder wait, ESP-NOW restart, WiFi restart, board restart (PR 49). Flash the gateway, run overnight, read the `[radio]` lines after the next wedge.
 - [x] ESP-NOW stress test, apart from the game (`espnow_stress` firmware, written; steps in `doc/espnow-stress.md`): one board sends to another as fast as it can and counts sends until the first refusal, then the same with a fixed gap (for example 10 and 50 per second), then paced (one in flight). If the wedge comes after about the same number of sends at every speed, the number of sends is the issue; if only the fast runs wedge, speed is. Also tells the real send rate limit.
-- [ ] Pacing: one packet in flight, the next after the send callback (deadline 20 ms). Stress test: never refused in 18.5 million paced sends on an N16R8, 0 lost. Written in gateway 1.6.9 (`p` toggles it); to run on BAD4 with the two nodes for several days.
+- [x] Pacing: one packet in flight, the next after the send callback (deadline 20 ms). Stress test (`espnow_stress` 1.2.3, [PR 57](https://github.com/kajjeb/NeuroEvo/pull/57)): never refused in 18.5 million paced sends on an N16R8, 0 lost. Written in gateway 1.6.9 (`p` toggles it), nodes 1.5.4 rebuilt with it.
+- [ ] Pacing log review: run gateway 1.6.9+ on BAD4 with nodes 1B88 and 1024 for several days, then read the `[radio]` lines and `tools/tournament_log.py` output (logs in `~/dev/NeuroEvo-logs/<board>/`) for any send refusal or stalled tournament.
 - [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes.
 - [ ] Staggered radio start: every board waits 1.5 s plus a random 0 to 3 s before starting WiFi, so boards on one power supply do not all draw their start-up peak (about 730 mA on an S3) at once after a power cut (idea from the microcontroland author; may explain the restart of all three boards on 2026-12-09).
 - [ ] Optional: more WiFi send buffers (build setting) if pacing is not enough; Espressif's suggestion in the issue.
 - [ ] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost.
 
 ### Step 1g: Tic Tac Toe Stadium site
-GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. First version of the site is up.
+GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. The site is up and the gateway upload works on the board.
 - [x] 3D arena from the warrior's view, with kajjeb's Meshy AI fighters (idle, victory and defeat animations) and seven crowd fan types; stand-in shapes hidden while the models load (stadium PRs 2 to 6).
 - [ ] GitHub Action that keeps the index and the RSS feed current.
 - [ ] French text (English first, French added as we go).
-- [x] Gateway upload (gateway 1.7.0, `doc/gateway-site-upload.md`): one JSON file per tournament, token limited to the site repo. Written and tested on the PC; not yet run on the board.
+- [x] Gateway upload (gateway 1.7.0 to 1.7.8, `doc/gateway-site-upload.md`, [PR 50](https://github.com/kajjeb/NeuroEvo/pull/50)): one JSON file per tournament, token limited to the site repo. Works on the board: first upload HTTP 201 on 2026-12-14, after fixes for the WiFi join, DNS and NTP time, and pinned GitHub root certificates (1.7.8).
+- [ ] Check the upload every hour over a few days (the ESP-NOW channel moves to the router's channel after each join).
 
-### Waiting for parts (N16R8 gateway received 2026-12-09; 2.8" screen wiring, MAX98357A and speakers still to come)
+### Waiting for parts (N16R8 gateway received 2026-12-09; MAX98357A and speakers received 2026-12-11, still to solder)
+- [ ] **On hold:** the N16R8 board 8870 is not compatible with the owner's display board (carrier), so the step 1a display test waits for the right board or carrier. The `gateway_uart` env ([PR 58](https://github.com/kajjeb/NeuroEvo/pull/58)) stays valid for any N16R8 on the COM/UART socket.
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
 - [x] 1b on the N16R8 (2026-12-09): `gateway_headless` 1.6.4 on N16R8 BAD4 boots with 16 MB flash and 8 MB PSRAM; both nodes joined and a 20-game tournament ran cleanly on the first try. Still to note: retry timing and round trip time (checklist in `doc/gateway-espnow.md`).
 - [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
@@ -179,7 +183,9 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 
 ### Later in project 1
 - [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
-- [ ] 1h: more player nodes in a pyramid-style tournament (after 1g).
+- [ ] 1h: more player nodes in a pyramid-style tournament (after 1g; bracket rules still open, see below).
+- [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
+- [ ] Job C (own thread): moods and interviews. A mood per node (from Porkchop-style signals) and sentence pools in three moods, written on the gateway side.
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5
