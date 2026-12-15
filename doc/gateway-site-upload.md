@@ -20,7 +20,7 @@ Only the first 20 games are listed move by move; the standings count all of them
 ```
 The lines are saved in the board's NVS and survive reboots. `:repo owner/name` and `:branch name` change the target (defaults: `kajjeb/tic-tac-toe-stadium`, `main`). Lines start with `:` and end with Enter; one-letter commands work as before. `u` sends the waiting report now.
 
-Built-in WiFi name (optional): create `src/gateway/Secrets.h` containing `#define GW_WIFI_SSID "Your Network Name"`. The file is in `.gitignore`, so the name is not published. With it, `:wifi <password>` takes only the password.
+Built-in WiFi name (optional): create `src/gateway/Secrets.h` containing `#define GW_WIFI_SSID "Your Network Name"`. The file is in `.gitignore`, so the name is not published. It can also define `GW_WIFI_PASS` and `GW_GITHUB_TOKEN`; then nothing needs typing on serial. (Never commit this file; it is in `.gitignore`.)
 
 Token: GitHub, Settings, Developer settings, Fine-grained tokens. Only repository `tic-tac-toe-stadium`, permission "Contents: Read and write", nothing else. If the board is lost, delete the token.
 

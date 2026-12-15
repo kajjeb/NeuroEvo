@@ -33,7 +33,9 @@ extern const uint8_t x509_crt_bundle_start[] asm("_binary_x509_crt_bundle_start"
 // Optional local file src/gateway/Secrets.h (not committed, see .gitignore) can
 // hold the WiFi name, so it never has to be typed on serial:
 //     #define GW_WIFI_SSID "Your Network Name"
-// The password and token still come from serial (":wifi" / ":token").
+//     #define GW_WIFI_PASS "the password"       (optional)
+//     #define GW_GITHUB_TOKEN "github_pat_..."  (optional)
+// Anything not defined there still comes from serial (":wifi" / ":token").
 #if __has_include("Secrets.h")
 #include "Secrets.h"
 #endif
@@ -60,14 +62,21 @@ inline Config load() {
     Config c;
     p.begin("gw_net", true);
     c.ssid = p.getString("ssid", "");
-#ifdef GW_WIFI_SSID
-    c.ssid = GW_WIFI_SSID;   // the built-in name wins over a saved one
-#endif
     c.pass = p.getString("pass", "");
     c.token = p.getString("token", "");
     c.repo = p.getString("repo", c.repo);
     c.branch = p.getString("branch", c.branch);
     p.end();
+    // Built-in values (Secrets.h) win over saved ones.
+#ifdef GW_WIFI_SSID
+    c.ssid = GW_WIFI_SSID;   // the built-in name wins over a saved one
+#endif
+#ifdef GW_WIFI_PASS
+    c.pass = GW_WIFI_PASS;
+#endif
+#ifdef GW_GITHUB_TOKEN
+    c.token = GW_GITHUB_TOKEN;
+#endif
     return c;
 }
 
