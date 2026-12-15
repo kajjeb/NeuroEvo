@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.7.3"
+#define FW_VERSION "1.7.4"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -278,7 +278,11 @@ static void handleLine(String line) {
     int sp = line.indexOf(' ');
     String cmd = sp < 0 ? line : line.substring(0, sp), arg = sp < 0 ? "" : line.substring(sp + 1);
     arg.trim();
-    if (cmd == "wifi") {
+    if (cmd == "wifi" && upload::hasBuiltInSsid()) {
+        // The name is built in (Secrets.h): everything after :wifi is the password, spaces included.
+        upload::save("pass", arg);
+        Serial.printf("[net] wifi password saved (%u characters) for the built-in name\n", (unsigned)arg.length());
+    } else if (cmd == "wifi") {
         // A name with spaces goes in double quotes: :wifi "My Network" password
         int s2 = arg.startsWith("\"") ? arg.indexOf('"', 1) + 1 : arg.indexOf(' ');
         if (s2 < 0) s2 = -1;
