@@ -96,6 +96,16 @@ inline int64_t connectAndSync(const Config& c) {
         }
         Serial.printf("[upload] %d networks seen; \"%s\" (%u characters) %s\n", n, c.ssid.c_str(), (unsigned)c.ssid.length(),
                       seen ? "is among them: check the password" : "is NOT among them: check the name (2.4 GHz only)");
+        // Hidden characters or a different space would make a name look the same but not match: show the bytes.
+        auto hex = [](const String& t) {
+            String h;
+            for (unsigned i = 0; i < t.length(); i++) { char b[4]; snprintf(b, sizeof b, "%02x ", (unsigned char)t[i]); h += b; }
+            return h;
+        };
+        Serial.printf("[upload] saved name bytes: %s\n", hex(c.ssid).c_str());
+        for (int i = 0; i < n; i++)
+            if (WiFi.SSID(i).startsWith("Elkai") || WiFi.SSID(i).startsWith("ElKai"))
+                Serial.printf("[upload] seen name bytes:  %s (ch %d)\n", hex(WiFi.SSID(i)).c_str(), (int)WiFi.channel(i));
         WiFi.scanDelete();
         return 0;
     }
