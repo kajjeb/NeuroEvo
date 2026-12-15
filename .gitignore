@@ -4,3 +4,6 @@
 .vscode/launch.json
 .vscode/ipch
 launcher/
+
+# Local secrets (WiFi name for the gateway)
+src/gateway/Secrets.h

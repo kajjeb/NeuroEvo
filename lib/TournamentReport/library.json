@@ -1,0 +1,6 @@
+{
+  "name": "TournamentReport",
+  "version": "0.1.0",
+  "description": "Builds the tournament JSON file for the Tic Tac Toe Stadium site (format 1), plus Base64 and UTC time helpers; hardware-free",
+  "dependencies": {}
+}

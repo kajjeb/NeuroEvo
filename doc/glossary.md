@@ -292,6 +292,13 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | static site | A site made only of files (HTML, JavaScript, JSON); no program runs on the server. |
 | Worker (Cloudflare) | A small script that runs on Cloudflare's servers when a web request arrives. |
 | RSS feed | A file listing the newest posts, which feed-reader apps check for news. |
+| SSID | The name of a WiFi network. Case matters: `IOT` and `Iot` are different networks. |
+| WPA2, WPA3 (SAE) | WiFi security types. The gateway's WiFi code joins WPA2 networks; a WPA3-only (SAE) network may be refused. A "WPA2/WPA3 mixed" network works. |
+| NTP | *Network Time Protocol*: asking an internet server for the time. The gateway has no clock of its own, so it asks when it uploads. |
+| Base64 | A way to write any bytes as plain text letters and digits. The GitHub Contents API wants the file's content in this form. |
+| Contents API | GitHub's web interface for writing one file to a repository with one HTTPS `PUT` request (one commit per file). |
+| Secrets.h | Optional local file `src/gateway/Secrets.h` with the WiFi name; listed in `.gitignore`, so it is never published. |
+| reason code (WiFi) | The number the router or WiFi driver gives for why a join ended, e.g. 201 name not found, 15/204 wrong password. |
 
 ## Tests (test/)
 
