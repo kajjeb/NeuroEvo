@@ -31,60 +31,39 @@ On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyAC
 
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 
-**N16R8 gateway BAD4** (since 2026-12-09; plug it in by the port marked **USB**, not COM)
-```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00
-# without the screen (serial only), until the 2.8" screen is wired:
-pio run -e gateway_headless -t upload --upload-port $P
-pio device monitor -e gateway_headless --port $P
-# with the screen and touch:
-pio run -e gateway -t upload --upload-port $P
-pio device monitor -e gateway --port $P
-# monitor + log to a fixed folder (~/dev/NeuroEvo-logs/gateway), no searching for files:
-~/dev/NeuroEvo/tools/monitor.sh gateway
-# tournament summary of everything logged there:
-python3 ~/dev/NeuroEvo/tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway
-```
-Same for the nodes: `tools/monitor.sh vegeta` and `tools/monitor.sh goku` (logs in `~/dev/NeuroEvo-logs/vegeta` and `.../goku`). Gateway 1.6.5 prints send errors in `s` and restarts itself after 2 stopped tournaments in a row.
-Serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
+**One command per board: `tools/flash.sh <ID>`**
+The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `6374` a fourth SuperMini (ESP-NOW stress test partner of 1434, env `espnow_stress`), `C2E8` a second N16R8 board, used only as the ESP-NOW stress-test sender (env `espnow_stress_n16r8`, needs PR 55), `8870` the N16R8 gateway with the 2.8 inch screen (env `gateway_uart`, plugged into the port marked **COM/UART**, see "ESP32-S3 N16R8 gateway" below). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
 
-**Cardputer ADV E170**
+The Deck has four terminals, one board each, run from the repo root (`~/dev/NeuroEvo`, inside the `dev` box):
 ```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00
-# as a stand-in gateway (before the N16R8; only if the N16R8 gateway is off): a = arrival clip, s = status, r = restart
-pio run -e gateway_cardputer -t upload --upload-port $P
-pio device monitor -e gateway_cardputer --port $P
-# the trainer
-pio run -e cardputer_ttt -t upload --upload-port $P
-pio device monitor -e cardputer_ttt --port $P
+tools/flash.sh 1B88     # terminal "Vegeta"
+tools/flash.sh 1024     # terminal "Goku"
+tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gateway for the screen build)
+                        # terminal "Commands": for git, pio test, tournament_log.py
+tools/flash.sh 1434     # third node (node)
+tools/flash.sh 6374     # stress-test partner of 1434 (espnow_stress; flash 1434 with --env espnow_stress too)
+tools/flash.sh C2E8     # second N16R8: ESP-NOW stress-test sender only (espnow_stress_n16r8, needs PR 55)
+tools/flash.sh 8870     # N16R8 with the screen, on its COM/UART port (gateway_uart)
+tools/flash.sh E170     # Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
 ```
-If the monitor hangs after a reset, press Ctrl+C and run the monitor command again (the board's USB port disappears for a moment while it restarts).
-Without `-t upload`, `pio run` only builds: the Cardputer keeps its old firmware (check with `s`, which shows the `fw` version).
-Flashing over USB removes M5Launcher if it is installed (NVS and the champion stay). To install from Launcher's SD menu instead, see "Cardputer with M5Launcher" below.
+Options: `--env ENV` another PlatformIO env, `--no-monitor` stop after flashing, `--dry-run` print the commands without running them. Only the monitor, no flashing: `tools/monitor.sh <ID>` (the old names gateway, vegeta, goku still work there). Summary of a board's logs: `python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/<ID>`. Older logs stay in the folders named gateway, vegeta and goku.
+The table of boards is in `tools/boards.sh`: a new board is one new line there (and a row in `doc/hardware.md`).
+If it says "port missing": check `ls /dev/serial/by-id/`; for permission errors run on the host (not in the box) `sudo chmod a+rw /dev/ttyACM*`.
 
-**SuperMini node 1B88** Vegeta
+**Raw commands (fallback, what the script runs).** Set `P` to the board's port, then:
 ```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00
-pio run -e node -t upload --upload-port $P        # player node
-pio device monitor -e node --port $P
-# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
+P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00
+pio run -e ENV -t upload --upload-port $P
+pio device monitor -e ENV --port $P
 ```
-Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off` (from node 1.5.0), `reset` twice. Press reset after flashing so it looks for the gateway again.
-
-**SuperMini node 1024** Goku
-```
-P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00
-pio run -e node -t upload --upload-port $P        # player node
-pio device monitor -e node --port $P
-# or: pio run -e fake_node -t upload --upload-port $P   (stand-in player, no network)
-```
+`<MAC>` and the default ENV per board: BAD4 `F8:5B:1B:8B:BA:D4` with `gateway_headless` (or `gateway` with screen; plug it into the port marked **USB**); 1B88 `8C:45:98:0C:1B:88` and 1024 `8C:45:98:0C:10:24` with `node` (or `fake_node`, a stand-in player); E170 `B8:1F:3F:6F:E1:70` with `cardputer_ttt` or `gateway_cardputer`; 1434 `8C:45:98:08:14:34` with `node` (or `espnow_stress` as pair of 6374); 6374 `8C:45:98:0D:63:74` with `espnow_stress`; C2E8 `F8:5B:1B:8B:C2:E8` with `espnow_stress_n16r8` (needs PR 55) (N16R8, native USB-JTAG like BAD4, the port marked **USB**); 8870 `P=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7038870-if00` with `gateway_uart` (N16R8 with the screen on its COM/UART port; a CH340/CH343 chip, so no MAC in the name, and the 8870 is the last four digits of that chip's serial number, not a MAC).
+Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
+Gateway serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `p` pacing on/off (1.6.9, on at boot), `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off`, `reset` twice. Cardputer: if the monitor hangs after a reset, Ctrl+C and start it again; without `-t upload`, `pio run` only builds. Flashing over USB removes M5Launcher if installed (NVS and the champion stay).
 
 **Read a board's chip, flash, PSRAM and MAC** (with `P` set as above):
 ```
 pio pkg exec -p tool-esptoolpy -- esptool.py --port $P flash_id
 ```
-
-`P=...` only lasts for that terminal; set it again in a new one. Each board's `P` is set in its own terminal, so you can monitor two boards side by side.
 
 If an upload cannot connect, hold **BOOT** (G0 on the Cardputer) while plugging the board in, then upload again. A board flashed this way stays in download mode afterwards: press its reset button (or unplug and replug it) to start the new firmware. Until then its serial log stays silent.
 
@@ -133,13 +112,18 @@ On the Cardputer ADV, Launcher's keys are: `;` up, `.` down, `,` left, `/` right
 **Do not flash over USB while Launcher is on the Cardputer.** `pio run -e cardputer_ttt -t upload` writes our own bootloader and partition table, which removes Launcher and every installed app (the NVS data stays). `-t erase` wipes everything, NVS included. To go back to Launcher after a USB flash, reinstall it from M5Burner or https://bmorcelli.github.io/Launcher/.
 
 ## ESP32-S3 N16R8 gateway
-Plug into the port labelled **USB** (not COM/UART): serial runs over the native USB port.
+The board has two USB sockets, and the serial output goes out through only one of them, chosen when the firmware is built:
+- **Port marked USB** (the chip's own USB, `usb-Espressif...` name, boards BAD4 and C2E8): build `gateway` or `gateway_headless`. Serial runs over native USB (`ARDUINO_USB_CDC_ON_BOOT=1`).
+- **Port marked COM/UART** (a CH340/CH343 chip, `usb-1a86...` name, board 8870): build `gateway_uart`. The same gateway with the screen, but Serial runs on the UART pins this socket is wired to. With the `gateway` build on this socket the upload works, but the monitor shows only the boot messages and then nothing.
 ```
-pio run -e gateway -t upload            # gateway with 2.8" ILI9341 screen and XPT2046 touch
-pio run -e gateway_headless -t upload   # same gateway without a screen: everything on serial
+pio run -e gateway -t upload            # gateway with 2.8" ILI9341 screen and XPT2046 touch (USB port)
+pio run -e gateway_uart -t upload       # the same, for the COM/UART port (board 8870)
+pio run -e gateway_headless -t upload   # gateway without a screen: everything on serial (USB port)
 pio device monitor -e gateway
 ```
-The firmware prints the flash and PSRAM sizes at boot. Touch calibration is saved in NVS, so `-t erase` makes it ask again.
+Board 8870 on the Steam Deck: `tools/flash.sh 8870` (builds `gateway_uart`, uploads, waits for RESET, monitors and logs to `~/dev/NeuroEvo-logs/8870/`). Raw: `pio run -e gateway_uart -t upload --upload-port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7038870-if00`.
+
+The firmware prints the flash and PSRAM sizes at boot (expect `flash 16 MB, PSRAM 8192 KB`). Touch calibration is saved in NVS, so `-t erase` makes it ask again; at the first start tap the three crosses. To calibrate again, hold a finger on the screen while the board starts.
 Sound: on the serial monitor, `a` plays the arrival clip and `m` turns sound on/off. `r` restarts the gateway (players join again). Wiring and making clips: `doc/gateway-sound.md`.
 
 ## ESP32-S3 SuperMini player nodes
@@ -151,8 +135,15 @@ pio run -e fake_node -t upload --upload-port PORT   # stand-in player instead (h
 ```
 With two nodes and a gateway plugged in, name the port every time (see "Choosing the port").
 
+## ESP-NOW stress test (two spare boards)
+```
+pio run -e espnow_stress -t upload --upload-port $P   # once per board (second N16R8, Cardputer, ...)
+pio device monitor -b 115200 -p $P                    # one terminal per board; then type: fast, paced, gap 10, s, stop
+```
+Steps and how to read the result: `doc/espnow-stress.md`.
+
 ## Before a pull request
 ```
 pio test -e native
-pio run -e cardputer_ttt -e gateway -e gateway_cardputer -e node -e fake_node   # build several envs in one go
+pio run -e cardputer_ttt -e gateway -e gateway_uart -e gateway_cardputer -e node -e fake_node -e espnow_stress   # build several envs in one go
 ```

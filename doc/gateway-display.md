@@ -37,4 +37,4 @@ androidcrypto's guide and calibration sketch for this exact board ([AndroidCrypt
 ## Guesses to check on the board
 1. **Rotation** (`DISPLAY_ROTATION` in `src/gateway/main.cpp`, now 1). If the text is upside down, try 3. Each rotation keeps its own calibration, so changing it asks for the three taps once.
 2. **Touch pressure** threshold 300 (`Xpt2046::read`). Missed taps: lower it. Taps with no finger: raise it. Every tap prints its z value.
-3. **Serial port**: `ARDUINO_USB_CDC_ON_BOOT=1` sends Serial to the port labelled USB (androidcrypto also enables USB CDC on boot). If you plug into the COM/UART port, set it to 0 in platformio.ini.
+3. **Serial port**: `ARDUINO_USB_CDC_ON_BOOT=1` sends Serial to the port labelled USB (androidcrypto also enables USB CDC on boot). On the COM/UART port use env `gateway_uart` (CDC off), as board 8870 does.

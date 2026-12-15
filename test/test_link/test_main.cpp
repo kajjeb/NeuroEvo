@@ -1,5 +1,7 @@
 // ESP-NOW message tests: byte layouts, decode checks, and retries over a
 // simulated lossy link. No radio, no hardware.
+#include <initializer_list>
+
 #include <TicTacToe.h>
 #include <TttLink.h>
 #include <unity.h>
@@ -310,6 +312,148 @@ static void test_a_game_survives_packet_loss() {
     for (int every = 3; every <= 5; every++) playLossyGame(every);
 }
 
+// --- RadioWatch: refused sends ------------------------------------------------
+
+static void test_watch_is_quiet_while_sends_go_through() {
+    RadioWatch w;
+    for (uint32_t t = 0; t < 5000; t += 10) {
+        w.onSend(true, t);
+        TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+    }
+}
+
+static void test_watch_reports_a_short_burst_and_its_end() {
+    RadioWatch w;
+    w.onSend(false, 100);
+    w.onSend(false, 102);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(103)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(104)));   // once per streak
+    w.onSend(true, 120);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(121)));
+    TEST_ASSERT_EQUAL_UINT32(2, w.lastStreak());
+    TEST_ASSERT_EQUAL_UINT32(20, w.lastStreakMs());
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::Wait), int(w.recoveredBy()));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(5000)));  // over: no reinit later
+}
+
+static void test_watch_climbs_the_ladder_when_refusals_last() {
+    RadioWatch w;
+    uint32_t t = 1000;
+    w.onSend(false, t);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(t)));
+    // Refused every 100 ms (the protocol's retries): no action before kReinitAfterMs.
+    for (t = 1100; t < 1000 + RadioWatch::kReinitAfterMs; t += 100) {
+        w.onSend(false, t);
+        TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+    }
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(t)));
+    // Still refused: each next cure once kNextStepMs have passed since the last, not before.
+    for (RadioWatch::Action next : {RadioWatch::Action::WifiRestart, RadioWatch::Action::Restart}) {
+        uint32_t stepAt = t;
+        for (t += 100; t < stepAt + RadioWatch::kNextStepMs; t += 100) {
+            w.onSend(false, t);
+            TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(t)));
+        }
+        TEST_ASSERT_EQUAL(int(next), int(w.poll(t)));
+    }
+}
+
+static void test_watch_credits_the_reinit_when_it_cures() {
+    RadioWatch w;
+    w.onSend(false, 0);
+    w.poll(0);                                                   // FirstRefusal
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(RadioWatch::kReinitAfterMs)));
+    w.onSend(true, RadioWatch::kReinitAfterMs + 5);              // the probe after the reinit
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(RadioWatch::kReinitAfterMs + 6)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::Reinit), int(w.recoveredBy()));
+    // A later streak starts the ladder from the bottom again.
+    w.onSend(false, 10000);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::FirstRefusal), int(w.poll(10000)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::None), int(w.poll(10000 + RadioWatch::kReinitAfterMs - 1)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(10000 + RadioWatch::kReinitAfterMs)));
+}
+
+static void test_watch_credits_the_wifi_restart_when_it_cures() {
+    RadioWatch w;
+    w.onSend(false, 0);
+    w.poll(0);                                                   // FirstRefusal
+    uint32_t t = RadioWatch::kReinitAfterMs;
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Reinit), int(w.poll(t)));
+    t += RadioWatch::kNextStepMs;
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::WifiRestart), int(w.poll(t)));
+    w.onSend(true, t + 30);
+    TEST_ASSERT_EQUAL(int(RadioWatch::Action::Recovered), int(w.poll(t + 31)));
+    TEST_ASSERT_EQUAL(int(RadioWatch::Cure::WifiRestart), int(w.recoveredBy()));
+}
+
+
+// --- SendPacer: one packet in flight at a time -----------------------------
+
+static const tttlink::Mac kPeer = {{1, 2, 3, 4, 5, 6}};
+
+void test_pacer_sends_at_once_when_the_radio_is_idle() {
+    tttlink::SendPacer p;
+    uint8_t b[3] = {7, 8, 9};
+    TEST_ASSERT_FALSE(p.ready(0, 0));   // empty
+    TEST_ASSERT_TRUE(p.push(kPeer, b, 3));
+    TEST_ASSERT_TRUE(p.ready(0, 0));
+    TEST_ASSERT_EQUAL_UINT8(3, p.front().len);
+    TEST_ASSERT_EQUAL_UINT8(9, p.front().data[2]);
+    p.sent(true, 0, 0);
+    TEST_ASSERT_EQUAL_INT(0, p.waiting());
+    TEST_ASSERT_EQUAL_UINT32(0, p.late());
+}
+
+void test_pacer_waits_for_the_callback_in_order() {
+    tttlink::SendPacer p;
+    for (uint8_t i = 1; i <= 3; i++) p.push(kPeer, &i, 1);   // a game-end burst of 3
+    p.sent(true, 0, 100);                                    // first one on the air
+    TEST_ASSERT_FALSE(p.ready(1, 101));                      // still in flight
+    TEST_ASSERT_TRUE(p.ready(0, 102));                       // callback came
+    TEST_ASSERT_EQUAL_UINT8(2, p.front().data[0]);           // first in, first out
+    p.sent(true, 0, 102);
+    TEST_ASSERT_EQUAL_UINT8(3, p.front().data[0]);
+    TEST_ASSERT_EQUAL_INT(3, p.peak());
+}
+
+void test_pacer_sends_anyway_after_the_deadline() {
+    tttlink::SendPacer p;
+    uint8_t b = 1;
+    p.push(kPeer, &b, 1);
+    p.push(kPeer, &b, 1);
+    p.sent(true, 0, 1000);
+    TEST_ASSERT_FALSE(p.ready(1, 1000 + tttlink::SendPacer::kDeadlineMs - 1));
+    TEST_ASSERT_TRUE(p.ready(1, 1000 + tttlink::SendPacer::kDeadlineMs));   // callback lost
+    p.sent(true, 1, 1020);
+    TEST_ASSERT_EQUAL_UINT32(1, p.late());
+}
+
+void test_pacer_keeps_a_refused_packet_at_the_front() {
+    tttlink::SendPacer p;
+    uint8_t a = 1, b = 2;
+    p.push(kPeer, &a, 1);
+    p.push(kPeer, &b, 1);
+    p.sent(false, 0, 5);
+    TEST_ASSERT_EQUAL_UINT32(1, p.refused());
+    TEST_ASSERT_EQUAL_INT(2, p.waiting());
+    TEST_ASSERT_EQUAL_UINT8(1, p.front().data[0]);
+}
+
+void test_pacer_drops_when_full_and_wraps_around() {
+    tttlink::SendPacer p;
+    for (int i = 0; i < tttlink::SendPacer::kCapacity; i++) {
+        uint8_t v = uint8_t(i);
+        TEST_ASSERT_TRUE(p.push(kPeer, &v, 1));
+    }
+    uint8_t x = 99;
+    TEST_ASSERT_FALSE(p.push(kPeer, &x, 1));
+    TEST_ASSERT_EQUAL_UINT32(1, p.dropped());
+    for (int i = 0; i < 5; i++) p.sent(true, 0, 0);
+    for (int i = 0; i < 5; i++) TEST_ASSERT_TRUE(p.push(kPeer, &x, 1));   // reuses freed slots
+    TEST_ASSERT_EQUAL_UINT8(5, p.front().data[0]);
+    TEST_ASSERT_EQUAL_INT(tttlink::SendPacer::kCapacity, p.waiting());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_move_request_bytes_are_fixed);
@@ -322,5 +466,15 @@ int main(int, char**) {
     RUN_TEST(test_outbox_stops_on_answer_with_matching_seq_only);
     RUN_TEST(test_inbox_replays_the_same_answer);
     RUN_TEST(test_a_game_survives_packet_loss);
+    RUN_TEST(test_watch_is_quiet_while_sends_go_through);
+    RUN_TEST(test_watch_reports_a_short_burst_and_its_end);
+    RUN_TEST(test_watch_climbs_the_ladder_when_refusals_last);
+    RUN_TEST(test_watch_credits_the_reinit_when_it_cures);
+    RUN_TEST(test_watch_credits_the_wifi_restart_when_it_cures);
+    RUN_TEST(test_pacer_sends_at_once_when_the_radio_is_idle);
+    RUN_TEST(test_pacer_waits_for_the_callback_in_order);
+    RUN_TEST(test_pacer_sends_anyway_after_the_deadline);
+    RUN_TEST(test_pacer_keeps_a_refused_packet_at_the_front);
+    RUN_TEST(test_pacer_drops_when_full_and_wraps_around);
     return UNITY_END();
 }

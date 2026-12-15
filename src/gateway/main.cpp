@@ -58,6 +58,31 @@ static const char* macText(const tttlink::Mac& m) {
     return buf;
 }
 
+// One line on the radio's sending and the internal RAM, to find the cause of
+// the refused sends ("out of memory", 2026-12-09 and 2026-12-11). Printed
+// after each tournament, in `s`, and when a streak of refused sends begins.
+// Read it as: in flight high and stuck = the radio stopped sending packets;
+// in flight near 0 with low free RAM = memory ran out; free RAM falling from
+// one tournament to the next = a leak.
+static void printRadioLine(const char* tag) {
+    EspNowRadio::Heap h = EspNowRadio::internalHeap();
+    uint32_t now = millis();
+    Serial.printf("[radio] %s: sent %lu, done %lu (not acked %lu), in flight %lu, last done %lu ms ago, refused %lu (last code %d); "
+                  "RAM free %lu KB, lowest %lu KB, largest block %lu KB; up %lu s\n",
+                  tag, (unsigned long)EspNowRadio::accepted(), (unsigned long)EspNowRadio::done(),
+                  (unsigned long)EspNowRadio::undelivered(), (unsigned long)EspNowRadio::inFlight(),
+                  (unsigned long)(now - EspNowRadio::lastDoneMs()), (unsigned long)EspNowRadio::sendErrors(),
+                  EspNowRadio::lastSendError(), (unsigned long)(h.freeNow >> 10), (unsigned long)(h.minEver >> 10),
+                  (unsigned long)(h.largest >> 10), (unsigned long)(now / 1000));
+    // Pacing (1.6.9): waiting = packets queued now, peak = most ever queued,
+    // late = sent on the 20 ms deadline because a callback was late or lost,
+    // dropped = queue full (should stay 0; the protocol resends them).
+    const tttlink::SendPacer& p = radio.pacer();
+    Serial.printf("[radio] pacing %s: waiting %d, peak %d, late %lu, refused %lu, dropped %lu\n",
+                  radio.paced() ? "on" : "off", p.waiting(), p.peak(), (unsigned long)p.late(),
+                  (unsigned long)p.refused(), (unsigned long)p.dropped());
+}
+
 // The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
 static gwui::PanelExtras extras() {
     static char footer[24];
@@ -146,6 +171,7 @@ public:
         }
         Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
                       (unsigned long)((gw->nextTickMs() - millis()) / 60000));
+        printRadioLine("after tournament");
         // Radio stall guard (gateway 1.6.5): on 2026-12-09 nothing was heard from
         // either node for 5 hours, so one tournament stopped after 773 games and
         // every later one stopped at once with 0 games. After
@@ -284,7 +310,8 @@ static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  s status   h help");
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
-    Serial.println("          u upload the last report now   :net shows the site upload settings (":" lines, see :help)");
+    Serial.println("          p pacing on/off (one radio send at a time; on at boot)");
+    Serial.println("          u upload the last report now   :net shows the site upload settings (lines starting with a colon)");
 }
 
 static void printStatus() {
@@ -296,6 +323,7 @@ static void printStatus() {
                   s.games, (unsigned long)(s.timeLimitMs / 60000), s.fuller ? "fuller" : "minimal",
                   (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows(),
                   (unsigned long)EspNowRadio::sendErrors(), EspNowRadio::lastSendError());
+    printRadioLine("status");
     for (int i = 0; i < 2; i++) {
         const tttgw::Node& n = gw->node(i);
         if (!n.used) Serial.printf("[gateway] player %d: none yet\n", i + 1);
@@ -336,6 +364,10 @@ static void handleCommand(char c) {
             if (!pending.on) Serial.println("[upload] nothing waiting");
             else pending.nextTryMs = millis();   // loop() sends it as soon as the nodes train
             break;
+        case 'p':
+            radio.setPaced(!radio.paced());
+            Serial.printf("[radio] pacing %s\n", radio.paced() ? "on: one send at a time" : "off: sends go out at once");
+            break;
         case 'r':
             // Same as the reset button: players are forgotten and join again (with
             // their fanfare). The USB serial port drops for a moment; the monitor reconnects.
@@ -365,6 +397,66 @@ static void startSound() {
     if (!speaker.begin(GW_VOLUME)) Serial.println("[boot] sound: speaker failed to start");
 }
 
+// Gateway 1.6.8: acts on a streak of refused sends at once (RadioWatch.h):
+// wait, then restart ESP-NOW, then WiFi, then the board, and logs which cure
+// worked. The log lines are what tells where the fault is.
+static const char* cureName(tttlink::RadioWatch::Cure c) {
+    switch (c) {
+        case tttlink::RadioWatch::Cure::Reinit: return "ESP-NOW restart";
+        case tttlink::RadioWatch::Cure::WifiRestart: return "WiFi restart";
+        default: return "waiting";
+    }
+}
+
+static void watchRadio(uint32_t now) {
+    using A = tttlink::RadioWatch::Action;
+    tttlink::RadioWatch& w = radio.watch();
+    static uint32_t lastProbeMs = 0;
+    switch (w.poll(now)) {
+        case A::FirstRefusal:
+            printRadioLine("sends refused");
+            break;
+        case A::Reinit:
+            Serial.printf("[radio] sends refused for %lu ms (%lu in a row): restarting ESP-NOW\n",
+                          (unsigned long)w.streakMs(now), (unsigned long)w.streak());
+            printRadioLine("before ESP-NOW restart");
+            if (!radio.reinit()) Serial.println("[radio] ESP-NOW failed to restart");
+            radio.probe();
+            lastProbeMs = now;
+            break;
+        case A::WifiRestart:
+            Serial.printf("[radio] still refused after the ESP-NOW restart (%lu ms): restarting WiFi\n",
+                          (unsigned long)w.streakMs(now));
+            printRadioLine("before WiFi restart");
+            if (!radio.wifiRestart()) Serial.println("[radio] ESP-NOW failed to start after the WiFi restart");
+            radio.probe();
+            lastProbeMs = now;
+            break;
+        case A::Restart:
+            Serial.printf("[radio] still refused after the WiFi restart (%lu ms, %lu sends in all): restarting the gateway\n",
+                          (unsigned long)w.streakMs(now), (unsigned long)w.streak());
+            printRadioLine("before restart");
+            Serial.flush();
+            delay(200);
+            ESP.restart();
+            break;
+        case A::Recovered:
+            Serial.printf("[radio] sends accepted again after %lu refused in %lu ms (cure: %s)\n",
+                          (unsigned long)w.lastStreak(), (unsigned long)w.lastStreakMs(),
+                          cureName(w.recoveredBy()));
+            printRadioLine("recovered");
+            break;
+        case A::None:
+            break;
+    }
+    // While refused, test the radio every 200 ms even when the protocol has
+    // nothing to send (between tournaments), so a cure is noticed.
+    if (w.streak() > 0 && now - lastProbeMs >= 200) {
+        radio.probe();
+        lastProbeMs = now;
+    }
+}
+
 // ---------------------------------------------------------------------------
 
 void setup() {
@@ -377,6 +469,8 @@ void setup() {
 
     if (!radio.begin(GW_CHANNEL)) Serial.println("[boot] ESP-NOW failed to start");
     radio.setGatewayMac(EspNowRadio::ownMac());
+    // One send in flight at a time: never refused in the stress test (doc/espnow-stress.md).
+    radio.setPaced(true);
 
     tttgw::Settings s;
     // With a screen, slow down so people can follow; headless, play at link speed.
@@ -400,6 +494,8 @@ void loop() {
     while (radio.receive(f)) gw->onReceive(f.peer, f.data, f.len, now);
     radio.pollStandIns(now);
     gw->poll(now);
+    radio.poll(now);   // paced sends: the next waiting packet, once the last one is reported
+    watchRadio(now);
     announcer.poll();
 
     // A line starting with ":" is a settings line (read to the Enter key); anything else is a one-letter command.

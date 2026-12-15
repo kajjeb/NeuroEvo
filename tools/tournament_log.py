@@ -7,9 +7,9 @@ and prints each tournament and the totals per node, one block per file, so a
 baseline log and a test log can be compared side by side.
 
     python3 tools/tournament_log.py baseline.log test.log
-    python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/gateway    # a folder: every .log in it, oldest first
+    python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/BAD4    # a folder: every .log in it, oldest first
 
-With no argument it reads ~/dev/NeuroEvo-logs/gateway (where tools/monitor.sh writes).
+With no argument it reads ~/dev/NeuroEvo-logs/BAD4 (where tools/monitor.sh writes).
 """
 import glob
 import os
@@ -49,7 +49,7 @@ def summarize(path):
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:] or [os.path.expanduser("~/dev/NeuroEvo-logs/gateway")]
+    args = sys.argv[1:] or [os.path.expanduser("~/dev/NeuroEvo-logs/BAD4")]
     files = []
     for a in args:
         a = os.path.expanduser(a)
