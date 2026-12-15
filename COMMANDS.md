@@ -32,7 +32,7 @@ On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyAC
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 
 **One command per board: `tools/flash.sh <ID>`**
-The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `6374` a fourth SuperMini (ESP-NOW stress test partner of 1434, env `espnow_stress`), `C2E8` a second N16R8 board, used only as the ESP-NOW stress-test sender (env `espnow_stress_n16r8`, needs PR 55). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
+The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `6374` a fourth SuperMini (ESP-NOW stress test partner of 1434, env `espnow_stress`), `C2E8` a second N16R8 board, used only as the ESP-NOW stress-test sender (env `espnow_stress_n16r8`, needs PR 55), `8870` the N16R8 gateway with the 2.8 inch screen (env `gateway_uart`, plugged into the port marked **COM/UART**, see "ESP32-S3 N16R8 gateway" below). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
 
 The Deck has four terminals, one board each, run from the repo root (`~/dev/NeuroEvo`, inside the `dev` box):
 ```
@@ -43,6 +43,7 @@ tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gatew
 tools/flash.sh 1434     # third node (node)
 tools/flash.sh 6374     # stress-test partner of 1434 (espnow_stress; flash 1434 with --env espnow_stress too)
 tools/flash.sh C2E8     # second N16R8: ESP-NOW stress-test sender only (espnow_stress_n16r8, needs PR 55)
+tools/flash.sh 8870     # N16R8 with the screen, on its COM/UART port (gateway_uart)
 tools/flash.sh E170     # Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
 ```
 Options: `--env ENV` another PlatformIO env, `--no-monitor` stop after flashing, `--dry-run` print the commands without running them. Only the monitor, no flashing: `tools/monitor.sh <ID>` (the old names gateway, vegeta, goku still work there). Summary of a board's logs: `python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/<ID>`. Older logs stay in the folders named gateway, vegeta and goku.
@@ -55,7 +56,7 @@ P=/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00
 pio run -e ENV -t upload --upload-port $P
 pio device monitor -e ENV --port $P
 ```
-`<MAC>` and the default ENV per board: BAD4 `F8:5B:1B:8B:BA:D4` with `gateway_headless` (or `gateway` with screen; plug it into the port marked **USB**); 1B88 `8C:45:98:0C:1B:88` and 1024 `8C:45:98:0C:10:24` with `node` (or `fake_node`, a stand-in player); E170 `B8:1F:3F:6F:E1:70` with `cardputer_ttt` or `gateway_cardputer`; 1434 `8C:45:98:08:14:34` with `node` (or `espnow_stress` as pair of 6374); 6374 `8C:45:98:0D:63:74` with `espnow_stress`; C2E8 `F8:5B:1B:8B:C2:E8` with `espnow_stress_n16r8` (needs PR 55) (N16R8, native USB-JTAG like BAD4, the port marked **USB**).
+`<MAC>` and the default ENV per board: BAD4 `F8:5B:1B:8B:BA:D4` with `gateway_headless` (or `gateway` with screen; plug it into the port marked **USB**); 1B88 `8C:45:98:0C:1B:88` and 1024 `8C:45:98:0C:10:24` with `node` (or `fake_node`, a stand-in player); E170 `B8:1F:3F:6F:E1:70` with `cardputer_ttt` or `gateway_cardputer`; 1434 `8C:45:98:08:14:34` with `node` (or `espnow_stress` as pair of 6374); 6374 `8C:45:98:0D:63:74` with `espnow_stress`; C2E8 `F8:5B:1B:8B:C2:E8` with `espnow_stress_n16r8` (needs PR 55) (N16R8, native USB-JTAG like BAD4, the port marked **USB**); 8870 `P=/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7038870-if00` with `gateway_uart` (N16R8 with the screen on its COM/UART port; a CH340/CH343 chip, so no MAC in the name, and the 8870 is the last four digits of that chip's serial number, not a MAC).
 Only one gateway may be on at a time, or a node may join the wrong one: switch the Cardputer off or flash it back to the trainer.
 Gateway serial keys: `s` status, `t` start a tournament now, `l` add a stand-in player, `a` play the arrival clip, `m` mute, `r` restart, `h` help. Boot log to check: `[boot] gateway <version>` and `flash 16 MB, PSRAM 8192 KB`. Node serial: `s` status, `save`, `name Vegeta`, `vary 20`, `learn on|off`, `reset` twice. Cardputer: if the monitor hangs after a reset, Ctrl+C and start it again; without `-t upload`, `pio run` only builds. Flashing over USB removes M5Launcher if installed (NVS and the champion stay).
 
@@ -111,13 +112,18 @@ On the Cardputer ADV, Launcher's keys are: `;` up, `.` down, `,` left, `/` right
 **Do not flash over USB while Launcher is on the Cardputer.** `pio run -e cardputer_ttt -t upload` writes our own bootloader and partition table, which removes Launcher and every installed app (the NVS data stays). `-t erase` wipes everything, NVS included. To go back to Launcher after a USB flash, reinstall it from M5Burner or https://bmorcelli.github.io/Launcher/.
 
 ## ESP32-S3 N16R8 gateway
-Plug into the port labelled **USB** (not COM/UART): serial runs over the native USB port.
+The board has two USB sockets, and the serial output goes out through only one of them, chosen when the firmware is built:
+- **Port marked USB** (the chip's own USB, `usb-Espressif...` name, boards BAD4 and C2E8): build `gateway` or `gateway_headless`. Serial runs over native USB (`ARDUINO_USB_CDC_ON_BOOT=1`).
+- **Port marked COM/UART** (a CH340/CH343 chip, `usb-1a86...` name, board 8870): build `gateway_uart`. The same gateway with the screen, but Serial runs on the UART pins this socket is wired to. With the `gateway` build on this socket the upload works, but the monitor shows only the boot messages and then nothing.
 ```
-pio run -e gateway -t upload            # gateway with 2.8" ILI9341 screen and XPT2046 touch
-pio run -e gateway_headless -t upload   # same gateway without a screen: everything on serial
+pio run -e gateway -t upload            # gateway with 2.8" ILI9341 screen and XPT2046 touch (USB port)
+pio run -e gateway_uart -t upload       # the same, for the COM/UART port (board 8870)
+pio run -e gateway_headless -t upload   # gateway without a screen: everything on serial (USB port)
 pio device monitor -e gateway
 ```
-The firmware prints the flash and PSRAM sizes at boot. Touch calibration is saved in NVS, so `-t erase` makes it ask again.
+Board 8870 on the Steam Deck: `tools/flash.sh 8870` (builds `gateway_uart`, uploads, waits for RESET, monitors and logs to `~/dev/NeuroEvo-logs/8870/`). Raw: `pio run -e gateway_uart -t upload --upload-port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7038870-if00`.
+
+The firmware prints the flash and PSRAM sizes at boot (expect `flash 16 MB, PSRAM 8192 KB`). Touch calibration is saved in NVS, so `-t erase` makes it ask again; at the first start tap the three crosses. To calibrate again, hold a finger on the screen while the board starts.
 Sound: on the serial monitor, `a` plays the arrival clip and `m` turns sound on/off. `r` restarts the gateway (players join again). Wiring and making clips: `doc/gateway-sound.md`.
 
 ## ESP32-S3 SuperMini player nodes
@@ -139,5 +145,5 @@ Steps and how to read the result: `doc/espnow-stress.md`.
 ## Before a pull request
 ```
 pio test -e native
-pio run -e cardputer_ttt -e gateway -e gateway_cardputer -e node -e fake_node -e espnow_stress   # build several envs in one go
+pio run -e cardputer_ttt -e gateway -e gateway_uart -e gateway_cardputer -e node -e fake_node -e espnow_stress   # build several envs in one go
 ```

@@ -1,5 +1,7 @@
 # Board table shared by tools/flash.sh and tools/monitor.sh (sourced, not run).
 # One line per board: ID  MAC  DEFAULT_ENV  ROLE
+# For a board on a USB-to-serial chip (CH340/CH343, port marked COM/UART) the MAC column holds its by-id
+# name instead, starting with usb- (no MAC is in that name); see board_port below.
 # ID = last 4 hex digits of the MAC, printed on the board's label. A new board = one new line.
 # The MAC gives the Deck's fixed port name, so it survives replugging (ttyACMx numbers do not).
 BOARDS="
@@ -10,6 +12,7 @@ E170 B8:1F:3F:6F:E1:70 cardputer_ttt    Cardputer ADV (gateway_cardputer = stand
 1434 8C:45:98:08:14:34 node             SuperMini player node (espnow_stress partner: 6374)
 6374 8C:45:98:0D:63:74 espnow_stress    SuperMini, espnow_stress partner of 1434
 C2E8 F8:5B:1B:8B:C2:E8 espnow_stress_n16r8 N16R8, ESP-NOW stress-test sender only (gateway-like build; not a project gateway)
+8870 usb-1a86_USB_Single_Serial_5CF7038870-if00 gateway_uart N16R8 gateway with the 2.8 inch screen, on its COM/UART port (env gateway_uart: serial over UART)
 "
 
 # board_lookup ID -> sets BOARD_MAC, BOARD_ENV; returns 1 if unknown. Case does not matter.
@@ -25,9 +28,14 @@ EOT
   return 1
 }
 
-# Every board is native USB-JTAG, so its port name is built from the MAC.
+# Most boards are native USB-JTAG, so the port name is built from the MAC. A board on a
+# USB-to-serial chip (COM/UART port) has no MAC in its name: its table entry is the whole
+# by-id name (usb-1a86_...), used as is.
 board_port() {
-  echo "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${BOARD_MAC}-if00"
+  case "$BOARD_MAC" in
+    usb-*) echo "/dev/serial/by-id/${BOARD_MAC}" ;;
+    *) echo "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_${BOARD_MAC}-if00" ;;
+  esac
 }
 
 board_usage() {
