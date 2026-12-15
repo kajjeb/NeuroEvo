@@ -29,17 +29,40 @@ public:
         return startEspNow();
     }
 
+    // With pacing on (setPaced, gateway 1.6.9), the packet only joins the
+    // pacer's queue here and goes on the air from poll(): true then means
+    // "queued". With pacing off it goes straight to esp_now_send(), as before.
     bool send(const tttlink::Mac& to, const uint8_t* buf, size_t len) override {
-        esp_err_t err = esp_now_send(to.b, buf, len);
-        if (err != ESP_OK) {   // e.g. the radio's send queue is full or stuck: counted so `s` can show it
-            sendErrors_.fetch_add(1, std::memory_order_relaxed);
-            lastSendError_.store(int(err), std::memory_order_relaxed);
-        } else {
-            accepted_.fetch_add(1, std::memory_order_relaxed);
-        }
-        watch_.onSend(err == ESP_OK, millis());
-        return err == ESP_OK;
+        if (!paced_) return sendNow(to, buf, len);
+        bool queued = pacer_.push(to, buf, len);
+        poll(millis());   // nothing in flight: send it at once, no wait for the next loop
+        return queued;
     }
+
+    // Call every loop when pacing is on: sends the next waiting packet once
+    // the radio has reported the last one (or kDeadlineMs passed).
+    void poll(uint32_t nowMs) {
+        if (!paced_ || !pacer_.ready(inFlight(), nowMs)) return;
+        const tttlink::Frame& f = pacer_.front();
+        uint32_t before = inFlight();   // read before the send: was the radio still busy?
+        bool ok = sendNow(f.peer, f.data, f.len);
+        pacer_.sent(ok, before, nowMs);
+    }
+
+    // Pacing: one packet in flight at a time (see SendPacer.h for why).
+    // Off by default, so the nodes keep sending at once.
+    void setPaced(bool on) {
+        paced_ = on;
+        if (!on) {   // try once to send what was waiting, the old way; the protocol retries any refused one
+            while (pacer_.waiting() > 0) {
+                const tttlink::Frame& f = pacer_.front();
+                sendNow(f.peer, f.data, f.len);
+                pacer_.sent(true, 0, millis());   // taken off the queue whatever the answer
+            }
+        }
+    }
+    bool paced() const { return paced_; }
+    const tttlink::SendPacer& pacer() const { return pacer_; }
 
     // Restarts ESP-NOW only (WiFi stays on, same channel) and adds the known
     // peers again. Step 2 of the RadioWatch ladder: if this cures a stall, the
@@ -70,9 +93,10 @@ public:
     // A send nobody answers, to test whether the radio accepts sends again
     // (used while sends are refused and the protocol has nothing to send).
     // Byte 0 is not the protocol's magic number, so nodes drop it unread.
+    // Goes past the pacer's queue: it must reach the radio now.
     void probe() {
         const uint8_t b = 0;
-        send(tttlink::Mac::broadcast(), &b, 1);
+        sendNow(tttlink::Mac::broadcast(), &b, 1);
     }
 
     tttlink::RadioWatch& watch() { return watch_; }
@@ -135,7 +159,11 @@ public:
     // the refusals come from something else (memory).
     static uint32_t accepted() { return accepted_.load(std::memory_order_relaxed); }
     static uint32_t done() { return done_.load(std::memory_order_relaxed); }
-    static uint32_t inFlight() { return accepted() - done(); }
+    // Clamped at 0: a callback for a send from before reinit() can arrive after it.
+    static uint32_t inFlight() {
+        uint32_t a = accepted(), d = done();
+        return a > d ? a - d : 0;
+    }
     // Done sends the peer never acked (a broadcast always counts as delivered).
     static uint32_t undelivered() { return undelivered_.load(std::memory_order_relaxed); }
     static uint32_t lastDoneMs() { return lastDoneMs_.load(std::memory_order_relaxed); }
@@ -152,6 +180,22 @@ public:
 
 private:
     static constexpr int kQueueLen = 24;
+
+    // The real send: hands the packet to esp_now_send() and counts the result.
+    bool sendNow(const tttlink::Mac& to, const uint8_t* buf, size_t len) {
+        esp_err_t err = esp_now_send(to.b, buf, len);
+        if (err != ESP_OK) {   // e.g. the radio's send queue is full or stuck: counted so `s` can show it
+            sendErrors_.fetch_add(1, std::memory_order_relaxed);
+            lastSendError_.store(int(err), std::memory_order_relaxed);
+        } else {
+            accepted_.fetch_add(1, std::memory_order_relaxed);
+        }
+        watch_.onSend(err == ESP_OK, millis());
+        return err == ESP_OK;
+    }
+
+    bool paced_ = false;
+    tttlink::SendPacer pacer_;
     static constexpr int kMaxPeers = 4;   // broadcast + 2 nodes, and a spare
 
     bool startEspNow() {

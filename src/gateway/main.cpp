@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.6.8"
+#define FW_VERSION "1.6.9"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -57,6 +57,13 @@ static void printRadioLine(const char* tag) {
                   (unsigned long)(now - EspNowRadio::lastDoneMs()), (unsigned long)EspNowRadio::sendErrors(),
                   EspNowRadio::lastSendError(), (unsigned long)(h.freeNow >> 10), (unsigned long)(h.minEver >> 10),
                   (unsigned long)(h.largest >> 10), (unsigned long)(now / 1000));
+    // Pacing (1.6.9): waiting = packets queued now, peak = most ever queued,
+    // late = sent on the 20 ms deadline because a callback was late or lost,
+    // dropped = queue full (should stay 0; the protocol resends them).
+    const tttlink::SendPacer& p = radio.pacer();
+    Serial.printf("[radio] pacing %s: waiting %d, peak %d, late %lu, refused %lu, dropped %lu\n",
+                  radio.paced() ? "on" : "off", p.waiting(), p.peak(), (unsigned long)p.late(),
+                  (unsigned long)p.refused(), (unsigned long)p.dropped());
 }
 
 // The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
@@ -184,6 +191,7 @@ static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  s status   h help");
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
+    Serial.println("          p pacing on/off (one radio send at a time; on at boot)");
 }
 
 static void printStatus() {
@@ -232,6 +240,10 @@ static void handleCommand(char c) {
             Serial.printf("[sound] %s\n", announcer.muted() ? "off" : "on");
             break;
         case 's': printStatus(); break;
+        case 'p':
+            radio.setPaced(!radio.paced());
+            Serial.printf("[radio] pacing %s\n", radio.paced() ? "on: one send at a time" : "off: sends go out at once");
+            break;
         case 'r':
             // Same as the reset button: players are forgotten and join again (with
             // their fanfare). The USB serial port drops for a moment; the monitor reconnects.
@@ -333,6 +345,8 @@ void setup() {
 
     if (!radio.begin(GW_CHANNEL)) Serial.println("[boot] ESP-NOW failed to start");
     radio.setGatewayMac(EspNowRadio::ownMac());
+    // One send in flight at a time: never refused in the stress test (doc/espnow-stress.md).
+    radio.setPaced(true);
 
     tttgw::Settings s;
     // With a screen, slow down so people can follow; headless, play at link speed.
@@ -354,6 +368,7 @@ void loop() {
     while (radio.receive(f)) gw->onReceive(f.peer, f.data, f.len, now);
     radio.pollStandIns(now);
     gw->poll(now);
+    radio.poll(now);   // paced sends: the next waiting packet, once the last one is reported
     watchRadio(now);
     announcer.poll();
 
