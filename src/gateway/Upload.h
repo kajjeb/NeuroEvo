@@ -177,6 +177,18 @@ inline int put(const Config& c, const char* path, const std::string& body, Strin
     http.addHeader("Content-Type", "application/json");
     int code = http.sendRequest("PUT", (uint8_t*)body.data(), body.size());
     answer = code > 0 ? http.getString() : HTTPClient::errorToString(code);
+    if (code < 0) {
+        // "Connection refused" covers DNS, TCP and TLS failures alike; say which one.
+        char tls[100] = "";
+        int tlsCode = client.lastError(tls, sizeof tls);
+        IPAddress ip;
+        bool dns = WiFi.hostByName("api.github.com", ip) == 1;
+        Serial.printf("[upload] TLS error %d \"%s\"; DNS for api.github.com %s %s; free heap %u KB\n", tlsCode, tls,
+                      dns ? "ok" : "FAILED", dns ? ip.toString().c_str() : "", (unsigned)(ESP.getFreeHeap() / 1024));
+        WiFiClient plain;   // can we even reach port 443?
+        Serial.printf("[upload] plain TCP to port 443: %s\n", dns && plain.connect(ip, 443, 5000) ? "connects" : "fails");
+        plain.stop();
+    }
     http.end();
     return code;
 }

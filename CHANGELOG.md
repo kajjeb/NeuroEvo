@@ -23,6 +23,7 @@ Dates are the owner's local date (Eastern time). Tags in the history: `[sketch]`
 - 1.6.1  2026-12-08  gateway: serial `r` restarts the gateway (instead of the Cardputer's small reset button); players are forgotten and join again. Arrival clip checked on the Cardputer (`a` and node joins).
 - 1.6.2  2026-12-08  gateway: the arrival clip is now a voice, "A legendary Champion has entered the arena!" (3.3 s), made by kajjeb with the public-domain Piper voice `en_US-ljspeech-high` and an announcer filter; replaces the placeholder fanfare. The sound path was checked on the Cardputer with an earlier clip.
 - 1.6.3  2026-12-08  gateway: arrival clip is now the hyped stadium version ("Ladies and gentlemen! A legendary Champion has entered the arena!", 4.4 s, crowd roar), kajjeb's pick from `tools/hype_voices.sh`; same public-domain voice (`en_US-ljspeech-high`).
+- 1.7.6  2026-12-14  gateway: an upload that fails before any HTTP answer prints the TLS error, a DNS check and a plain TCP check on port 443.
 - 1.7.5  2026-12-14  gateway: `Secrets.h` can also hold `GW_WIFI_PASS` and `GW_GITHUB_TOKEN`, so nothing has to be typed on serial.
 - 1.7.4  2026-12-14  gateway: the WiFi name can be built in through an uncommitted `src/gateway/Secrets.h` (`#define GW_WIFI_SSID "..."`); then `:wifi <password>` takes only the password.
 - 1.7.3  2026-12-14  gateway: a failed join prints the bytes of the saved WiFi name and of similar names seen (to find hidden or odd characters).
