@@ -48,6 +48,7 @@ Stand-ins cannot be removed without a reboot, and once both player slots are tak
 | `l` | add a stand-in player (at most two, only into free slots) |
 | `f` | switch fuller / minimal end-of-game and end-of-tournament messages |
 | `s` | status: MAC, channel, phase, players, next TICK |
+| `p` | pacing on/off (1.6.9; on at boot): one radio send at a time, the next after the send callback |
 | `h` | help |
 
 With the screen: NEW starts a tournament, MODE adds a stand-in player.
@@ -137,3 +138,20 @@ Two ways to lower the load, and what each does to the wedge:
 - **Pacing** (Espressif's advice and the cure reported in issue 18682): send the next packet only after the previous one's send callback, with a short deadline (about 20 ms) in case a callback never comes. There is no published "best delay": the callback is the signal. A unicast callback normally arrives 1 to 3 ms after the send. Plan: measure it in the `[radio]` lines, then test pacing on and off against the refusal count.
 
 **Stress test (kajjeb, 2026-12-11), to separate "number of sends" from "speed":** a small firmware apart from the game, on two spare boards (or the gateway and one node between runs). The sender sends 20-byte unicast packets to the receiver and logs every 10,000 sends: count, refusals, send callbacks, in flight, RAM. Runs: (1) as fast as possible, (2) fixed gaps such as 10 ms and 100 ms, (3) paced, one packet in flight. Each run goes until the first lasting refusal streak or a set count (for example 500,000). Same sends count at the wedge in every run = the number is the issue (a leak per send, as in issue 18682); only fast runs wedge = speed is the issue, and the fastest safe rate is the pacing target.
+
+### Pacing (gateway 1.6.9)
+The gateway no longer hands packets straight to `esp_now_send()`. They wait in a small queue
+(`tttlink::SendPacer`, 16 packets) and go on the air one at a time: the next one leaves when the
+send callback for the last one has come, or 20 ms later if it has not. At about 90 sends a second
+during a tournament the queue is nearly always empty, so games are not slowed down. Why: the stress
+test (doc/espnow-stress.md) was refused all the time when sending flat out (the radio holds about
+36 packets) and never when paced, over 18.5 million sends. The RadioWatch ladder stays as a safety
+net. After each tournament and in `s`, a second line shows the pacing:
+
+    [radio] pacing on: waiting 0, peak 3, late 12, refused 0, dropped 0
+
+waiting = in the queue now; peak = most at once (3 at a game end is normal); late = sent on the
+20 ms deadline because a callback was late (a few per tournament is normal; climbing fast means the
+callbacks stopped, as in esp-idf issue 19269); refused should stay 0; dropped = queue full, should stay 0.
+Test: run for several days with pacing on; `p` turns it off for a comparison. Nodes keep sending at
+once (they send little, and their loop is busy training).

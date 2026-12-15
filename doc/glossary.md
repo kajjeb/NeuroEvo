@@ -194,7 +194,9 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | `RadioWatch`, streak | Gateway 1.6.8 (`lib/TttLink/src/RadioWatch.h`): a streak is refused sends in a row. The watch tries cures in order: wait (a burst clears by itself), `reinit` after 1 s (`kReinitAfterMs`), `wifiRestart` and then a board restart, each 2 s after the last (`kNextStepMs`), and logs which one worked (`Cure`). |
 | `reinit` | Restart ESP-NOW only (`esp_now_deinit` then `esp_now_init`) and add the peers again; WiFi stays on. |
 | `wifiRestart` | Stop and start the whole WiFi driver (`WiFi.mode(WIFI_OFF)` then station mode again), then ESP-NOW, same channel and peers. |
-| pacing | Sending the next packet only after the previous one's send callback (one packet in flight). Espressif's advice; planned after the 1.6.8 logs. |
+| pacing | Sending the next packet only after the previous one's send callback (one packet in flight). Espressif's advice; in the gateway from 1.6.9 (`SendPacer`, key `p`). |
+| SendPacer | lib/TttLink/src/SendPacer.h: the queue that holds the gateway's packets and lets one onto the radio at a time. |
+| FIFO | First in, first out: a queue where packets leave in the order they came. |
 | stress test (`src/espnow_stress`) | A firmware that sends ESP-NOW packets from one spare board to another for hours, to see whether the number of sends or their speed makes the radio wedge (`doc/espnow-stress.md`). Modes `fast`, `gap`, `paced`; `[tx]` lines on the sender, `[rx]` on the receiver. |
 | hello | The stress test's 2-byte broadcast (`SH`), once a second, by which each board learns the other's address. |
 | dead-man timer, deadline (`kPacedDeadlineUs`) | In `paced` mode, if a send callback has not come 20 ms after a send, the next packet goes anyway and the miss is counted (`deadlines missed`). |
