@@ -26,7 +26,7 @@
 // also tests the cure ladder of gateway 1.6.8.
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.2.2"
+#define FW_VERSION "1.2.3"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -352,14 +352,19 @@ static void runStep() {
     }
     // Packets waiting and no callback for a second: the send path is stuck even
     // though sends are not refused (the symptom in esp-idf issue 19269).
+    // Read each value once: the callback runs on the WiFi task and can move
+    // cbLastMs past nowMs between two reads (1.2.2 then printed 4294967295 ms
+    // with 0 in flight). A signed difference treats "callback just now" as 0.
     uint32_t nowMs = millis();
-    if (inFlight() > 0 && nowMs - cbLastMs.load() >= kCallbackStallMs) {
+    uint32_t waiting = inFlight();
+    int32_t sinceCbMs = (int32_t)(nowMs - cbLastMs.load());
+    if (waiting > 0 && sinceCbMs >= (int32_t)kCallbackStallMs) {
         if (!callbackStallLogged) {
-            Serial.printf("[wedge] no send callback for %lu ms with %lu in flight, after %lu sends this run\n",
-                          (unsigned long)(nowMs - cbLastMs.load()), (unsigned long)inFlight(), (unsigned long)accepted);
+            Serial.printf("[wedge] no send callback for %ld ms with %lu in flight, after %lu sends this run\n",
+                          (long)sinceCbMs, (unsigned long)waiting, (unsigned long)accepted);
             callbackStallLogged = true;
         }
-    } else {
+    } else if (waiting == 0 || sinceCbMs < 0) {
         callbackStallLogged = false;
     }
     if (accepted >= nextReport) {
