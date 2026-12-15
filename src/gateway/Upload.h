@@ -68,7 +68,20 @@ inline int64_t connectAndSync(const Config& c) {
     uint32_t t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(100);
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.printf("[upload] WiFi join failed (status %d)\n", (int)WiFi.status());
+        Serial.printf("[upload] WiFi join failed (status %d; 1 = name not found, 4 = wrong password, 6 = disconnected)\n",
+                      (int)WiFi.status());
+        // Say what the radio can see: the gateway's WiFi is 2.4 GHz only.
+        int n = WiFi.scanNetworks();
+        bool seen = false;
+        for (int i = 0; i < n; i++) {
+            bool same = WiFi.SSID(i) == c.ssid;
+            seen = seen || same;
+            if (same || i < 8) Serial.printf("[upload]   %s%s ch %d, %d dBm, %s\n", same ? "* " : "  ", WiFi.SSID(i).c_str(),
+                                             (int)WiFi.channel(i), (int)WiFi.RSSI(i), WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "secured");
+        }
+        Serial.printf("[upload] %d networks seen; \"%s\" (%u characters) %s\n", n, c.ssid.c_str(), (unsigned)c.ssid.length(),
+                      seen ? "is among them: check the password" : "is NOT among them: check the name (2.4 GHz only)");
+        WiFi.scanDelete();
         return 0;
     }
     uint8_t ch = 0;

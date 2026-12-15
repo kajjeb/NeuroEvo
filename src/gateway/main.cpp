@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.7.0"
+#define FW_VERSION "1.7.1"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -279,8 +279,12 @@ static void handleLine(String line) {
     String cmd = sp < 0 ? line : line.substring(0, sp), arg = sp < 0 ? "" : line.substring(sp + 1);
     arg.trim();
     if (cmd == "wifi") {
-        int s2 = arg.indexOf(' ');
-        String name = s2 < 0 ? arg : arg.substring(0, s2), pass = s2 < 0 ? "" : arg.substring(s2 + 1);
+        // A name with spaces goes in double quotes: :wifi "My Network" password
+        int s2 = arg.startsWith("\"") ? arg.indexOf('"', 1) + 1 : arg.indexOf(' ');
+        if (s2 < 0) s2 = -1;
+        String name = s2 <= 0 ? arg : arg.substring(0, s2), pass = s2 <= 0 ? "" : arg.substring(s2 + 1);
+        if (name.startsWith("\"") && name.endsWith("\"") && name.length() >= 2) name = name.substring(1, name.length() - 1);
+        pass.trim();
         upload::save("ssid", name);
         upload::save("pass", pass);
         Serial.printf("[net] wifi saved: %s (%u password characters)\n", name.c_str(), (unsigned)pass.length());
