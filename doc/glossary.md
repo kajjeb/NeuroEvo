@@ -305,7 +305,11 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 - **Facts line**: the part of the interview built from the real numbers (wins, draws, losses, favourite opening, quickest win, streak). It is never invented.
 - **Sentence pool**: sentences written in advance (`kOpen`, `kClose` in `Journal.h`); the facts and the tournament number pick which ones are used. No AI service involved.
 - **Tone**: how the winner talks: `Boastful` (mood 15 or more), `Humble` (-5 or less), `Calm` (between). Picked from the mood score (`toneForMood`).
-- **Mood**: a score from -100 (gloomy) to +100 (cocky) per player, kept by `ttjournal::Moods` in RAM. After each finished tournament: old mood halved (the fade) plus a push from the win margin (up to +-40) and from the streak (+10 per extra tournament in a row, up to +30). The idea is M5PORKCHOP's mood score (a Cardputer project), simplified to one update per tournament.
+- **Mood**: a score from -100 (gloomy) to +100 (cocky) per player, kept by `ttjournal::Moods` in RAM. After each finished tournament: old mood halved (the fade) plus a push from the win margin on decisive games, that is wins and losses without draws, times 6 (up to +-40) and from the streak (+10 per extra tournament in a row, up to +30). The idea is M5PORKCHOP's mood score (a Cardputer project), simplified to one update per tournament.
+- **Decisive game**: a game that someone won. Draws are left out of the margin, because two evenly matched nodes draw most games and the mood would never move (1.7.11).
+- **Homage one-liner**: a short, well-known catchphrase used as a sentence in a pool, approved by the owner (1.7.12). One-liners only: no longer quotes, no art.
+- **Kicker**: the small line above a newspaper headline. On the stadium site it holds the tournament number and the mood word (boastful, calm, humble).
+- **journal.json**: `data/journal.json` in the stadium repo, the last 50 tournaments without the games, rebuilt by the GitHub Action. The newspaper boxes read it, not the big tournament files.
 - **Streak**: tournaments won in a row. `ttjournal::Streaks` counts them in RAM per player id, so a reboot starts again at 0.
 - **Opening**: the first cell a player picks when it moves first (X); the interview names the most common one as "the centre", "a corner" or "an edge".
 
