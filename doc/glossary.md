@@ -326,6 +326,8 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | playoffs / bracket | After the prelims: a single-elimination tree. The loser of a match is out; seeds 1 to 3 get a bye in round 1 with 5 players. |
 | `gamesPerPlayoffMatch` | Setting for the games in one playoff match, default 500. |
 | `gamesPerMatch` | Setting for the games in one match, default 100. |
+| slot / seat / participant | Slot = a node's place at the gateway (0 to 4, by join order). Seat = which of the two players of the current match it is (0 or 1; the `gwui::Match` board only knows two). Participant number = its place in this tournament's cast (the nodes joined when it began); the prelim table and the bracket speak in these numbers. |
+| walkover | A match won because the other player withdrew. |
 | match | All the games between one pair of players in a tournament. |
 | withdrawn | A player that went silent in the middle of a tournament and is left out of the rest of it. |
 | forfeit | A game lost because a player did not answer. |

@@ -26,7 +26,7 @@ A one-screen map. Detail for each line is further down under "Status" and "Next 
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
 | 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display waits for a carrier-compatible N16R8. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); retro display when the board arrives. |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
-| 1h. More nodes, pyramid tournament | Not started (after 1g); rules decided 2026-12-16 (`doc/step1h-options.md`). | Write the gateway scheduler and tests. |
+| 1h. More nodes, pyramid tournament | Rules decided 2026-12-16 (`doc/step1h-options.md`). Gateway logic for up to 5 nodes written and tested on the PC (gateway 1.8.0, `maxPlayers` still 2); not on a board. | Site file, screen and serial summary for 5 players; then 3 and 5 boards. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Plans only, in the private repo. | See that repo's README ("Next steps"). |
 
@@ -67,7 +67,7 @@ NeuroEvo/               repository root
   src/node/             SuperMini player node firmware
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
-  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_node, test_gateway_sound, test_report, test_journal
+  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_gateway_tourney, test_schedule, test_node, test_gateway_sound, test_report, test_journal
   test/mocks/           PC stand-ins for Arduino (incl. ESP, Serial), M5Cardputer and Preferences
   reference/
     TicTacToe_ANN_M5StackV3_learning.ino    the working Cardputer sketch
@@ -136,7 +136,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.7.12 |
+| Gateway | `src/gateway/` | 1.8.0 |
 | Player node | `src/node/` | 1.5.4 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.2 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
