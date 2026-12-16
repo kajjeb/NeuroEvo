@@ -19,15 +19,39 @@ static Facts base() {
 }
 static bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 
-void test_tone_follows_streak_and_margin() {
+void test_tone_follows_mood() {
     Facts f = base();
+    TEST_ASSERT_EQUAL((int)Tone::Calm, (int)toneFor(f));        // unknown mood defaults to calm
+    f.mood = 25;
     TEST_ASSERT_EQUAL((int)Tone::Calm, (int)toneFor(f));
-    f.streak = 3;
+    f.mood = 40;
     TEST_ASSERT_EQUAL((int)Tone::Boastful, (int)toneFor(f));
-    f = base(); f.won = 700; f.lost = 100; f.drawn = 200;
-    TEST_ASSERT_EQUAL((int)Tone::Boastful, (int)toneFor(f));
-    f = base(); f.won = 330; f.lost = 320; f.drawn = 350;   // 1 point apart
+    f.mood = 10;
     TEST_ASSERT_EQUAL((int)Tone::Humble, (int)toneFor(f));
+    f.mood = -60;
+    TEST_ASSERT_EQUAL((int)Tone::Humble, (int)toneFor(f));
+}
+
+void test_moods_numbers() {
+    Moods m;
+    TEST_ASSERT_EQUAL(8, m.update("a", 520, 480, 1000, 1));          // narrow win (4 points): humble
+    TEST_ASSERT_EQUAL(-36, m.update("a", 100, 900, 1000, 0));        // 8/2 + (-40) = -36
+    Moods c;
+    TEST_ASSERT_EQUAL(40, c.update("b", 600, 400, 1000, 1));         // first win by 20 points: boastful
+    TEST_ASSERT_EQUAL(46, c.update("b", 540, 460, 1000, 2));         // 40/2 + 16 (margin) + 10 (streak)
+}
+
+void test_mood_climbs_with_streak_and_is_limited() {
+    Moods m;
+    int last = 0;
+    for (uint8_t s = 1; s <= 12; s++) {
+        last = m.update("a", 700, 100, 1000, s);
+        TEST_ASSERT_TRUE(last <= 100 && last >= -100);
+    }
+    TEST_ASSERT_TRUE(last >= 90);                                     // settles near the top
+    TEST_ASSERT_TRUE(m.update("a", 100, 700, 1000, 0) < 40);          // a heavy loss ends the bragging
+    // another id has its own mood
+    TEST_ASSERT_EQUAL(0, m.update("b", 0, 0, 0, 0));
 }
 
 void test_facts_line_is_exact() {
@@ -91,11 +115,13 @@ void test_report_rows_in_file() {
     r.addGame(1, slow, 7, 0, false);      // Vegeta (O) wins slower
     r.addGame(0, quick, 5, -1, false);
     r.setStreaks(2, 0);
+    r.setMoods(63, -12);
     std::string j;
     r.build("2026-12-16T19:00:00Z", "2026-12-16T19:10:00Z", j);
-    TEST_ASSERT_TRUE(has(j, "\"reports\":[{\"id\":\"1b88\",\"mood\":null,\"streak\":2,\"text\":{\"en\":\"Phew") ||
-                     has(j, "\"reports\":[{\"id\":\"1b88\",\"mood\":null,\"streak\":2,\"text\":{\"en\":"));
-    TEST_ASSERT_TRUE(has(j, "{\"id\":\"1024\",\"mood\":null,\"streak\":0,\"text\":null}"));
+    TEST_ASSERT_TRUE(has(j, "\"reports\":[{\"id\":\"1b88\",\"mood\":63,\"streak\":2,\"text\":{\"en\":"));
+    TEST_ASSERT_TRUE(has(j, "{\"id\":\"1024\",\"mood\":-12,\"streak\":0,\"text\":null}"));
+    // mood 63 = boastful: the opener comes from the boastful pool
+    TEST_ASSERT_TRUE(has(j, "Too easy") || has(j, "the arena is mine") || has(j, "felt sorry"));
     TEST_ASSERT_TRUE(has(j, "Quickest win: 5 moves."));
     TEST_ASSERT_TRUE(has(j, "2 tournaments in a row"));
 }
@@ -114,9 +140,24 @@ void test_tie_has_no_interview_in_file() {
     TEST_ASSERT_TRUE(has(j, "\"reports\":[{\"id\":\"1b88\",\"mood\":null,\"streak\":0,\"text\":null},{\"id\":\"1024\",\"mood\":null,\"streak\":0,\"text\":null}]"));
 }
 
+void test_mood_null_until_set() {
+    ttreport::Player a, b;
+    strcpy(a.id, "1b88"); strcpy(a.name, "V");
+    strcpy(b.id, "1024"); strcpy(b.name, "G");
+    ttreport::Recorder r;
+    r.begin(1, "1.7.10", a, b);
+    uint8_t m[] = {4, 0, 1, 7, 8};
+    r.addGame(0, m, 5, 0, false);   // a tournament cut short: no moods set
+    std::string j;
+    r.build("", "", j);
+    TEST_ASSERT_TRUE(has(j, "\"id\":\"1b88\",\"mood\":null"));
+}
+
 int main() {
     UNITY_BEGIN();
-    RUN_TEST(test_tone_follows_streak_and_margin);
+    RUN_TEST(test_tone_follows_mood);
+    RUN_TEST(test_moods_numbers);
+    RUN_TEST(test_mood_climbs_with_streak_and_is_limited);
     RUN_TEST(test_facts_line_is_exact);
     RUN_TEST(test_streak_and_rival_name_appear);
     RUN_TEST(test_no_interview_for_tie_or_loss);
@@ -124,5 +165,6 @@ int main() {
     RUN_TEST(test_streaks_count_and_reset);
     RUN_TEST(test_report_rows_in_file);
     RUN_TEST(test_tie_has_no_interview_in_file);
+    RUN_TEST(test_mood_null_until_set);
     return UNITY_END();
 }

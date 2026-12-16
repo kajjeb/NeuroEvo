@@ -72,6 +72,8 @@ public:
     // Tournaments won in a row by each player, this one included (0 = did not win it).
     // The firmware keeps the counts between tournaments (ttjournal::Streaks) and sets them here.
     void setStreaks(uint8_t a, uint8_t b) { streak_[0] = a; streak_[1] = b; }
+    // Mood scores (-100..100, ttjournal::Moods) after this tournament. Until set, `mood` is null.
+    void setMoods(int8_t a, int8_t b) { mood_[0] = a; mood_[1] = b; moodSet_ = true; }
     // 0 or 1 = tournament winner, -1 = tie at the top.
     int winner() const { return won_[0] > won_[1] ? 0 : won_[1] > won_[0] ? 1 : -1; }
 
@@ -147,14 +149,15 @@ private:
     };
 
     // One row per player. Only the tournament winner gets an interview text (null for the other).
-    // mood stays null until the mood work (job C) gives a real score.
+    // mood is null until setMoods() was called (a tournament cut short leaves it null).
     void reports(std::string& out) const {
         out += '[';
         for (int i = 0; i < 2; i++) {
             if (i) out += ',';
             out += "{\"id\":";
             str(out, p_[i].id);
-            out += ",\"mood\":null,\"streak\":" + std::to_string(streak_[i]) + ",\"text\":";
+            out += moodSet_ ? ",\"mood\":" + std::to_string((int)mood_[i]) : std::string(",\"mood\":null");
+            out += ",\"streak\":" + std::to_string(streak_[i]) + ",\"text\":";
             char en[400], fr[420];
             ttjournal::Facts f;
             f.name = p_[i].name;
@@ -164,6 +167,7 @@ private:
             f.lost = lost_[i];
             f.drawn = drawn_;
             f.streak = streak_[i] ? streak_[i] : 1;
+            if (moodSet_) f.mood = mood_[i];   // else Facts' default (calm)
             f.opening = favouriteOpening(i);
             f.quickestWin = quick_[i];
             f.seed = tournament_;
@@ -236,6 +240,8 @@ private:
     uint16_t opening_[2][9] = {};   // first cell played as X, per player
     uint8_t quick_[2] = {};         // fewest moves in a win, 0 = none
     uint8_t streak_[2] = {};
+    int8_t mood_[2] = {};
+    bool moodSet_ = false;
     char firmware_[12] = "";
     Player p_[2];
     Game games_[kMaxGames];
