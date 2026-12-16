@@ -31,6 +31,23 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | C2E8 | ESP32-S3 N16R8 dev board (second one) | ESP-NOW stress test sender only, env `espnow_stress_n16r8` (not a project gateway) | ESP32-S3 (not read yet) | 16 MB (N16R8 spec, not read yet) | 8 MB (N16R8 spec, not read yet) | `f8:5b:1b:8b:c2:e8` | 2026-12-12 (from port name) | `usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:C2:E8-if00` |
 | 8870 | ESP32-S3 N16R8 dev board (the one with the screen) | 1: gateway with the 2.8 inch ILI9341 screen (env `gateway_uart`). The 8870 is the last four digits of its CH340/CH343 chip's serial number (`5CF7038870`), not a MAC | ESP32-S3 (not read yet) | 16 MB (N16R8 spec, not read yet) | 8 MB (N16R8 spec, not read yet) | not read yet (its by-id name has none) | 2026-12-14 (from port name) | `usb-1a86_USB_Single_Serial_5CF7038870-if00` (the port marked COM/UART) |
 
+### Board nicknames
+
+Each board can have a short nickname close to its label, made by reading the digits as look-alike letters (3=E, 4=A, 1=I or L, 6=G, 7=T, 0=O, 8=B, 2=Z), in the style of Star Wars names (Finn from "FN-2187"). The label stays the real id in commands, logs and sticker; the nickname is only for talking about the board. **These names were chosen by kajjeb on 2026-12-16.** A nickname is separate from the player name set with `name` on a node (see `doc/player-node.md`).
+
+| Label | Nickname | Letters | Note |
+| --- | --- | --- | --- |
+| BAD4 | BAD4 | BADA | the gateway referee; keeps its label |
+| 1B88 | Ibby | IBB | was "vegeta" (player name, unchanged) |
+| 1024 | Loza | LOZA | was "goku" (player name, unchanged) |
+| E170 | Eseven | E-17 | Cardputer |
+| 8870 | Babito | BBTO | gateway with the screen; label is a chip serial, not a MAC |
+| 1434 | Laea | LAEA | stress-test pair |
+| 6374 | Geta | GETA | stress-test pair |
+| C2E8 | Czeb | CZEB | second N16R8, stress-test sender |
+| (fifth SuperMini, label not known yet) | to be chosen | | add a row to the board table above first |
+
+
 ### How to identify a board
 
 1. Plug the board in with a USB cable that carries data. A charge-only or bad cable gives "write timeout" or no port at all (a bad cable caused the timeouts on 2026-12-07).
