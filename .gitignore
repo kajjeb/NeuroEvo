@@ -7,3 +7,6 @@ launcher/
 
 # Local secrets (WiFi name for the gateway)
 src/gateway/Secrets.h
+
+# pip wheels downloaded while installing PlatformIO; never commit
+*.whl

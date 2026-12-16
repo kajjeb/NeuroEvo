@@ -24,8 +24,8 @@ A one-screen map. Detail for each line is further down under "Status" and "Next 
 | 1b. Gateway ESP-NOW | Done and running (gateway 1.7.8 on N16R8 BAD4). Paced sends written and flashed. | Review the pacing logs after several days ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
 | 1c, 1d. Nodes and their ESP-NOW | Done. Nodes 1B88 and 1024 on 1.5.4. | Nothing planned. |
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
-| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Winner's interview and moods written and tested on the PC (gateway 1.7.11, not yet on the board). Amp and speakers arrived, not soldered. Retro display not started. | Flash 1.7.9 and read the next hourly file's `reports`; solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods (job C). |
-| 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). | GitHub Action for index and RSS, French text, check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
+| 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display waits for a carrier-compatible N16R8. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); retro display when the board arrives. |
+| 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | Not started (after 1g); bracket rules open. | Decide players and bracket rules. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Plans only, in the private repo. | See that repo's README ("Next steps"). |
@@ -136,7 +136,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.7.8 |
+| Gateway | `src/gateway/` | 1.7.12 |
 | Player node | `src/node/` | 1.5.4 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.2 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
@@ -162,7 +162,7 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-15. Step 1g works live: the gateway (1.7.8) uploads a JSON file per tournament to the stadium repo and the first upload was accepted (HTTP 201) on 2026-12-14. Paced ESP-NOW sends are written (gateway 1.6.9, [PR 59](https://github.com/kajjeb/NeuroEvo/pull/59)) and waiting for a log review. The 2.8" screen is on hold (see "Waiting for parts").
+Updated 2026-12-16. The journal part of step 1f is live (gateway 1.7.12: interviews and moods, see [doc/gateway-journal.md](doc/gateway-journal.md)). Step 1g works live: the gateway (1.7.8) uploads a JSON file per tournament to the stadium repo and the first upload was accepted (HTTP 201) on 2026-12-14. Paced ESP-NOW sends are written (gateway 1.6.9, [PR 59](https://github.com/kajjeb/NeuroEvo/pull/59)) and waiting for a log review. The 2.8" screen is on hold (see "Waiting for parts").
 
 ### Done: step 1e, nodes keep learning between games (merged in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), marked done 2026-12-15)
 Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments: 1000 games or 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`; board test steps in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
@@ -188,8 +188,8 @@ Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_E
 ### Step 1g: Tic Tac Toe Stadium site
 GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. The site is up and the gateway upload works on the board.
 - [x] 3D arena from the warrior's view, with kajjeb's Meshy AI fighters (idle, victory and defeat animations) and seven crowd fan types; stand-in shapes hidden while the models load (stadium PRs 2 to 6).
-- [ ] GitHub Action that keeps the index and the RSS feed current.
-- [ ] French text (English first, French added as we go).
+- [x] GitHub Action keeps the index, `data/journal.json` and the RSS feeds current; English and French switch on the page (stadium PR 9).
+- [x] Interviews: newspaper-style boxes fed by `data/journal.json`, separate from the 3D replay, with a mood tag in each box's kicker line and the stadium colours (stadium PRs 10 to 14). Format: the stadium repo's `doc/data-format.md`.
 - [x] Gateway upload (gateway 1.7.0 to 1.7.8, `doc/gateway-site-upload.md`, [PR 50](https://github.com/kajjeb/NeuroEvo/pull/50)): one JSON file per tournament, token limited to the site repo. Works on the board: first upload HTTP 201 on 2026-12-14, after fixes for the WiFi join, DNS and NTP time, and pinned GitHub root certificates (1.7.8).
 - [ ] Check the upload every hour over a few days (the ESP-NOW channel moves to the router's channel after each join).
 
@@ -202,11 +202,12 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 
 ### Later in project 1
 - [x] 1f journal, first part (gateway 1.7.9): the winner's interview with bravado, written by the gateway from the games it refereed (`lib/Journal`, sentences in advance, EN and FR). No new radio message: the gateway already knows every move, so the protocol stays at version 1. A node report (favourite move, node firmware, `vary`) can still be added later.
-- [ ] 1f: flash gateway 1.7.9 and check `reports` in the next uploaded file.
-- [ ] 1f: retro-style gateway display (waits for the screen board).
+- [x] 1f: gateway 1.7.12 flashed on BAD4 (2026-12-16); `reports` and interviews arrive in the uploaded files.
+- [ ] 1f: retro-style gateway display (waits for a carrier-compatible N16R8).
+- [ ] 1f: sound on the N16R8: solder the MAX98357A, then test (see "Waiting for parts").
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g; bracket rules still open, see below).
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
-- [x] Job C: moods (gateway 1.7.10, written and tested on the PC, not on the board yet). A mood score per node (Porkchop-style: margin and streak raise it, a fade pulls it back) picks one of three sentence pools. Still open: a mood that also moves during a tournament (needs nodes to send signals; not now).
+- [x] Job C: moods (gateway 1.7.10, retuned in 1.7.11, live on the board). A mood score per node (Porkchop-style: win margin on decisive games and streak raise it, a fade pulls it back) picks one of three sentence pools: boastful from 15, humble at -5 or less, calm between. Gateway 1.7.12 gives each mood 8 openers and 8 closers (EN and FR), including a few short homage one-liners the owner approved. Still open: a mood that also moves during a tournament (needs nodes to send signals; not now).
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5
