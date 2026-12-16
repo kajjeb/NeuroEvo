@@ -14,6 +14,24 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 
 Projects 3, 4 and 5 are planned and built in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them.
 
+## Where things stand (2026-12-16)
+A one-screen map. Detail for each line is further down under "Status" and "Next steps".
+
+| Part | State | Next thing to do |
+| --- | --- | --- |
+| 0. Engine | Done. 101 native tests pass; Cardputer trainer at 0.0.5. | Nothing planned. |
+| 1a. Gateway display | Code written, on hold: the N16R8 board 8870 does not fit the display carrier. | Wait for the right board or carrier, then test rotation and touch ([doc/gateway-display.md](doc/gateway-display.md)). |
+| 1b. Gateway ESP-NOW | Done and running (gateway 1.7.8 on N16R8 BAD4). Paced sends written and flashed. | Review the pacing logs after several days ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
+| 1c, 1d. Nodes and their ESP-NOW | Done. Nodes 1B88 and 1024 on 1.5.4. | Nothing planned. |
+| 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
+| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display and journal not started. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods and interviews. |
+| 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). | GitHub Action for index and RSS, French text, check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
+| 1h. More nodes, pyramid tournament | Not started (after 1g); bracket rules open. | Decide players and bracket rules. |
+| 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
+| 3, 4, 5. NDT | Plans only, in the private repo. | See that repo's README ("Next steps"). |
+
+Suggested order from here: review the pacing logs, finish the 1g site items, solder the sound parts (1f), then start 2a. Step 1a waits on hardware.
+
 ## Getting the code
 ```bash
 git clone https://github.com/kajjeb/NeuroEvo.git
