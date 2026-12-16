@@ -191,7 +191,8 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [x] GitHub Action keeps the index, `data/journal.json` and the RSS feeds current; English and French switch on the page (stadium PR 9).
 - [x] Interviews: newspaper-style boxes fed by `data/journal.json`, separate from the 3D replay, with a mood tag in each box's kicker line and the stadium colours (stadium PRs 10 to 14). Format: the stadium repo's `doc/data-format.md`.
 - [x] Gateway upload (gateway 1.7.0 to 1.7.8, `doc/gateway-site-upload.md`, [PR 50](https://github.com/kajjeb/NeuroEvo/pull/50)): one JSON file per tournament, token limited to the site repo. Works on the board: first upload HTTP 201 on 2026-12-14, after fixes for the WiFi join, DNS and NTP time, and pinned GitHub root certificates (1.7.8).
-- [ ] Check the upload every hour over a few days (the ESP-NOW channel moves to the router's channel after each join).
+- [x] Hourly upload checked 2026-12-16: one file every hour since 2026-12-15 02:06 UTC, no gaps, Action and Pages builds succeed. Data is CC BY 4.0 (code stays MIT).
+- [ ] ESP-NOW after the upload: the channel moves to the router's channel after each join; confirm in the pacing log review.
 
 ### Waiting for parts (N16R8 gateway received 2026-12-09; MAX98357A and speakers received 2026-12-11, still to solder)
 - [ ] **On hold:** the N16R8 board 8870 is not compatible with the owner's display board (carrier), so the step 1a display test waits for the right board or carrier. The `gateway_uart` env ([PR 58](https://github.com/kajjeb/NeuroEvo/pull/58)) stays valid for any N16R8 on the COM/UART socket.
