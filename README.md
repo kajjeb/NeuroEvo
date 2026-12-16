@@ -24,7 +24,7 @@ A one-screen map. Detail for each line is further down under "Status" and "Next 
 | 1b. Gateway ESP-NOW | Done and running (gateway 1.7.8 on N16R8 BAD4). Paced sends written and flashed. | Review the pacing logs after several days ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
 | 1c, 1d. Nodes and their ESP-NOW | Done. Nodes 1B88 and 1024 on 1.5.4. | Nothing planned. |
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
-| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Winner's interview written and tested on the PC (gateway 1.7.9, not yet on the board). Amp and speakers arrived, not soldered. Retro display not started. | Flash 1.7.9 and read the next hourly file's `reports`; solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods (job C). |
+| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Winner's interview and moods written and tested on the PC (gateway 1.7.11, not yet on the board). Amp and speakers arrived, not soldered. Retro display not started. | Flash 1.7.9 and read the next hourly file's `reports`; solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods (job C). |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). | GitHub Action for index and RSS, French text, check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | Not started (after 1g); bracket rules open. | Decide players and bracket rules. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
@@ -206,7 +206,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] 1f: retro-style gateway display (waits for the screen board).
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g; bracket rules still open, see below).
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
-- [ ] Job C (own thread): moods and interviews. A mood per node (from Porkchop-style signals) and sentence pools in three moods, written on the gateway side.
+- [x] Job C: moods (gateway 1.7.10, written and tested on the PC, not on the board yet). A mood score per node (Porkchop-style: margin and streak raise it, a fade pulls it back) picks one of three sentence pools. Still open: a mood that also moves during a tournament (needs nodes to send signals; not now).
 - [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
 
 ### Projects 2 to 5

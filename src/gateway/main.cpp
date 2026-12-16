@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.7.9"
+#define FW_VERSION "1.7.11"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -213,6 +213,9 @@ public:
             int w = rec.winner();
             uint8_t s0 = streaks_.update(pId(0), w == 0), s1 = streaks_.update(pId(1), w == 1);
             rec.setStreaks(s0, s1);
+            // Job C: mood from this tournament's margin and streak, faded from the last one.
+            rec.setMoods(moods_.update(pId(0), rec.won(0), rec.lost(0), rec.gamesPlayed(), s0),
+                         moods_.update(pId(1), rec.won(1), rec.lost(1), rec.gamesPlayed(), s1));
         }
         pending.on = true;
         pending.rec = rec;
@@ -229,6 +232,7 @@ private:
         snprintf(idBuf_[slot], sizeof idBuf_[slot], "%02x%02x", m.b[4], m.b[5]);
         return idBuf_[slot];
     }
+    ttjournal::Moods moods_;       // same: lost on a reboot, every mood restarts at 0 (calm)
     ttjournal::Streaks streaks_;   // lost on a reboot, so the first tournament after one counts as 1
     char idBuf_[2][5];
     uint8_t cells_[9];   // this game's moves, for the site file

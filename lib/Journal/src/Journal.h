@@ -8,9 +8,10 @@
 // no cost, works offline. Facts and story stay apart in the site file: the
 // numbers live in the standings, the words only tell them.
 //
-// Tone = how the winner talks. Here it comes straight from the streak and the
-// margin of victory. Job C (moods, later) will replace toneFor() with a real
-// mood score; the sentence pools below do not change.
+// Tone = how the winner talks, and it comes from a mood score (job C). The mood
+// model follows M5PORKCHOP's idea (a score from -100 to +100 that wins raise and
+// losses lower), simplified for a gateway that sees one result per hour: see
+// class Moods. Three moods, three sentence pools: boastful, calm, humble.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,17 +26,21 @@ struct Facts {
     const char* rival = "";
     uint16_t games = 0, won = 0, drawn = 0, lost = 0;
     uint8_t streak = 1;          // tournaments won in a row, this one included (0 if it did not win)
+    int8_t mood = 5;             // -100..100 from Moods; 5 (calm) when unknown
     uint8_t opening = 255;       // cell it opened with most often as X, 0..8; 255 = no games as X
     uint8_t quickestWin = 0;     // fewest moves in one of its wins, 0 = no win recorded
     uint16_t seed = 0;           // picks the sentences; the tournament number gives a fresh pick each time
 };
 
-// Boastful after a streak or a big margin, humble after a narrow win, calm between.
-inline Tone toneFor(const Facts& f) {
-    if (f.streak >= 2 || f.won >= 2u * f.lost + 20u) return Tone::Boastful;
-    if (f.games && (int)(f.won - f.lost) <= (int)(f.games / 20u)) return Tone::Humble;   // under 5 points apart
-    return Tone::Calm;
+// Mood thresholds. At or above kBoastful the winner brags; at or below kHumble it is modest;
+// in between it is calm. The site uses the same two numbers to name the mood (js/news.js).
+constexpr int kBoastful = 15;
+constexpr int kHumble = -5;
+
+inline Tone toneForMood(int mood) {
+    return mood >= kBoastful ? Tone::Boastful : mood <= kHumble ? Tone::Humble : Tone::Calm;
 }
+inline Tone toneFor(const Facts& f) { return toneForMood(f.mood); }
 
 namespace detail {
 
@@ -103,6 +108,49 @@ inline bool writeInterview(const Facts& f, char* en, size_t enCap, char* fr, siz
     snprintf(fr, frCap, "%s %s %s", of, ff, c.fr);
     return true;
 }
+
+// A mood score per player id, -100 (gloomy) to +100 (cocky), kept in RAM like Streaks.
+// After each finished tournament:  mood = old mood / 2 + push
+//   push = (wins - losses) as % of decisive games x 6, limited to +-40   (the margin)
+//        + 10 per extra tournament won in a row, up to 30        (the streak)
+// The halving is the "fade" (M5PORKCHOP's momentum fades in about 30 s; here the unit is one
+// tournament, about an hour): an old win counts half as much each time. "Decisive" = games that
+// were not draws, because most games between two good players are draws and would hide the
+// margin. Examples: 209 wins to 197 gives +17 (boastful at once); 5 wins ahead of 400 decisive
+// games gives +7 (calm); the push is capped at +40 (from about 270 wins to 130); a loss pulls a
+// cocky player back toward calm and a winner who was low stays humble. Tune kMarginScale, kMarginCap, kStreakStep below.
+class Moods {
+public:
+    static constexpr int kMarginScale = 600;   // push per 100% margin of decisive games (6 per point)
+    static constexpr int kMarginCap = 40;      // biggest push the margin alone can give
+    static constexpr int kStreakStep = 10;     // extra push per tournament in a row after the first
+    static constexpr int kStreakMax = 3;       // streak bonus stops growing after this many steps
+    // Returns the mood after this tournament. wins/losses/games are the player's own.
+    int8_t update(const char* id, uint16_t wins, uint16_t losses, uint16_t /*games*/, uint8_t streak) {
+        Entry* e = find(id);
+        if (!e) {
+            e = &list_[next_++ % kMax];
+            snprintf(e->id, sizeof e->id, "%s", id);
+            e->mood = 0;
+        }
+        int decisive = (int)wins + (int)losses;
+        int push = decisive ? ((int)wins - (int)losses) * kMarginScale / decisive : 0;
+        push = push > kMarginCap ? kMarginCap : push < -kMarginCap ? -kMarginCap : push;
+        if (streak >= 2) push += (streak - 1 > kStreakMax ? kStreakMax : streak - 1) * kStreakStep;
+        int m = e->mood / 2 + push;
+        e->mood = (int8_t)(m > 100 ? 100 : m < -100 ? -100 : m);
+        return e->mood;
+    }
+private:
+    static constexpr int kMax = 8;
+    struct Entry { char id[5] = ""; int8_t mood = 0; };
+    Entry* find(const char* id) {
+        for (auto& e : list_) if (e.id[0] && strncmp(e.id, id, sizeof e.id - 1) == 0) return &e;
+        return nullptr;
+    }
+    Entry list_[kMax];
+    unsigned next_ = 0;
+};
 
 // Tournament wins in a row, per player id, kept in RAM (a reboot starts the counts again).
 // Holds a handful of ids; when full, the oldest is dropped.
