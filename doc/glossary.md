@@ -313,6 +313,21 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 - **Streak**: tournaments won in a row. `ttjournal::Streaks` counts them in RAM per player id, so a reboot starts again at 0.
 - **Opening**: the first cell a player picks when it moves first (X); the interview names the most common one as "the centre", "a corner" or "an edge".
 
+## Step 1h (doc/step1h-options.md)
+
+| Term | Meaning |
+|---|---|
+| round robin | Everyone plays everyone once. 5 players = 10 pairs. |
+| knockout | The loser of each match is out; the winners go on until one is left. |
+| bye | A free pass to the next round for a player with no opponent, when the number of players does not fit the bracket. |
+| ladder / pyramid | Players hold places in rows (1, 2, 2 for five). A player may challenge one in the row above and takes the place if it wins. Places carry over from tournament to tournament. |
+| seed | A player's starting rank in a bracket, usually from the last tournament. |
+| match | All the games between one pair of players in a tournament. |
+| withdrawn | A player that went silent in the middle of a tournament and is left out of the rest of it. |
+| forfeit | A game lost because a player did not answer. |
+| points per game | Win 1, draw 0.5, loss 0, divided by games played. Used so players with fewer games are not punished. |
+| head-to-head | The result between two tied players only, used first to break a tie. |
+
 ## Tests (test/)
 
 | Name | Meaning |
