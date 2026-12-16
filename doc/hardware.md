@@ -33,18 +33,18 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 
 ### Board nicknames (proposals)
 
-Each board can have a short nickname close to its label, in the style of Star Wars droid and trooper names (Finn from "FN-2187"). The label stays the real id in commands, logs and sticker; the nickname is only for talking about the board. **All names below are proposals until kajjeb confirms them.** A nickname is separate from the player name set with `name` on a node (see `doc/player-node.md`).
+Each board can have a short nickname close to its label, made by reading the digits as look-alike letters (3=E, 4=A, 1=I or L, 6=G, 7=T, 0=O, 8=B, 2=Z), in the style of Star Wars names (Finn from "FN-2187"). The label stays the real id in commands, logs and sticker; the nickname is only for talking about the board. **All names below are proposals until kajjeb confirms them.** A nickname is separate from the player name set with `name` on a node (see `doc/player-node.md`).
 
-| Label | Proposed nickname | Why | Note |
+| Label | Proposed nickname | Why (digits read as look-alike letters) | Note |
 | --- | --- | --- | --- |
-| BAD4 | Badfour | "BAD" + 4 (the gateway referee) | |
-| 1B88 | Ibby | from "1B" (like the medical droid 2-1B) | was "vegeta" (player name, unchanged) |
-| 1024 | Tentoo | "ten-two(-four)" | was "goku" (player name, unchanged) |
-| E170 | Eseven | "E-17" | Cardputer |
-| 8870 | Eightie | "88-70" | gateway with the screen; label is a chip serial, not a MAC |
-| 1434 | Ivo | "14" read as "I-V-O" | stress-test pair |
-| 6374 | Sixer | "six-three-seven-four" | stress-test pair |
-| C2E8 | Seetoo | "C-2" (like C-3PO) | second N16R8, stress-test sender |
+| BAD4 | Bada | B-A-D-A (4=A) | the gateway referee |
+| 1B88 | Ibbie | I-B-B-B (1=I, 8=B), made pronounceable | was "vegeta" (player name, unchanged) |
+| 1024 | Loza | L-O-Z-A (1=L, 0=O, 2=Z, 4=A) | was "goku" (player name, unchanged) |
+| E170 | Elto | E-L-T-O (1=L, 7=T, 0=O) | Cardputer |
+| 8870 | Bebto | B-B-T-O (8=B, 7=T, 0=O), vowel added | gateway with the screen; label is a chip serial, not a MAC |
+| 1434 | Laea | L-A-E-A (1=L, 4=A, 3=E) | stress-test pair |
+| 6374 | Geta | G-E-T-A (6=G, 3=E, 7=T, 4=A) | stress-test pair |
+| C2E8 | Zeb | C-Z-E-B (2=Z, 8=B), C dropped | second N16R8, stress-test sender |
 | (fifth SuperMini, label not known yet) | to be chosen | | add a row to the board table above first |
 
 
