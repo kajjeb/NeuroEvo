@@ -27,24 +27,24 @@ Each board has a fixed port name under `/dev/serial/by-id/` built from its MAC a
 ```
 ls -l /dev/serial/by-id/
 ```
-On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyACM1` = Cardputer E170, `ttyACM2` = node 1B88, `ttyACM3` = node 1024. Those numbers can change; the names below do not. To find a new board: run `ls /dev/serial/by-id/` with it unplugged, then plugged in; the new line is that board. Labels and MACs are listed in `doc/hardware.md`, "Identified boards".
+On 2026-12-07 it showed: `ttyACM0` = Steam Deck controller (never flash), `ttyACM1` = Cardputer E170, `ttyACM2` = node 1B88, `ttyACM3` = node 1024. Those numbers can change; the names below do not. To find a new board: run `ls /dev/serial/by-id/` with it unplugged, then plugged in; the new line is that board. Labels and MACs are listed in `doc/hardware.md`, "Identified boards"; nicknames in "Board nicknames" (the scripts still take the label).
 
 If a command says "permission denied": `sudo chmod a+rw /dev/ttyACM*`.
 
 **One command per board: `tools/flash.sh <ID>`**
-The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway, `1B88` and `1024` player nodes (nicknames Vegeta and Goku are only set over serial, the scripts do not use them), `E170` Cardputer, `1434` a third player node, `6374` a fourth SuperMini (ESP-NOW stress test partner of 1434, env `espnow_stress`), `C2E8` a second N16R8 board, used only as the ESP-NOW stress-test sender (env `espnow_stress_n16r8`, needs PR 55), `8870` the N16R8 gateway with the 2.8 inch screen (env `gateway_uart`, plugged into the port marked **COM/UART**, see "ESP32-S3 N16R8 gateway" below). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
+The ID is the last 4 hex digits of the board's MAC (the label on the board): `BAD4` N16R8 gateway (keeps its label as its nickname), `1B88` (nickname Ibby) and `1024` (Loza) player nodes (their player names Vegeta and Goku are only set over serial, the scripts do not use them), `E170` (Eseven) Cardputer, `1434` (Laea) a third player node, `6374` (Geta) a fourth SuperMini (ESP-NOW stress test partner of 1434, env `espnow_stress`), `C2E8` (Czeb) a second N16R8 board, used only as the ESP-NOW stress-test sender (env `espnow_stress_n16r8`, needs PR 55), `8870` (Babito) the N16R8 gateway with the 2.8 inch screen (env `gateway_uart`, plugged into the port marked **COM/UART**, see "ESP32-S3 N16R8 gateway" below). The script builds the current code (a build error stops it before anything is flashed), uploads it to that board's fixed port, asks you to press the board's RESET button (a freshly flashed board can stay in download mode), then starts the serial monitor and logs to `~/dev/NeuroEvo-logs/<ID>/`.
 
 The Deck has four terminals, one board each, run from the repo root (`~/dev/NeuroEvo`, inside the `dev` box):
 ```
-tools/flash.sh 1B88     # terminal "Vegeta"
-tools/flash.sh 1024     # terminal "Goku"
+tools/flash.sh 1B88     # Ibby (player name "Vegeta")
+tools/flash.sh 1024     # Loza (player name "Goku")
 tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gateway for the screen build)
                         # terminal "Commands": for git, pio test, tournament_log.py
-tools/flash.sh 1434     # third node (node)
-tools/flash.sh 6374     # stress-test partner of 1434 (espnow_stress; flash 1434 with --env espnow_stress too)
-tools/flash.sh C2E8     # second N16R8: ESP-NOW stress-test sender only (espnow_stress_n16r8, needs PR 55)
-tools/flash.sh 8870     # N16R8 with the screen, on its COM/UART port (gateway_uart)
-tools/flash.sh E170     # Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
+tools/flash.sh 1434     # Laea, third node (node)
+tools/flash.sh 6374     # Geta, stress-test partner of 1434 (espnow_stress; flash 1434 with --env espnow_stress too)
+tools/flash.sh C2E8     # Czeb, second N16R8: ESP-NOW stress-test sender only (espnow_stress_n16r8, needs PR 55)
+tools/flash.sh 8870     # Babito, N16R8 with the screen, on its COM/UART port (gateway_uart)
+tools/flash.sh E170     # Eseven, Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
 ```
 Options: `--env ENV` another PlatformIO env, `--no-monitor` stop after flashing, `--dry-run` print the commands without running them. Only the monitor, no flashing: `tools/monitor.sh <ID>` (the old names gateway, vegeta, goku still work there). Summary of a board's logs: `python3 tools/tournament_log.py ~/dev/NeuroEvo-logs/<ID>`. Older logs stay in the folders named gateway, vegeta and goku.
 The table of boards is in `tools/boards.sh`: a new board is one new line there (and a row in `doc/hardware.md`).
