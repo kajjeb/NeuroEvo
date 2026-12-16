@@ -67,7 +67,7 @@ NeuroEvo/               repository root
   src/node/             SuperMini player node firmware
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
-  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_gateway_tourney, test_schedule, test_node, test_gateway_sound, test_report, test_journal
+  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_gateway_tourney, test_schedule, test_power_report, test_node, test_gateway_sound, test_report, test_journal
   test/mocks/           PC stand-ins for Arduino (incl. ESP, Serial), M5Cardputer and Preferences
   reference/
     TicTacToe_ANN_M5StackV3_learning.ino    the working Cardputer sketch
@@ -136,7 +136,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.8.0 |
+| Gateway | `src/gateway/` | 1.8.1 |
 | Player node | `src/node/` | 1.5.4 |
 | Fake node (test tool) | `src/fake_node/` | 1.2.2 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |

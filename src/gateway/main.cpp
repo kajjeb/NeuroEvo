@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.8.0"
+#define FW_VERSION "1.8.1"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -22,6 +22,7 @@
 #include <GatewayUi.h>
 #include <Journal.h>
 #include <TicTacToe.h>
+#include <PowerReport.h>
 #include <TournamentReport.h>
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
@@ -42,10 +43,13 @@ static gwsound::Announcer announcer(speaker);   // plays the clips one after ano
 // are played; when the tournament ends it is queued in `pending` and sent from
 // loop() (sendReport) once the nodes are training again.
 static ttreport::Recorder rec;
+static ttreport::PowerRecorder powerRec;   // the same for a Tournament of Power (three or more players)
 static upload::Config netCfg;
 static struct Pending {
     bool on = false;
     ttreport::Recorder rec;     // copy of the finished tournament (small: about 0.5 KB)
+    ttreport::PowerRecorder power;   // or the copy of a Tournament of Power (about 2 KB)
+    bool isPower = false;
     uint32_t startMs = 0, endMs = 0;   // millis() at start and end, turned into clock time once the internet gives it
     uint32_t nextTryMs = 0;
     int tries = 0;
@@ -122,10 +126,14 @@ public:
                       players, tttgw::roundCount(players), gw->settings().gamesPerMatch, gw->settings().gamesPerPlayoffMatch);
     }
     void matchStarted(int stage, int round, int slotA, int slotB, uint16_t games) override {
+        powerRec.matchStarted(stage, round, slotA, slotB, games);
+        if (!gw->powerMode()) return;   // two players: the old setup, nothing to announce
         if (stage == 0) Serial.printf("[power] prelim round %d: %s vs %s, %u games\n", round, gw->node(slotA).name, gw->node(slotB).name, games);
         else Serial.printf("[power] playoff: %s vs %s, %u games\n", gw->node(slotA).name, gw->node(slotB).name, games);
     }
     void matchEnded(int slotA, int slotB, int winnerSlot) override {
+        powerRec.matchEnded(winnerSlot);
+        if (!gw->powerMode()) return;
         const tttgw::Node& a = gw->node(slotA);
         const tttgw::Node& b = gw->node(slotB);
         Serial.printf("[power] match over: %s %u pts, %s %u pts (totals so far)", a.name, a.points, b.name, b.points);
@@ -133,11 +141,22 @@ public:
         Serial.println();
     }
     void nodeWithdrawn(int slot) override {
+        powerRec.setWithdrawn(slot);
         Serial.printf("[power] %s stopped answering: withdrawn from this tournament\n", gw->node(slot).name);
     }
     void tournamentStarted(uint16_t id) override {
         startMs_ = millis();
-        if (gw->powerMode()) {   // the site file and the screen are still two-player (next step)
+        if (gw->powerMode()) {   // the screen is still two-player; the site file has its own recorder
+            powerRec.begin(id, FW_VERSION);
+            for (int i = 0; i < tttgw::kMaxPlayers; i++) {
+                const tttgw::Node& n = gw->node(i);
+                if (!n.used) continue;
+                ttreport::Player p;
+                snprintf(p.id, sizeof p.id, "%s", pId(i));
+                snprintf(p.name, sizeof p.name, "%s", n.name);
+                p.generation = n.last.generation;
+                powerRec.addPlayer(i, p);
+            }
             errorsAtStart_ = EspNowRadio::sendErrors();
             Serial.printf("[tournament %u] start, tick %lu, %d players, up to %lu min\n", id, (unsigned long)gw->tick(),
                           gw->nodeCount(), (unsigned long)(gw->settings().timeLimitMs / 60000));
@@ -178,7 +197,10 @@ public:
     void gameEnded(const gwui::Match& m) override {
         ttt::Status st = m.status();
         int winnerSlot = st == ttt::kDraw ? -1 : m.playerOf(st == ttt::kXWins ? 1 : -1);
-        if (!gw->powerMode()) rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
+        if (gw->powerMode())   // seats (0 or 1 in this match) become node slots for the site file
+            powerRec.addGame(gw->slotOfSeat(m.playerOf(1)), gw->slotOfSeat(m.playerOf(-1)), cells_, nMoves_,
+                             winnerSlot < 0 ? -1 : gw->slotOfSeat(winnerSlot), m.forfeited());
+        else rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
         const char* why = m.forfeited() ? " (forfeit)" : "";
         if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_);
         else Serial.printf("%s -> %s wins%s\n", moves_, m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
@@ -201,7 +223,7 @@ public:
             printRadioLine("after tournament");
             if (!completed) stopsInRow_++;
             else stopsInRow_ = 0;
-            Serial.println("[power] site file not written: the report is still two-player");
+            queuePowerReport(completed);
             uint32_t refused = EspNowRadio::sendErrors() - errorsAtStart_;
             bool wedged = !completed && refused >= kRefusedForQuickRestart;
             if (stopsInRow_ >= kStopsBeforeRestart || wedged) {
@@ -254,6 +276,28 @@ public:
         screen::drawAll(gw->match(), extras());
     }
 
+    // Tournament of Power: places, streaks and moods for every player, then the file waits for the upload.
+    void queuePowerReport(bool completed) {
+        if (powerRec.gamesPlayed() == 0) return;
+        if (completed) {   // same rules as queueReport: only a tournament that ran to its end counts
+            for (int i = 0; i < tttgw::kMaxPlayers; i++) {
+                const tttgw::Node& n = gw->node(i);
+                if (!n.used) continue;
+                powerRec.setPlace(i, n.rank, n.withdrawn);
+                uint8_t streak = streaks_.update(pId(i), n.rank == 1);
+                powerRec.setStreak(i, streak);
+                powerRec.setMood(i, moods_.update(pId(i), n.wins, n.losses, n.games, streak));
+            }
+        }
+        pending.on = true;
+        pending.isPower = true;
+        pending.power = powerRec;
+        pending.startMs = startMs_;
+        pending.endMs = millis();
+        pending.nextTryMs = millis();
+        pending.tries = 0;
+    }
+
     // Called at the end of tournamentEnded, before any restart.
     void queueReport(bool completed) {
         if (rec.gamesPlayed() == 0) return;   // nothing to show
@@ -268,6 +312,7 @@ public:
                          moods_.update(pId(1), rec.won(1), rec.lost(1), rec.gamesPlayed(), s1));
         }
         pending.on = true;
+        pending.isPower = false;
         pending.rec = rec;
         pending.startMs = startMs_;
         pending.endMs = millis();
@@ -284,7 +329,7 @@ private:
     }
     ttjournal::Moods moods_;       // same: lost on a reboot, every mood restarts at 0 (calm)
     ttjournal::Streaks streaks_;   // lost on a reboot, so the first tournament after one counts as 1
-    char idBuf_[2][5];
+    char idBuf_[tttgw::kMaxPlayers][5];
     uint8_t cells_[9];   // this game's moves, for the site file
     int nMoves_ = 0;
     uint32_t startMs_ = 0;
@@ -317,9 +362,10 @@ static void sendReport() {
         ttreport::isoTime(start, startIso);
         ttreport::isoTime(end, endIso);
         std::string json, body;
-        pending.rec.build(startIso, endIso, json);
+        if (pending.isPower) pending.power.build(startIso, endIso, json);
+        else pending.rec.build(startIso, endIso, json);
         char msg[48];
-        snprintf(msg, sizeof msg, "Tournament %u", (unsigned)pending.rec.tournament());
+        snprintf(msg, sizeof msg, "Tournament %u", (unsigned)(pending.isPower ? pending.power.tournament() : pending.rec.tournament()));
         // One file per hour: a second tournament in the same hour gets HHMM.json instead.
         for (int attempt = 0; attempt < 2 && !ok; attempt++) {
             ttreport::filePath(start, attempt == 1, path);
