@@ -44,12 +44,15 @@ static void test_every_message_round_trips() {
     StatusReport s = {};
     s.mode = 0; s.phase = 2; memcpy(s.name, "Vegeta", 6);
     s.generation = 123456; s.defence = 9876; s.randomScore = 912; s.uptimeS = 3600; s.freeHeapKb = 250;
+    memcpy(s.fw, "1.5.6", 5); s.vary = 20;
     size_t n = encode(s, 9, buf, sizeof(buf));
     StatusReport s2;
     TEST_ASSERT_TRUE(decode(buf, n, s2));
     TEST_ASSERT_EQUAL_UINT32(123456, s2.generation);
     TEST_ASSERT_EQUAL_UINT16(9876, s2.defence);
     TEST_ASSERT_EQUAL_STRING_LEN("Vegeta", s2.name, 6);
+    TEST_ASSERT_EQUAL_STRING("1.5.6", s2.fw);
+    TEST_ASSERT_EQUAL_UINT8(20, s2.vary);
     TEST_ASSERT_EQUAL_UINT16(9, s2.h.seq);
 
     ModeCommand m = {};

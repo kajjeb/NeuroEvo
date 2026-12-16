@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.8.3"
+#define FW_VERSION "1.8.4"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -160,6 +160,8 @@ public:
                 snprintf(p.id, sizeof p.id, "%s", pId(i));
                 snprintf(p.name, sizeof p.name, "%s", n.name);
                 p.generation = n.last.generation;
+                snprintf(p.fw, sizeof p.fw, "%.7s", n.last.fw);
+                p.vary = n.last.vary;
                 powerRec.addPlayer(i, p);
             }
             errorsAtStart_ = EspNowRadio::sendErrors();
@@ -173,6 +175,8 @@ public:
             snprintf(p[i].id, sizeof p[i].id, "%02x%02x", n.mac.b[4], n.mac.b[5]);   // last 4 hex digits of the MAC
             snprintf(p[i].name, sizeof p[i].name, "%s", n.name);
             p[i].generation = n.last.generation;
+            snprintf(p[i].fw, sizeof p[i].fw, "%.7s", n.last.fw);   // fw is not always NUL-terminated
+            p[i].vary = n.last.vary;
         }
         rec.begin(id, FW_VERSION, p[0], p[1]);
         errorsAtStart_ = EspNowRadio::sendErrors();

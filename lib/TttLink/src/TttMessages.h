@@ -11,7 +11,7 @@
 namespace tttlink {
 
 constexpr uint8_t kMagic = 0x54;     // 'T': drops stray ESP-NOW traffic from other projects
-constexpr uint8_t kVersion = 1;      // bump when any layout or meaning below changes
+constexpr uint8_t kVersion = 2;      // bump when any layout or meaning below changes
 constexpr size_t kMaxPayload = 250;  // ESP-NOW v1 limit; payload = the bytes one packet carries
 
 enum class Type : uint8_t {
@@ -82,6 +82,8 @@ struct StatusReport {
     uint16_t randomScore;  // champion's score vs random, 0..1000 (0 in phase 1)
     uint32_t uptimeS;
     uint16_t freeHeapKb;
+    char fw[8];            // firmware version ("1.5.6"), NUL-padded; added in protocol version 2
+    uint8_t vary;          // percent of moves played as second choice, 0..100; added in version 2
 };
 
 struct ModeCommand {
@@ -111,7 +113,7 @@ struct Ack {
 static_assert(sizeof(Header) == 5, "layout is part of the protocol");
 static_assert(sizeof(MoveRequest) == 19, "layout is part of the protocol");
 static_assert(sizeof(MoveReply) == 11, "layout is part of the protocol");
-static_assert(sizeof(StatusReport) == 33, "layout is part of the protocol");
+static_assert(sizeof(StatusReport) == 42, "layout is part of the protocol");
 static_assert(sizeof(ModeCommand) == 22, "layout is part of the protocol");
 static_assert(sizeof(Ack) == 11, "layout is part of the protocol");
 
@@ -164,7 +166,7 @@ inline bool valid(const MoveRequest& m) {
     return m.ply < 9 && m.you == (x == o ? 1 : -1);
 }
 inline bool valid(const MoveReply& m) { return m.ply < 9 && m.cell < 9; }
-inline bool valid(const StatusReport& m) { return m.mode <= 1 && m.defence <= 10000 && m.randomScore <= 1000; }
+inline bool valid(const StatusReport& m) { return m.mode <= 1 && m.defence <= 10000 && m.randomScore <= 1000 && m.vary <= 100; }
 inline bool valid(const ModeCommand& m) {
     if (m.mode == kModeWipe) return m.tournamentId == kWipeKey && m.hasSummary == 0;   // wipe needs its key
     return m.mode <= 1 && m.hasSummary <= 1;

@@ -12,7 +12,7 @@ void tearDown() {}
 static Recorder make() {
     Recorder r;
     Player a, b;
-    strcpy(a.id, "1b88"); strcpy(a.name, "Vegeta"); a.generation = 1000;
+    strcpy(a.id, "1b88"); strcpy(a.name, "Vegeta"); a.generation = 1000; strcpy(a.fw, "1.5.6"); a.vary = 20;
     strcpy(b.id, "1024"); strcpy(b.name, "Goku");
     r.begin(7, "1.7.0", a, b);
     return r;
@@ -53,8 +53,8 @@ void test_json_shape_matches_format() {
     std::string j;
     r.build("2026-12-11T19:00:00Z", "", j);
     TEST_ASSERT_TRUE(has(j, "{\"format\":1,\"firmware\":\"1.7.0\",\"tournament\":7,\"start\":\"2026-12-11T19:00:00Z\",\"end\":null"));
-    TEST_ASSERT_TRUE(has(j, "{\"id\":\"1b88\",\"name\":\"Vegeta\",\"fw\":null,\"generation\":1000,\"vary\":null}"));
-    TEST_ASSERT_TRUE(has(j, "\"generation\":null"));   // Goku: unknown, not 0
+    TEST_ASSERT_TRUE(has(j, "{\"id\":\"1b88\",\"name\":\"Vegeta\",\"fw\":\"1.5.6\",\"generation\":1000,\"vary\":20}"));
+    TEST_ASSERT_TRUE(has(j, "\"fw\":null,\"generation\":null,\"vary\":null"));   // Goku: nothing reported   // Goku: unknown, not 0
     TEST_ASSERT_TRUE(has(j, "{\"round\":1,\"x\":\"1b88\",\"o\":\"1024\",\"moves\":[4,2,5,3,0,8,1,7,6],\"winner\":null}"));
     TEST_ASSERT_TRUE(has(j, "\"standings\":[{\"id\":\"1b88\",\"won\":0,\"drawn\":1,\"lost\":0,\"missed\":0}"));
     TEST_ASSERT_EQUAL('}', j.back());

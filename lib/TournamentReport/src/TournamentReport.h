@@ -42,6 +42,8 @@ struct Player {
     char id[5] = "";          // last 4 hex digits of the MAC address, lower case
     char name[13] = "";       // display name, lower case is shown as sent
     uint32_t generation = 0;  // 0 = unknown, written as null
+    char fw[8] = "";          // node firmware version, "" = unknown, written as null
+    int vary = -1;            // second-choice percent, -1 = unknown, written as null
 };
 
 class Recorder {
@@ -111,10 +113,16 @@ public:
             str(out, p_[i].id);
             out += ",\"name\":";
             str(out, p_[i].name);
-            out += ",\"fw\":null,\"generation\":";
+            out += ",\"fw\":";
+            if (p_[i].fw[0]) str(out, p_[i].fw);
+            else out += "null";
+            out += ",\"generation\":";
             if (p_[i].generation) out += std::to_string(p_[i].generation);
             else out += "null";
-            out += ",\"vary\":null}";
+            out += ",\"vary\":";
+            if (p_[i].vary >= 0) out += std::to_string(p_[i].vary);
+            else out += "null";
+            out += "}";
         }
         out += "],\"games\":[";
         for (int i = 0; i < stored_; i++) {

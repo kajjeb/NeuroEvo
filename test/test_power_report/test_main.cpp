@@ -57,6 +57,7 @@ static void addPlayers(PowerRecorder& r) {
         strcpy(p.id, ids[i]);
         strcpy(p.name, names[i]);
         p.generation = 1000 + i;
+        if (i == 0) { strcpy(p.fw, "1.5.6"); p.vary = 20; }
         r.addPlayer(i, p);
     }
 }
