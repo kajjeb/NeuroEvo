@@ -22,23 +22,37 @@ static bool has(const std::string& s, const char* t) { return s.find(t) != std::
 void test_tone_follows_mood() {
     Facts f = base();
     TEST_ASSERT_EQUAL((int)Tone::Calm, (int)toneFor(f));        // unknown mood defaults to calm
-    f.mood = 25;
+    f.mood = 14;
     TEST_ASSERT_EQUAL((int)Tone::Calm, (int)toneFor(f));
-    f.mood = 40;
+    f.mood = 15;
     TEST_ASSERT_EQUAL((int)Tone::Boastful, (int)toneFor(f));
-    f.mood = 10;
+    f.mood = -5;
     TEST_ASSERT_EQUAL((int)Tone::Humble, (int)toneFor(f));
+    f.mood = -4;
+    TEST_ASSERT_EQUAL((int)Tone::Calm, (int)toneFor(f));
     f.mood = -60;
     TEST_ASSERT_EQUAL((int)Tone::Humble, (int)toneFor(f));
 }
 
 void test_moods_numbers() {
     Moods m;
-    TEST_ASSERT_EQUAL(8, m.update("a", 520, 480, 1000, 1));          // narrow win (4 points): humble
-    TEST_ASSERT_EQUAL(-36, m.update("a", 100, 900, 1000, 0));        // 8/2 + (-40) = -36
+    // the real tournament of 2026-12-16: 209 wins, 594 draws, 197 losses -> 12 * 600 / 406 = 17
+    TEST_ASSERT_EQUAL(17, m.update("a", 209, 197, 1000, 1));         // boastful (15 or more)
+    TEST_ASSERT_TRUE(toneForMood(17) == Tone::Boastful);
+    TEST_ASSERT_EQUAL(17 / 2 + (-40), m.update("a", 100, 900, 1000, 0));   // a heavy loss: 8 - 40 = -32
     Moods c;
-    TEST_ASSERT_EQUAL(40, c.update("b", 600, 400, 1000, 1));         // first win by 20 points: boastful
-    TEST_ASSERT_EQUAL(46, c.update("b", 540, 460, 1000, 2));         // 40/2 + 16 (margin) + 10 (streak)
+    TEST_ASSERT_EQUAL(40, c.update("b", 600, 400, 1000, 1));         // margin capped at +40: boastful
+    TEST_ASSERT_EQUAL(70, c.update("b", 540, 460, 1000, 2));         // 40/2 + 40 (margin, capped) + 10 (streak)
+    Moods d;                                                         // three small wins in a row
+    TEST_ASSERT_EQUAL(17, d.update("c", 209, 197, 1000, 1));
+    TEST_ASSERT_EQUAL(35, d.update("c", 209, 197, 1000, 2));         // 8 + 17 + 10
+    TEST_ASSERT_EQUAL(54, d.update("c", 209, 197, 1000, 3));         // 17 + 17 + 20
+    // a winner who was low stays humble
+    Moods h;
+    TEST_ASSERT_EQUAL(-40, h.update("h", 100, 300, 1000, 0));        // heavy loss, push capped at -40
+    TEST_ASSERT_EQUAL(-15, h.update("h", 205, 201, 1000, 1));        // -20 + 5 (narrow win): humble
+    Moods z;
+    TEST_ASSERT_EQUAL(0, z.update("z", 0, 0, 1000, 1));              // all draws: no push
 }
 
 void test_mood_climbs_with_streak_and_is_limited() {

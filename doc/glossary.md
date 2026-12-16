@@ -304,7 +304,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 - **Interview**: the short post-tournament text the winner "says" (English and French). Stored in the site file under `reports[].text`; the loser's `text` is `null`.
 - **Facts line**: the part of the interview built from the real numbers (wins, draws, losses, favourite opening, quickest win, streak). It is never invented.
 - **Sentence pool**: sentences written in advance (`kOpen`, `kClose` in `Journal.h`); the facts and the tournament number pick which ones are used. No AI service involved.
-- **Tone**: how the winner talks: `Boastful` (mood 40 or more), `Humble` (10 or less), `Calm` (between). Picked from the mood score (`toneForMood`).
+- **Tone**: how the winner talks: `Boastful` (mood 15 or more), `Humble` (-5 or less), `Calm` (between). Picked from the mood score (`toneForMood`).
 - **Mood**: a score from -100 (gloomy) to +100 (cocky) per player, kept by `ttjournal::Moods` in RAM. After each finished tournament: old mood halved (the fade) plus a push from the win margin (up to +-40) and from the streak (+10 per extra tournament in a row, up to +30). The idea is M5PORKCHOP's mood score (a Cardputer project), simplified to one update per tournament.
 - **Streak**: tournaments won in a row. `ttjournal::Streaks` counts them in RAM per player id, so a reboot starts again at 0.
 - **Opening**: the first cell a player picks when it moves first (X); the interview names the most common one as "the centre", "a corner" or "an edge".

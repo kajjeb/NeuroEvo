@@ -26,7 +26,7 @@ struct Facts {
     const char* rival = "";
     uint16_t games = 0, won = 0, drawn = 0, lost = 0;
     uint8_t streak = 1;          // tournaments won in a row, this one included (0 if it did not win)
-    int8_t mood = 25;            // -100..100 from Moods; 25 (calm) when unknown
+    int8_t mood = 5;             // -100..100 from Moods; 5 (calm) when unknown
     uint8_t opening = 255;       // cell it opened with most often as X, 0..8; 255 = no games as X
     uint8_t quickestWin = 0;     // fewest moves in one of its wins, 0 = no win recorded
     uint16_t seed = 0;           // picks the sentences; the tournament number gives a fresh pick each time
@@ -34,8 +34,8 @@ struct Facts {
 
 // Mood thresholds. At or above kBoastful the winner brags; at or below kHumble it is modest;
 // in between it is calm. The site uses the same two numbers to name the mood (js/news.js).
-constexpr int kBoastful = 40;
-constexpr int kHumble = 10;
+constexpr int kBoastful = 15;
+constexpr int kHumble = -5;
 
 inline Tone toneForMood(int mood) {
     return mood >= kBoastful ? Tone::Boastful : mood <= kHumble ? Tone::Humble : Tone::Calm;
@@ -111,25 +111,32 @@ inline bool writeInterview(const Facts& f, char* en, size_t enCap, char* fr, siz
 
 // A mood score per player id, -100 (gloomy) to +100 (cocky), kept in RAM like Streaks.
 // After each finished tournament:  mood = old mood / 2 + push
-//   push = (wins - losses) as % of games x 2, limited to +-40    (the margin)
+//   push = (wins - losses) as % of decisive games x 6, limited to +-40   (the margin)
 //        + 10 per extra tournament won in a row, up to 30        (the streak)
 // The halving is the "fade" (M5PORKCHOP's momentum fades in about 30 s; here the unit is one
-// tournament, about an hour): an old win counts half as much each time. Examples: a first win
-// by 20 points gives +40 (boastful at once); a win by 4 points gives +8 (humble); three big
-// wins in a row climb to about +90; a loss pulls a cocky player back toward calm.
+// tournament, about an hour): an old win counts half as much each time. "Decisive" = games that
+// were not draws, because most games between two good players are draws and would hide the
+// margin. Examples: 209 wins to 197 gives +17 (boastful at once); 5 wins ahead of 400 decisive
+// games gives +7 (calm); the push is capped at +40 (from about 270 wins to 130); a loss pulls a
+// cocky player back toward calm and a winner who was low stays humble. Tune kMarginScale, kMarginCap, kStreakStep below.
 class Moods {
 public:
+    static constexpr int kMarginScale = 600;   // push per 100% margin of decisive games (6 per point)
+    static constexpr int kMarginCap = 40;      // biggest push the margin alone can give
+    static constexpr int kStreakStep = 10;     // extra push per tournament in a row after the first
+    static constexpr int kStreakMax = 3;       // streak bonus stops growing after this many steps
     // Returns the mood after this tournament. wins/losses/games are the player's own.
-    int8_t update(const char* id, uint16_t wins, uint16_t losses, uint16_t games, uint8_t streak) {
+    int8_t update(const char* id, uint16_t wins, uint16_t losses, uint16_t /*games*/, uint8_t streak) {
         Entry* e = find(id);
         if (!e) {
             e = &list_[next_++ % kMax];
             snprintf(e->id, sizeof e->id, "%s", id);
             e->mood = 0;
         }
-        int push = games ? ((int)wins - (int)losses) * 200 / (int)games : 0;
-        push = push > 40 ? 40 : push < -40 ? -40 : push;
-        if (streak >= 2) push += (streak - 1 > 3 ? 3 : streak - 1) * 10;
+        int decisive = (int)wins + (int)losses;
+        int push = decisive ? ((int)wins - (int)losses) * kMarginScale / decisive : 0;
+        push = push > kMarginCap ? kMarginCap : push < -kMarginCap ? -kMarginCap : push;
+        if (streak >= 2) push += (streak - 1 > kStreakMax ? kStreakMax : streak - 1) * kStreakStep;
         int m = e->mood / 2 + push;
         e->mood = (int8_t)(m > 100 ? 100 : m < -100 ? -100 : m);
         return e->mood;
