@@ -28,7 +28,7 @@
 // name, channel, settings) and restart as a brand-new node (gateway key W, see src/gateway).
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.5.5"
+#define FW_VERSION "1.5.6"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -147,6 +147,7 @@ static void serviceRadio() {
     tttlink::Frame f;
     while (radio.receive(f)) nodeLink->onReceive(f.peer, f.data, f.len, now);
     nodeLink->setTraining(trainer->training(freeHeapKb()));
+    nodeLink->setFirmware(FW_VERSION);
     nodeLink->poll(now);
     reportChanges();
 }

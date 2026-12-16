@@ -36,6 +36,7 @@ public:
         uint8_t phase = 1;
         uint32_t generation = 0;
         uint16_t defence = 0, randomScore = 0, freeHeapKb = 0;
+        uint8_t vary = 0;   // percent of second-choice moves
     };
 
     NodeLink(Radio& radio, const char* name, PickFn pick, void* ctx, uint16_t firstSeq)
@@ -44,6 +45,11 @@ public:
     }
 
     void setTraining(const Training& t) { training_ = t; }
+    // Firmware version text sent in every StatusReport (so the results site can show it).
+    void setFirmware(const char* fw) {
+        memset(fw_, 0, sizeof fw_);
+        if (fw) strncpy(fw_, fw, sizeof fw_ - 1);
+    }
     void setGameOver(GameOverFn fn) { gameOver_ = fn; }
     // Takes effect with the next status report; the gateway picks it up from there.
     void setName(const char* name) {
@@ -136,6 +142,8 @@ private:
         s.randomScore = training_.randomScore;
         s.uptimeS = now_ / 1000;
         s.freeHeapKb = training_.freeHeapKb;
+        memcpy(s.fw, fw_, sizeof s.fw);
+        s.vary = training_.vary;
         post(s);
         nextStatusMs_ = now_ + kStatusEveryMs;
     }
@@ -217,6 +225,7 @@ private:
     GameOverFn gameOver_ = nullptr;
     void* ctx_;
     char name_[12] = {};
+    char fw_[8] = {};
     Training training_;
     Outbox out_;
     Inbox inbox_;

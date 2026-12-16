@@ -148,10 +148,16 @@ public:
             jsonStr(out, p_[i].id);
             out += ",\"name\":";
             jsonStr(out, p_[i].name);
-            out += ",\"fw\":null,\"generation\":";
+            out += ",\"fw\":";
+            if (p_[i].fw[0]) jsonStr(out, p_[i].fw);
+            else out += "null";
+            out += ",\"generation\":";
             if (p_[i].generation) out += std::to_string(p_[i].generation);
             else out += "null";
-            out += ",\"vary\":null}";
+            out += ",\"vary\":";
+            if (p_[i].vary >= 0) out += std::to_string(p_[i].vary);
+            else out += "null";
+            out += "}";
         }
         out += "],\"games\":[";
         for (int i = 0; i < stored_; i++) {

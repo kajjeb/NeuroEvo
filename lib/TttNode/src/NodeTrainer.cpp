@@ -150,6 +150,7 @@ tttlink::NodeLink::Training NodeTrainer::training(uint16_t freeHeapKb) {
     t.defence = defence_;
     t.randomScore = randomScore_;
     t.freeHeapKb = freeHeapKb;
+    t.vary = variety_;
     return t;
 }
 

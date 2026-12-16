@@ -7,7 +7,7 @@
 // Serial (115200): r switches heuristic/random, s prints status.
 
 // Same version as the gateway step it tests; see CHANGELOG.md.
-#define FW_VERSION "1.2.3"
+#define FW_VERSION "1.2.4"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -69,6 +69,8 @@ void loop() {
     t.generation = now / 100;   // made-up progress, so the gateway log shows the reports change
     t.freeHeapKb = uint16_t(ESP.getFreeHeap() >> 10);
     node->setTraining(t);
+    node->setFirmware(FW_VERSION);
+    // vary stays 0 here: a fake node plays no network moves
     node->poll(now);
     if (node->wipeRequested()) {   // the gateway's full-wipe order: a fake node holds nothing, so it only restarts
         Serial.println("[fake] the gateway ordered a full wipe: restarting as a new node");

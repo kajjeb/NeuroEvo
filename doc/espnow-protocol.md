@@ -49,7 +49,7 @@ Items marked **(guess)** are first choices to be checked on the boards. Items ma
 | ply | u8 | copied from the request |
 | cell | u8 | 0..8 |
 
-### 3. StatusReport, node to gateway (33 bytes)
+### 3. StatusReport, node to gateway (42 bytes, protocol version 2)
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -61,6 +61,8 @@ Items marked **(guess)** are first choices to be checked on the boards. Items ma
 | randomScore | u16 | champion vs random, 0..1000 (0 in phase 1) |
 | uptimeS | u32 | seconds since boot |
 | freeHeapKb | u16 | free heap, to catch leaks on the node |
+| fw | char[8] | firmware version text ("1.5.6"), NUL-padded (new in version 2) |
+| vary | u8 | percent of moves played as second choice, 0..100 (new in version 2) |
 
 Sent at boot, after every mode change, and on a timer while training **(confirmed)**, every 30 s **(guess)**. Not sent during a tournament, so it never delays a move.
 
