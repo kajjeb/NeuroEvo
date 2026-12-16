@@ -323,6 +323,7 @@ bool Gateway::startTournament(uint32_t nowMs) {
     stopRequested_ = false;
     tournamentStartMs_ = nowMs;
     events_.tournamentStarted(tournamentId_);
+    if (np_ > 2) events_.powerModeStarted(np_);
     beginNextMatch();
     return true;
 }

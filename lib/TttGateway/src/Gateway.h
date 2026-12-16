@@ -32,7 +32,9 @@ struct Settings {
     // Step 1h, three or more players. Prelims: every pair plays one match of gamesPerMatch games,
     // in rounds where the players not resting play together. Then a playoff bracket from the
     // prelim ranking, gamesPerPlayoffMatch games a match. Win = 2 points, draw = 1.
-    uint8_t maxPlayers = 2;               // how many nodes may join (2..kMaxPlayers); 2 keeps the old behaviour
+    // With two nodes the old setup stays (one match of `games` games). With three or more the gateway
+    // enters "Tournament of Power" mode by itself: prelims, then the playoff bracket.
+    uint8_t maxPlayers = kMaxPlayers;     // how many nodes may join (2..kMaxPlayers)
     uint16_t gamesPerMatch = 100;
     uint16_t gamesPerPlayoffMatch = 500;
     bool playoffs = true;                 // false: prelims only
@@ -78,6 +80,7 @@ public:
     virtual void tournamentStarted(uint16_t /*id*/) {}
     virtual void tournamentSkipped(const char* /*why*/) {}
     // Step 1h: a match between two nodes begins (stage 0 = prelims, 1 = playoffs; round counts from 1) and ends.
+    virtual void powerModeStarted(int /*players*/) {}   // a tournament with three or more players begins: Tournament of Power
     virtual void matchStarted(int /*stage*/, int /*round*/, int /*slotA*/, int /*slotB*/, uint16_t /*games*/) {}
     virtual void matchEnded(int /*slotA*/, int /*slotB*/, int /*winnerSlot*/) {}   // winner -1: prelim match, no winner needed
     virtual void nodeWithdrawn(int /*slot*/) {}   // silent for maxMissedInRow games in a row, or its mode command failed
@@ -114,6 +117,8 @@ public:
     // The node in a seat of the current match (seat 0 or 1, as gwui::Match counts players).
     int slotOfSeat(int seat) const { return seat_[seat]; }
     bool inPlayoffs() const { return stage_ == Stage::Playoff; }
+    // True during and after a tournament with three or more players ("Tournament of Power").
+    bool powerMode() const { return np_ > 2; }
     uint16_t tournamentId() const { return tournamentId_; }
     uint32_t tick() const { return tick_; }
     uint16_t gamesPlayed() const { return gamesThisTournament_; }

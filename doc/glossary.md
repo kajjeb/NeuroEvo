@@ -323,6 +323,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | ladder / pyramid | Players hold places in rows (1, 2, 2 for five). A player may challenge one in the row above and takes the place if it wins. Places carry over from tournament to tournament. |
 | seed | A player's starting rank in a bracket, usually from the last tournament. |
 | round | One step of the prelims: 2 matches at once-ish (one after the other on the gateway) while one player rests. 5 players = 5 rounds. |
+| Tournament of Power | The name of the gateway's mode with three or more players: prelim rounds, then the playoff bracket. With two players the old one-match setup runs. |
 | playoffs / bracket | After the prelims: a single-elimination tree. The loser of a match is out; seeds 1 to 3 get a bye in round 1 with 5 players. |
 | `gamesPerPlayoffMatch` | Setting for the games in one playoff match, default 500. |
 | `gamesPerMatch` | Setting for the games in one match, default 100. |

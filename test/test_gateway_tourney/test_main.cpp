@@ -54,9 +54,10 @@ struct Recorder : tttgw::Events {
     struct M { int stage, round, a, b, winner; uint16_t games; };
     M matches[32];
     int nMatches = 0, refused = 0, ended = 0, games = 0, withdrawn = 0, illegal = 0;
-    int withdrawnSlot = -1;
+    int withdrawnSlot = -1, powerModes = 0, powerPlayers = 0;
     bool completed = false;
     void nodeRefused(const Mac&) override { refused++; }
+    void powerModeStarted(int players) override { powerModes++; powerPlayers = players; }
     void matchStarted(int stage, int round, int a, int b, uint16_t g) override {
         if (nMatches < 32) matches[nMatches++] = {stage, round, a, b, -2, g};
     }
@@ -238,6 +239,26 @@ static void test_nodes_off_court_keep_training() {
     TEST_ASSERT_TRUE(w.runUntilEnded(10000000));
 }
 
+static void test_power_mode_only_with_more_than_two_players() {
+    World w3(3, small(5, 4, 6));
+    w3.run(500);
+    w3.gw->startTournament(w3.now);
+    TEST_ASSERT_TRUE(w3.gw->powerMode());
+    TEST_ASSERT_EQUAL(1, w3.rec.powerModes);
+    TEST_ASSERT_EQUAL(3, w3.rec.powerPlayers);
+    TEST_ASSERT_TRUE(w3.runUntilEnded(2000000));
+    World w2(2, small(5, 4, 6));
+    w2.settings.games = 6;
+    w2.run(500);
+    w2.gw->settings().games = 6;
+    w2.gw->startTournament(w2.now);
+    TEST_ASSERT_FALSE(w2.gw->powerMode());
+    TEST_ASSERT_TRUE(w2.runUntilEnded(2000000));
+    TEST_ASSERT_EQUAL(0, w2.rec.powerModes);
+    TEST_ASSERT_EQUAL(1, w2.rec.nMatches);    // the old setup: one match, no playoffs
+    TEST_ASSERT_EQUAL(6, w2.rec.games);
+}
+
 static void test_three_and_four_players() {
     World w3(3, small(3, 4, 6));
     w3.run(500);
@@ -329,6 +350,7 @@ int main() {
     RUN_TEST(test_points_ranks_and_summaries_add_up);
     RUN_TEST(test_the_champion_has_rank_one_and_won_the_final);
     RUN_TEST(test_nodes_off_court_keep_training);
+    RUN_TEST(test_power_mode_only_with_more_than_two_players);
     RUN_TEST(test_three_and_four_players);
     RUN_TEST(test_prelims_only);
     RUN_TEST(test_a_node_that_goes_silent_is_withdrawn_and_the_rest_carry_on);
