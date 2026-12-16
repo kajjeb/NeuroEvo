@@ -153,5 +153,25 @@ Order of work:
 4. **Stadium:** format additions and the standings table first; the multi-fighter replay after.
 5. **Playoff bracket** after the prelims run stable on 3 boards (the PC tests cover it from the start).
 
+## Later test: the two matches of a round at the same time
+
+Idea from kajjeb (2026-12-16). Not built now: the default stays the sequential schedule (one game at a time). It is meant as an ESP-NOW traffic test for later projects (Project 2 will have 5 nodes talking at once).
+
+**What it is:** in a prelim round, the 4 players on court play their two matches together. The gateway referees two games at the same time (A v B and C v D), so all 4 nodes are in play mode at once.
+
+**How the gateway would do it:** two referee streams ("lanes"), each with its own `Match`, its own game counter and its own pair of nodes. The messaging is already per node (one Outbox and Inbox each), so nothing in the protocol changes: a MoveRequest still goes to one node and its reply comes back from that node. What must change: `Gateway` holds a list of lanes instead of one `match_`; a lane is chosen from the sender's MAC; the one-packet-in-flight pacing is shared, so the two lanes take turns on one send queue (a single send queue, the next send after the previous callback), which also tells us the real cost of pacing for two games. A late reply in one lane must not block the other.
+
+**What is measured** (run the same round both ways on the same boards, 5 rounds each):
+- Game rate: games per second, sequential v parallel (expect up to about 2 times if the nodes' thinking time dominates, less if the one send queue is the limit).
+- Send errors and refused sends (`ESP_ERR_ESPNOW_NO_MEM`, 12391), and the send callback counters from gateway 1.6.8 (accepted, done, in flight, not acked).
+- In-flight limit: how many packets wait in the queue at once (the stress test found the radio holds about 36), and how often the 20 ms callback deadline is missed.
+- Retries and lost games: Outbox retries, games lost by silence.
+- Internal RAM and the `[radio]` line, and whether the wedge (esp-idf issue 18682) shows up earlier than in sequential play.
+- Round trip time per move, with the spread, in each lane.
+
+**Link to the stress findings** (`doc/espnow-stress.md`): the stress test showed paced sending never fails (18.5 million sends) and that the refusals under `fast` are ordinary flow control when the queue is full. Parallel lanes are the first game-like traffic with two conversations at once, which the stress test did not cover ("not yet tested: two-way traffic like the game"). If it stays clean, the same pattern (one shared paced send queue, per-peer retries) is the design for Project 2's BobNet, where one gateway talks to 5 nodes within a TICK. If it fails, we learn the safe number of conversations at once before Project 2 depends on it.
+
+**Safety:** a setting `parallelMatches` (default off); with 3 or 5 players the odd match out still runs alone; a lane that stalls is cancelled without stopping the other lane.
+
 ## Still open
 1. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
