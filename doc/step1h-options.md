@@ -20,7 +20,8 @@ Goal: put up to 5 ESP32-S3 SuperMini boards on the gateway as physical players (
   The gateway plays the two matches of a round one after the other (it refs one game at a time). The resting player stays in training. For 3 or 4 players the same circle method works (a dummy player makes the count even), so the code is not tied to 5.
 - **Points: win 2, draw 1, loss 0**, per game. Every player plays the same number of games in the prelims, so total points rank them. Tie-break: points in the games between the tied players (head-to-head), then more wins, then fewer games lost by silence, then the younger network, then a repeatable coin flip. A withdrawn player (see below) is ranked on points per game played.
 - **Dropouts: withdraw and carry on** (as recommended).
-- **Rival model:** explained below, still to decide.
+- **Rival model: option a** (one blended table) for the first test; compare the loss rate with the 22 % measured with two nodes.
+- **Pyramid: starts fresh every tournament**, and its matches are **500 games** (`gamesPerPlayoffMatch`, a setting in the code, default 500; "playoffs").
 - **The fifth board:** connected at home later. Until then everything is tested on the PC with fake nodes.
 
 ### The pyramid layer (proposal, to look at)
@@ -33,15 +34,15 @@ After the prelims, the final ranking puts the players into the pyramid, best on 
        [ 4th ]  [ 5th ]             row 3
 ```
 
-The pyramid is played as challenges, each a match of `gamesPerMatch` games, bottom row first. The player above is the **defender**, the one below the **challenger**.
+The pyramid is played as challenges, each a match of `gamesPerPlayoffMatch` games (default 500), bottom row first. The player above is the **defender**, the one below the **challenger**.
 
 1. **Challenges from row 3:** 4th challenges 2nd and 5th challenges 3rd (two matches, like a prelim round). A challenger who wins takes the defender's place and the defender drops one row.
 2. **Row 2 decides who may challenge the top:** the two players now in row 2 play each other. The winner is the **top challenger**.
 3. **The final:** the top challenger plays 1st. Winner holds the top of the pyramid.
 
-A drawn match (equal points) goes to the defender, who keeps the place. So the top seed has to be beaten, and a bad prelim costs a place but not the whole tournament. That is 4 matches, 400 games, so one tournament is about 1400 games, about 5 minutes at today's pace (about 12 minutes with a 500 ms gap between games, inside the 15-minute limit).
+A drawn match (equal points) goes to the defender, who keeps the place. So the top seed has to be beaten, and a bad prelim costs a place but not the whole tournament. That is 4 matches, 2000 games, so one tournament is about 3000 games: about 9 minutes at today's pace of 5.5 games a second with no gap between games. A 500 ms gap would make it about 25 minutes, so keep the gap at 0 and raise the time limit from 15 to 20 minutes. The prelims alone take 3 minutes. 500 games also cuts the noise to about +-2 points, so the playoff results mean something.
 
-**Between tournaments (open):** either the pyramid starts again from the prelims every hour (simple, every tournament stands alone), or the pyramid places carry over and the prelims only decide the challengers. I recommend starting fresh each time first; carrying over is a later change that needs the ladder saved in NVS.
+**Between tournaments (decided):** start fresh each hour; every tournament stands alone. Carrying the places over is a later change that needs the ladder saved in NVS.
 
 On the site the pyramid is a drawing of the three rows with names, plus the match results. Added `kind: "pyramid"` and a list of matches (see section 4).
 
@@ -145,6 +146,5 @@ Order of work:
 5. **Ladder** (C) after A is stable.
 
 ## Still open
-1. The pyramid rules above: OK, and fresh each hour or carried over?
-2. Rival model: a) one blended table, b) one per opponent, or c) off in prelims?
-3. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
+1. The bracket pictures kajjeb mentioned on 2026-12-16 did not arrive; send them again if the pyramid shape should change.
+2. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
