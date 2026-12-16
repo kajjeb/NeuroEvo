@@ -130,6 +130,7 @@ private:
     void onMoveReply(int slot, const tttlink::MoveReply& r);
     void sendAck(int slot, uint16_t seq, tttlink::Type type, tttlink::AckCode code, uint8_t game, int8_t nextTurn);
     template <typename T> void post(int slot, const T& msg);
+    static void setName(Node& n, const tttlink::StatusReport& s);   // nickname or reported name
     void postMoveRequest(int slot);
     void postMode(tttlink::Mode mode, bool withSummary);
     void startGame();

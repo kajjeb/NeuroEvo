@@ -372,3 +372,5 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 ## NDT projects (3, 4 and 5)
 
 NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).
+
+- **Nickname**: a short name for a board (Ibby for 1B88). The gateway looks it up by the last two MAC bytes and uses it as the player name.
