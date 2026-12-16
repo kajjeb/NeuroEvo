@@ -1,4 +1,4 @@
-# Step 1h options: more player nodes and a pyramid tournament
+# Step 1h: more player nodes, prelims and playoffs
 
 Status: options, with kajjeb's first decisions (2026-12-16) in the next section. No code yet.
 
@@ -21,30 +21,38 @@ Goal: put up to 5 ESP32-S3 SuperMini boards on the gateway as physical players (
 - **Points: win 2, draw 1, loss 0**, per game. Every player plays the same number of games in the prelims, so total points rank them. Tie-break: points in the games between the tied players (head-to-head), then more wins, then fewer games lost by silence, then the younger network, then a repeatable coin flip. A withdrawn player (see below) is ranked on points per game played.
 - **Dropouts: withdraw and carry on** (as recommended).
 - **Rival model: option a** (one blended table) for the first test; compare the loss rate with the 22 % measured with two nodes.
-- **Pyramid: starts fresh every tournament**, and its matches are **500 games** (`gamesPerPlayoffMatch`, a setting in the code, default 500; "playoffs").
+- **Playoffs: a single-elimination bracket from the prelim seeds** (picture below), fresh every tournament, **500 games a match** (`gamesPerPlayoffMatch`, a setting in the code, default 500).
 - **The fifth board:** connected at home later. Until then everything is tested on the PC with fake nodes.
 
-### The pyramid layer (proposal, to look at)
+### The playoff bracket (from kajjeb's picture, 2026-12-16)
 
-After the prelims, the final ranking puts the players into the pyramid, best on top:
+The prelim ranking seeds a single-elimination bracket for 5 players, like the bracket-maker page kajjeb shared: seeds 1, 2 and 3 get a bye in the first round (the top seeds' reward for the prelims).
 
 ```
-            [ 1st ]                 row 1 (the top)
-         [ 2nd ]  [ 3rd ]           row 2
-       [ 4th ]  [ 5th ]             row 3
+Quarterfinal   Semifinals            Final        Champion
+4th v 5th  -----+
+                +--- 1st v (winner) ---+
+1st (bye) ------+                      |
+                                       +--- final --- champion
+2nd (bye) ------+                      |
+                +--- 2nd v 3rd --------+
+3rd (bye) ------+
 ```
 
-The pyramid is played as challenges, each a match of `gamesPerPlayoffMatch` games (default 500), bottom row first. The player above is the **defender**, the one below the **challenger**.
+1. **Quarterfinal:** 4th v 5th (the only match in round 1; seeds 1 to 3 wait).
+2. **Semifinals:** 1st v the quarterfinal winner, and 2nd v 3rd. Ran one after the other.
+3. **Final:** the two semifinal winners. The winner is the champion.
 
-1. **Challenges from row 3:** 4th challenges 2nd and 5th challenges 3rd (two matches, like a prelim round). A challenger who wins takes the defender's place and the defender drops one row.
-2. **Row 2 decides who may challenge the top:** the two players now in row 2 play each other. The winner is the **top challenger**.
-3. **The final:** the top challenger plays 1st. Winner holds the top of the pyramid.
+Four matches, each `gamesPerPlayoffMatch` games (**default 500**, a setting in the code; "playoffs"), so 2000 games, and with the prelims about 3000 games per tournament: about 9 minutes at today's pace of 5.5 games a second with no gap between games. A 500 ms gap would make it about 25 minutes, so keep the gap at 0 and raise the time limit from 15 to 20 minutes. 500 games also cuts the noise to about +-2 points, so a playoff result means something.
 
-A drawn match (equal points) goes to the defender, who keeps the place. So the top seed has to be beaten, and a bad prelim costs a place but not the whole tournament. That is 4 matches, 2000 games, so one tournament is about 3000 games: about 9 minutes at today's pace of 5.5 games a second with no gap between games. A 500 ms gap would make it about 25 minutes, so keep the gap at 0 and raise the time limit from 15 to 20 minutes. The prelims alone take 3 minutes. 500 games also cuts the noise to about +-2 points, so the playoff results mean something.
+- **A drawn match** (equal points after the games) goes to the higher seed. (Alternative: extra blocks of 20 games until one leads; more code, and 500 games make exact draws rare.)
+- **Third place:** not played; the two beaten semifinalists share third, ranked by prelim seed.
+- **Final ranking for the file and site:** champion, runner-up, then the others by playoff round reached and prelim seed.
+- **A withdrawn player** (silent for 3 games in a row) loses its current match 0-0 on forfeit: the opponent advances. A bye is never reused if a player withdraws before round 1: the bracket is rebuilt for 4 players (semifinals and final).
+- **Starts fresh every tournament:** each hour's prelims set the seeds; nothing carries over.
+- **Fewer players:** 4 players = semifinals and final (1 v 4, 2 v 3); 3 players = 2 v 3 and then the final vs 1; 2 players = the existing single match.
 
-**Between tournaments (decided):** start fresh each hour; every tournament stands alone. Carrying the places over is a later change that needs the ladder saved in NVS.
-
-On the site the pyramid is a drawing of the three rows with names, plus the match results. Added `kind: "pyramid"` and a list of matches (see section 4).
+On the site, the bracket is drawn like the picture, with the champion box; the stadium file gets `kind: "bracket"` and a list of matches (see section 4).
 
 ### Rival model, explained
 Since step 1e each node watches the opponent's moves and keeps a small table: "in this board position, this opponent played cell X, this many times" (96 positions). In phase 2 it trains against that table as well, so it learns the opponent's habits. It forgets slowly: once a position has more than 12 counts they fade, so the table follows recent games.
@@ -65,7 +73,7 @@ My suggestion: run a) first, compare the loss rate against the 22 % we measured 
 - Boards owned: 5 SuperMinis. Four have a label: 1B88, 1024 (players), 1434 and 6374 (stress-test pair, `tools/boards.sh`). The fifth is not in the table yet.
 - Each node keeps one rival model (96 positions, step 1e) built from "the opponent". With several opponents this model would blend them all.
 
-## 1. Bracket rules
+## 1. Bracket rules (the options considered; the decision is above)
 
 Budget: the gateway plays one game at a time, so a bracket only changes which pair plays next. With 5 players, 1000 games at today's pace is still about 3 minutes (10 minutes with a 500 ms game gap).
 
@@ -87,7 +95,7 @@ Notes common to all:
 - **Nodes off court keep training.** Only the two nodes in a match get ModeCommand(play). The others stay in training, which is more learning time per hour than today. Cost: more ModeCommands (two per node per match, about 40 small packets in a round robin, nothing next to the games themselves).
 - **Rival model:** step 1e's single rival model blends all opponents once there are more than two. Choices: leave it (cheap, probably still helps), or key it by opponent id (the model is 128 slots; 4 opponents would need 4 models, about 4 times the flash and RAM for it). Recommended: leave it for the first test and watch whether the loss rate still falls.
 
-**Recommended: A first (round robin), C second (ladder on top).** A is the smallest change and it makes the data fair: every pair meets, so the 5 x 5 results table tells us how much the learning really helps. The ladder (C) is the "pyramid" you asked for and gives the site its story; it needs only the same pair scheduler plus a small saved ladder (NVS, 5 ids), so building A first costs nothing. Knockout (B, D) is the worst fit for noisy 100-game matches.
+**Outcome:** kajjeb chose A for the prelims, with a single-elimination playoff bracket (a variant of B/D) on top. The ladder (C) was dropped.
 
 ## 2. Join, drop out, rejoin
 
@@ -120,7 +128,7 @@ Joining already works by broadcast. What changes is the bookkeeping.
 | Protocol | None. Version stays 1. Optional later: a "stand by" flag in ModeCommand so a waiting node does not time out its training (not needed: off-court nodes stay in training) | none |
 | Screen (`GatewayUi`, `Screen.cpp`) | Shows the current match plus a small table of 5. Waiting on the display hardware anyway | small, later |
 | Serial log and `tournament_log.py` | Per-pair lines; the script reads a results table | small |
-| Stadium file (`doc/data-format.md` in the stadium repo) | `kind`: `round-robin` (as now, with N players) then `pyramid`. `players` any length, `games[].round` used as the match number, `standings` N rows, new optional `matches` list (pair, games, points, result) and `withdrawn` ids. `format` goes to 2 only if a field changes meaning; added fields keep it at 1. File size: keep only the first 2 games of each match, so about 20 games and 3-4 KB as now | medium |
+| Stadium file (`doc/data-format.md` in the stadium repo) | `kind`: `round-robin` (as now, with N players) then `bracket` (prelims plus playoffs). `players` any length, `games[].round` used as the match number, `standings` N rows, new optional `matches` list (pair, games, points, result) and `withdrawn` ids. `format` goes to 2 only if a field changes meaning; added fields keep it at 1. File size: keep only the first 2 games of each match, so about 20 games and 3-4 KB as now | medium |
 | Stadium page | The 3D arena shows two fighters. With 5 players each player id picks one of the existing fighter models (there are two fighter files and nine others, so some need a character swap) and the page replays a chosen match. Standings table with N rows and a league grid | medium (own PR in the stadium repo) |
 | Names | kajjeb's nodes are `vegeta` and `goku`. Three more are needed (set with the serial `name` command, saved in NVS). Suggest picking names that suit the fighter models; kajjeb chooses | none |
 
@@ -136,15 +144,14 @@ The site's journal and RSS already read `players` generically, so only the arena
 
 ## 6. Recommendation and what to test first
 
-**Recommended:** option A (round robin for up to 5, games per match = 1000 divided by the number of pairs, 15-minute limit as now), then the ladder (C) as step 1h-2 once A runs a few days. Withdraw-and-continue for dropouts. Nodes off court keep training. Rival model left as is for the first test. Points per game with the tie-break list above.
+**Plan:** prelims as decided (5 rounds, 100 games a match), then the playoff bracket (500 games a match). Withdraw-and-continue for dropouts. Nodes off court keep training. Rival model a) as is.
 
 Order of work:
 1. **PC first (no hardware):** extend the simulated link tests (`test/test_gateway_link`) to 5 fake nodes, a node that dies mid-match, a node that joins mid-tournament, a sixth that is refused. Gateway 1.8.0.
 2. **Three boards:** 1B88, 1024 and one more. Ten tournaments, then read the `[radio]` lines and `tools/tournament_log.py` for refusals and stalls (the pacing log review is still open, so this also helps that).
 3. **Five boards:** same, plus pull a cable mid-tournament and put it back. Measure round trip and not-acked counts.
 4. **Stadium:** format additions and the standings table first; the multi-fighter replay after.
-5. **Ladder** (C) after A is stable.
+5. **Playoff bracket** after the prelims run stable on 3 boards (the PC tests cover it from the start).
 
 ## Still open
-1. The bracket pictures kajjeb mentioned on 2026-12-16 did not arrive; send them again if the pyramid shape should change.
-2. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
+1. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
