@@ -313,6 +313,28 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 - **Streak**: tournaments won in a row. `ttjournal::Streaks` counts them in RAM per player id, so a reboot starts again at 0.
 - **Opening**: the first cell a player picks when it moves first (X); the interview names the most common one as "the centre", "a corner" or "an edge".
 
+## Step 1h (doc/step1h-options.md)
+
+| Term | Meaning |
+|---|---|
+| round robin | Everyone plays everyone once. 5 players = 10 pairs. |
+| knockout | The loser of each match is out; the winners go on until one is left. |
+| bye | A free pass to the next round for a player with no opponent, when the number of players does not fit the bracket. |
+| ladder / pyramid | Players hold places in rows (1, 2, 2 for five). A player may challenge one in the row above and takes the place if it wins. Places carry over from tournament to tournament. |
+| seed | A player's starting rank in a bracket, usually from the last tournament. |
+| round | One step of the prelims: 2 matches at once-ish (one after the other on the gateway) while one player rests. 5 players = 5 rounds. |
+| Tournament of Power | The name of the gateway's mode with three or more players: prelim rounds, then the playoff bracket. With two players the old one-match setup runs. |
+| playoffs / bracket | After the prelims: a single-elimination tree. The loser of a match is out; seeds 1 to 3 get a bye in round 1 with 5 players. |
+| `gamesPerPlayoffMatch` | Setting for the games in one playoff match, default 500. |
+| `gamesPerMatch` | Setting for the games in one match, default 100. |
+| slot / seat / participant | Slot = a node's place at the gateway (0 to 4, by join order). Seat = which of the two players of the current match it is (0 or 1; the `gwui::Match` board only knows two). Participant number = its place in this tournament's cast (the nodes joined when it began); the prelim table and the bracket speak in these numbers. |
+| walkover | A match won because the other player withdrew. |
+| match | All the games between one pair of players in a tournament. |
+| withdrawn | A player that went silent in the middle of a tournament and is left out of the rest of it. |
+| forfeit | A game lost because a player did not answer. |
+| points per game | Win 1, draw 0.5, loss 0, divided by games played. Used so players with fewer games are not punished. |
+| head-to-head | The result between two tied players only, used first to break a tie. |
+
 ## Tests (test/)
 
 | Name | Meaning |

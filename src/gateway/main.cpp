@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.7.12"
+#define FW_VERSION "1.8.0"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -87,7 +87,7 @@ static void printRadioLine(const char* tag) {
 // The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
 static gwui::PanelExtras extras() {
     static char footer[24];
-    snprintf(footer, sizeof footer, "nodes: %d/2 ch %u", gw->nodeCount(), (unsigned)GW_CHANNEL);
+    snprintf(footer, sizeof footer, "nodes: %d/%d ch %u", gw->nodeCount(), gw->settings().maxPlayers, (unsigned)GW_CHANNEL);
     bool on = gw->phase() != tttgw::Phase::Idle;
     return {on ? "PLAY" : "TRAIN", footer, "fw " FW_VERSION};
 }
@@ -108,7 +108,7 @@ public:
     void nodeRefused(const tttlink::Mac& mac) override {
         if (refusedOnce_) return;   // a third node keeps broadcasting: say it once
         refusedOnce_ = true;
-        Serial.printf("[node] %s refused: both player slots are taken\n", macText(mac));
+        Serial.printf("[node] %s refused: all player slots are taken\n", macText(mac));
     }
     void statusReceived(int, const tttgw::Node& n) override {
         const tttlink::StatusReport& s = n.last;
@@ -116,8 +116,33 @@ public:
                       s.mode ? "play" : "train", s.phase, (unsigned long)s.generation, s.defence / 100.0,
                       s.randomScore / 10.0, s.freeHeapKb, (unsigned long)s.uptimeS);
     }
+    // Three or more players: Tournament of Power (step 1h). Prelims in rounds, then the playoff bracket.
+    void powerModeStarted(int players) override {
+        Serial.printf("[power] *** TOURNAMENT OF POWER! *** %d players: prelims in %d rounds (%u games a match), then the playoff bracket (%u games a match)\n",
+                      players, tttgw::roundCount(players), gw->settings().gamesPerMatch, gw->settings().gamesPerPlayoffMatch);
+    }
+    void matchStarted(int stage, int round, int slotA, int slotB, uint16_t games) override {
+        if (stage == 0) Serial.printf("[power] prelim round %d: %s vs %s, %u games\n", round, gw->node(slotA).name, gw->node(slotB).name, games);
+        else Serial.printf("[power] playoff: %s vs %s, %u games\n", gw->node(slotA).name, gw->node(slotB).name, games);
+    }
+    void matchEnded(int slotA, int slotB, int winnerSlot) override {
+        const tttgw::Node& a = gw->node(slotA);
+        const tttgw::Node& b = gw->node(slotB);
+        Serial.printf("[power] match over: %s %u pts, %s %u pts (totals so far)", a.name, a.points, b.name, b.points);
+        if (winnerSlot >= 0) Serial.printf(" -> %s goes through", gw->node(winnerSlot).name);
+        Serial.println();
+    }
+    void nodeWithdrawn(int slot) override {
+        Serial.printf("[power] %s stopped answering: withdrawn from this tournament\n", gw->node(slot).name);
+    }
     void tournamentStarted(uint16_t id) override {
         startMs_ = millis();
+        if (gw->powerMode()) {   // the site file and the screen are still two-player (next step)
+            errorsAtStart_ = EspNowRadio::sendErrors();
+            Serial.printf("[tournament %u] start, tick %lu, %d players, up to %lu min\n", id, (unsigned long)gw->tick(),
+                          gw->nodeCount(), (unsigned long)(gw->settings().timeLimitMs / 60000));
+            return;
+        }
         ttreport::Player p[2];
         for (int i = 0; i < 2; i++) {
             const tttgw::Node& n = gw->node(i);
@@ -153,7 +178,7 @@ public:
     void gameEnded(const gwui::Match& m) override {
         ttt::Status st = m.status();
         int winnerSlot = st == ttt::kDraw ? -1 : m.playerOf(st == ttt::kXWins ? 1 : -1);
-        rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
+        if (!gw->powerMode()) rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
         const char* why = m.forfeited() ? " (forfeit)" : "";
         if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_);
         else Serial.printf("%s -> %s wins%s\n", moves_, m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
@@ -162,6 +187,31 @@ public:
     void tournamentEnded(uint16_t id, bool completed) override {
         const tttgw::Node& a = gw->node(0);
         const tttgw::Node& b = gw->node(1);
+        if (gw->powerMode()) {
+            Serial.printf("[tournament %u] %s after %u games\n", id, completed ? "over" : "stopped", gw->gamesPlayed());
+            for (int rank = 1; completed && rank <= tttgw::kMaxPlayers; rank++)
+                for (int i = 0; i < tttgw::kMaxPlayers; i++) {
+                    const tttgw::Node& n = gw->node(i);
+                    if (n.used && n.rank == rank)
+                        Serial.printf("[power] %d. %s: %u points, %u wins, %u draws, %u losses%s\n", rank, n.name, n.points,
+                                      n.wins, n.draws, n.losses, n.withdrawn ? " (withdrawn)" : "");
+                }
+            Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
+                          (unsigned long)((gw->nextTickMs() - millis()) / 60000));
+            printRadioLine("after tournament");
+            if (!completed) stopsInRow_++;
+            else stopsInRow_ = 0;
+            Serial.println("[power] site file not written: the report is still two-player");
+            uint32_t refused = EspNowRadio::sendErrors() - errorsAtStart_;
+            bool wedged = !completed && refused >= kRefusedForQuickRestart;
+            if (stopsInRow_ >= kStopsBeforeRestart || wedged) {
+                Serial.println("[gateway] radio trouble during Tournament of Power: restarting the gateway");
+                Serial.flush();
+                delay(200);
+                ESP.restart();
+            }
+            return;
+        }
         Serial.printf("[tournament %u] %s after %u games: %s %u wins, %s %u wins, %u draws", id,
                       completed ? "over" : "stopped", gw->gamesPlayed(), a.name, a.wins, b.name, b.wins, a.draws);
         if (completed) {
@@ -352,7 +402,7 @@ static void printStatus() {
                   (long)(int32_t)(gw->nextTickMs() - millis()) / 1000, (unsigned long)EspNowRadio::overflows(),
                   (unsigned long)EspNowRadio::sendErrors(), EspNowRadio::lastSendError());
     printRadioLine("status");
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < gw->settings().maxPlayers; i++) {
         const tttgw::Node& n = gw->node(i);
         if (!n.used) Serial.printf("[gateway] player %d: none yet\n", i + 1);
         else Serial.printf("[gateway] player %d: %s %s, last heard %lu s ago\n", i + 1, n.name, macText(n.mac),

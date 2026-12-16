@@ -228,7 +228,9 @@ static void test_nodes_find_the_gateway_by_broadcast() {
 }
 
 static void test_a_third_node_is_refused() {
-    World w(manual(4));
+    Settings two = manual(4);
+    two.maxPlayers = 2;   // the default accepts up to five (step 1h)
+    World w(two);
     w.c = new NodeLink(w.radioC, "Krillin", heuristicPick, &w.pc, 300);
     w.run(3000);
     TEST_ASSERT_EQUAL(2, w.gw->nodeCount());

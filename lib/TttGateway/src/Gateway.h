@@ -1,12 +1,13 @@
 #pragma once
-// The gateway's side of the protocol, hardware-free: discovers the two player
-// nodes, runs tournaments at the TICK, referees every move with gwui::Match,
+// The gateway's side of the protocol, hardware-free: discovers the player
+// nodes (2 to 5, step 1h), runs tournaments at the TICK, referees every move with gwui::Match,
 // and tells the nodes whose turn it is and how each game and tournament
 // ended. Spec: doc/espnow-protocol.md. The firmware hands in received
 // packets and the time; the radio is behind tttlink::Radio.
 #include <stdint.h>
 
 #include <Match.h>
+#include <Schedule.h>
 #include <TttLink.h>
 
 namespace tttgw {
@@ -18,17 +19,29 @@ struct Settings {
     bool fuller = true;                   // end-of-game notices + summary in ModeCommand(train)
     // Games per tournament. kajjeb (2026-12-08): play for 15 minutes, so the
     // learning nodes (step 1e) see many games; the time limit ends it first.
+    // With two players: one match of this many games (as before step 1h).
     uint16_t games = 1000;
-    uint32_t timeLimitMs = 15UL * 60000;  // or stop after this long (checked between games)
+    // Time limit for the whole tournament (checked between games). 3000 games with five players
+    // take about 9 minutes at today's pace (doc/step1h-options.md).
+    uint32_t timeLimitMs = 20UL * 60000;
     uint32_t tickMs = 60UL * 60000;       // a tournament every TICK
     bool autoTick = true;                 // false: only startTournament() starts one
     uint32_t moveGapMs = 0;               // pause between moves, so a screen can be followed
     uint32_t gameGapMs = 0;               // pause between games
-    uint8_t maxMissedInRow = 3;           // games lost by silence in a row that stop the tournament
+    uint8_t maxMissedInRow = 3;           // games lost by silence in a row: the node is withdrawn
+    // Step 1h, three or more players. Prelims: every pair plays one match of gamesPerMatch games,
+    // in rounds where the players not resting play together. Then a playoff bracket from the
+    // prelim ranking, gamesPerPlayoffMatch games a match. Win = 2 points, draw = 1.
+    // With two nodes the old setup stays (one match of `games` games). With three or more the gateway
+    // enters "Tournament of Power" mode by itself: prelims, then the playoff bracket.
+    uint8_t maxPlayers = kMaxPlayers;     // how many nodes may join (2..kMaxPlayers)
+    uint16_t gamesPerMatch = 100;
+    uint16_t gamesPerPlayoffMatch = 500;
+    bool playoffs = true;                 // false: prelims only
 };
 
-// One of the two player places ("slots": 0 = player 1, 1 = player 2), held
-// by the first two nodes heard. A slot is a place, not a board: whoever holds it.
+// One of the player places ("slots": 0 = player 1, 1 = player 2, ...), held
+// by the first nodes heard (up to Settings::maxPlayers). A slot is a place, not a board: whoever holds it.
 struct Node {
     bool used = false;   // a node holds this slot
     Mac mac = {};
@@ -36,7 +49,10 @@ struct Node {
     tttlink::StatusReport last = {};      // latest status
     uint32_t lastSeenMs = 0;
     uint16_t games = 0, wins = 0, draws = 0, losses = 0;   // this tournament
-    uint8_t rank = 0;
+    uint8_t rank = 0;                     // 1 = best; with 2 players a tie shares rank 1
+    uint16_t points = 0;                  // this tournament: win 2, draw 1
+    uint16_t missedTotal = 0;             // games lost by not answering, this tournament
+    bool withdrawn = false;               // went silent: out of the rest of this tournament
     uint8_t missedInRow = 0;              // games lost by not answering, in a row
     tttlink::Outbox out;   // our message to this node, until it is answered
     tttlink::Inbox in;     // this node's last message and our answer, to repeat on a retry
@@ -59,10 +75,15 @@ class Events {
 public:
     virtual ~Events() {}
     virtual void nodeJoined(int /*slot*/, const Node& /*n*/) {}
-    virtual void nodeRefused(const Mac& /*mac*/) {}   // a third node: both slots taken
+    virtual void nodeRefused(const Mac& /*mac*/) {}   // one more node than maxPlayers
     virtual void statusReceived(int /*slot*/, const Node& /*n*/) {}
     virtual void tournamentStarted(uint16_t /*id*/) {}
     virtual void tournamentSkipped(const char* /*why*/) {}
+    // Step 1h: a match between two nodes begins (stage 0 = prelims, 1 = playoffs; round counts from 1) and ends.
+    virtual void powerModeStarted(int /*players*/) {}   // a tournament with three or more players begins: Tournament of Power
+    virtual void matchStarted(int /*stage*/, int /*round*/, int /*slotA*/, int /*slotB*/, uint16_t /*games*/) {}
+    virtual void matchEnded(int /*slotA*/, int /*slotB*/, int /*winnerSlot*/) {}   // winner -1: prelim match, no winner needed
+    virtual void nodeWithdrawn(int /*slot*/) {}   // silent for maxMissedInRow games in a row, or its mode command failed
     virtual void gameStarted(const gwui::Match& /*m*/) {}
     virtual void moved(const gwui::Match& /*m*/, int /*previousLastMove*/) {}
     virtual void rejected(int /*slot*/, tttlink::AckCode /*code*/) {}   // a move reply that was refused
@@ -88,7 +109,16 @@ public:
     Phase phase() const { return phase_; }
     const gwui::Match& match() const { return match_; }
     const Node& node(int slot) const { return nodes_[slot]; }
-    int nodeCount() const { return nodes_[0].used + nodes_[1].used; }
+    int nodeCount() const {
+        int c = 0;
+        for (const Node& n : nodes_) c += n.used;
+        return c;
+    }
+    // The node in a seat of the current match (seat 0 or 1, as gwui::Match counts players).
+    int slotOfSeat(int seat) const { return seat_[seat]; }
+    bool inPlayoffs() const { return stage_ == Stage::Playoff; }
+    // True during and after a tournament with three or more players ("Tournament of Power").
+    bool powerMode() const { return np_ > 2; }
     uint16_t tournamentId() const { return tournamentId_; }
     uint32_t tick() const { return tick_; }
     uint16_t gamesPlayed() const { return gamesThisTournament_; }
@@ -106,15 +136,28 @@ private:
     void finishGame();
     void endTournament(bool completed);
     void rankNodes();
-    bool bothIdle() const { return !nodes_[0].out.busy() && !nodes_[1].out.busy(); }
-    int moverSlot() const { return match_.playerOf(match_.toMove()); }
+    bool pairIdle() const { return !nodes_[seat_[0]].out.busy() && !nodes_[seat_[1]].out.busy(); }
+    bool allIdle() const;
+    int moverSlot() const { return seat_[match_.playerOf(match_.toMove())]; }
+    int seatOf(int slot) const { return seat_[0] == slot ? 0 : 1; }
+    // Step 1h: schedule and matches
+    int activeCount() const;
+    void beginNextMatch();
+    bool pickMatch(Pair& p, uint16_t& games);
+    void startPlayoffs();
+    void finishMatch(int winnerSlot);
+    void withdraw(int slot);
+    void setModes();
+    bool better(int i, int j) const;
+    void placeAll();
 
     // Names ending in _ are this class's private variables. Times ending in Ms
     // are millis() values; "next...Ms" is when something is due.
     tttlink::Radio& radio_;
     Events& events_;
     Settings settings_;
-    Node nodes_[2];
+    enum class Stage : uint8_t { Prelim, Playoff };
+    Node nodes_[kMaxPlayers];
     gwui::Match match_;
     Phase phase_ = Phase::Idle;
     uint32_t now_ = 0;
@@ -125,6 +168,23 @@ private:
     bool awaitingMove_ = false;    // a MoveRequest is out, waiting for its MoveReply
     bool requestPending_ = false;  // the next MoveRequest goes out at nextActionMs_
     bool stopRequested_ = false, completed_ = false;
+    // The tournament's cast and schedule. A "participant" is a node that was joined when the tournament
+    // began; part_[i] is its slot. Prelim rounds and the bracket speak in participant numbers.
+    int np_ = 0;
+    int part_[kMaxPlayers] = {};
+    int seat_[2] = {0, 1};                // slots of the two players in the current match
+    Stage stage_ = Stage::Prelim;
+    int roundIdx_ = 0, pairIdx_ = -1;
+    Round round_;
+    Pair cur_ = {0, 1};                   // the current match, in participant numbers (a = better seed in playoffs)
+    uint16_t matchGames_ = 0, matchTarget_ = 0;
+    uint16_t matchPts_[2] = {0, 0};
+    uint16_t h2h_[kMaxPlayers][kMaxPlayers] = {};   // points participant i took from j in the prelims
+    Bracket bracket_;
+    int seedPart_[kMaxPlayers] = {};      // playoff seed -> participant
+    int partSeed_[kMaxPlayers] = {};      // participant -> playoff seed (-1: not in the bracket)
+    bool inPlay_[kMaxPlayers] = {};       // node is in play mode
+    bool posted_[kMaxPlayers] = {};       // a mode command went to this node in the last setModes()
 };
 
 }  // namespace tttgw

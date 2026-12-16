@@ -73,7 +73,7 @@ pio test -e native                  # all PC tests (VS Code: the flask "Test" bu
 pio test -e native -f test_link     # one test folder only
 pio test -e native -v               # also show the tests' printed output
 ```
-Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`, `test_gateway_link`, `test_node`, `test_gateway_sound`.
+Test folders: `test_engine`, `test_tictactoe`, `test_reference_match`, `test_link`, `test_gateway`, `test_gateway_link`, `test_gateway_tourney`, `test_schedule`, `test_node`, `test_gateway_sound`.
 
 `native` is the default environment. A plain `pio run` (the VS Code Build button) only builds the placeholder in `src/native/`; it does not run the tests.
 
