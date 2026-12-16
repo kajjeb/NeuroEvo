@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "Nicknames.h"
+
 namespace tttgw {
 
 using namespace tttlink;
@@ -57,8 +59,7 @@ void Gateway::onReceive(const Mac& from, const uint8_t* buf, size_t len, uint32_
             n.mac = from;
             n.lastSeenMs = nowMs;
             radio_.addPeer(from);
-            memcpy(n.name, s.name, sizeof s.name);
-            n.name[sizeof s.name] = 0;
+            setName(n, s);
             events_.nodeJoined(slot, n);
         }
         onStatus(slot, s);
@@ -67,11 +68,22 @@ void Gateway::onReceive(const Mac& from, const uint8_t* buf, size_t len, uint32_
     }
 }
 
+// A known board shows under its nickname; any other board under the name it sends.
+void Gateway::setName(Node& n, const StatusReport& s) {
+    const char* nick = nicknameFor(n.mac);
+    if (nick) {
+        strncpy(n.name, nick, sizeof n.name - 1);
+        n.name[sizeof n.name - 1] = 0;
+    } else {
+        memcpy(n.name, s.name, sizeof s.name);
+        n.name[sizeof s.name] = 0;
+    }
+}
+
 void Gateway::onStatus(int slot, const StatusReport& s) {
     Node& n = nodes_[slot];
     n.last = s;
-    memcpy(n.name, s.name, sizeof s.name);
-    n.name[sizeof s.name] = 0;
+    setName(n, s);
     if (phase_ == Phase::Idle && slot < 2) match_.setName(slot, n.name);   // so the screen shows the names before a game
     sendAck(slot, s.h.seq, Type::StatusReport, AckCode::Ok, 0, 0);
     events_.statusReceived(slot, n);

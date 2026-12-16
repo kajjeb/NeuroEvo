@@ -33,7 +33,7 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 
 ### Board nicknames
 
-Each board can have a short nickname close to its label, made by reading the digits as look-alike letters (3=E, 4=A, 1=I or L, 6=G, 7=T, 0=O, 8=B, 2=Z), in the style of Star Wars names (Finn from "FN-2187"). The label stays the real id in commands, logs and sticker; the nickname is only for talking about the board. **These names were chosen by kajjeb on 2026-12-16.** A nickname is separate from the player name set with `name` on a node (see `doc/player-node.md`).
+Each board can have a short nickname close to its label, made by reading the digits as look-alike letters (3=E, 4=A, 1=I or L, 6=G, 7=T, 0=O, 8=B, 2=Z), in the style of Star Wars names (Finn from "FN-2187"). The label stays the real id in commands, logs and sticker; the nickname is only for talking about the board. **These names were chosen by kajjeb on 2026-12-16.** Since gateway 1.8.2 the gateway shows a known board under its nickname as the player name (screen, journal, stadium site), whatever name the node sends; the table is `lib/TttGateway/src/Nicknames.h` (matched on the last two MAC bytes = the label). A board not in the table keeps the name set with `name` on the node (see `doc/player-node.md`). Add a row to both when a new node arrives.
 
 | Label | Nickname | Letters | Note |
 | --- | --- | --- | --- |

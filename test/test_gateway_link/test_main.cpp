@@ -227,6 +227,21 @@ static void test_nodes_find_the_gateway_by_broadcast() {
     TEST_ASSERT_EQUAL_STRING(w.gw->node(0).name, w.gw->match().name(0));
 }
 
+// A board in the nickname table shows under its nickname, whatever name the
+// node sends; a board not in the table keeps the name it sends.
+static void test_known_boards_show_their_nickname() {
+    World w(manual(4));
+    w.radioA.self = Mac{{0x8c, 0x45, 0x98, 0x0c, 0x1b, 0x88}};   // label 1B88 = Ibby
+    w.run(50);
+    TEST_ASSERT_EQUAL(2, w.gw->nodeCount());
+    for (int i = 0; i < 2; i++) {
+        const char* n = w.gw->node(i).name;
+        if (w.gw->node(i).mac == w.radioA.self) TEST_ASSERT_EQUAL_STRING("Ibby", n);
+        else TEST_ASSERT_EQUAL_STRING("Goku", n);
+    }
+    TEST_ASSERT_EQUAL_STRING(w.gw->node(0).name, w.gw->match().name(0));
+}
+
 static void test_a_third_node_is_refused() {
     Settings two = manual(4);
     two.maxPlayers = 2;   // the default accepts up to five (step 1h)
@@ -533,5 +548,6 @@ int main() {
     RUN_TEST(test_a_node_leaves_play_mode_when_the_gateway_goes_silent_and_rejoins);
     RUN_TEST(test_status_reports_come_on_a_timer_while_training);
     RUN_TEST(test_a_node_sees_every_opponent_move);
+    RUN_TEST(test_known_boards_show_their_nickname);
     return UNITY_END();
 }
