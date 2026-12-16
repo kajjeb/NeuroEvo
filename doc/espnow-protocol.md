@@ -150,6 +150,8 @@ kajjeb's answers to the open questions, 2026-12-05:
 
 ## Planned: post-tournament report (steps f and g)
 
+**Update 2026-12-16:** the first journal version (gateway 1.7.9) needs no new message: the gateway writes the winner's interview from the games it refereed. The node report below is only needed for things the gateway cannot see (favourite move from the node's own log, node firmware, `vary`); protocol stays at version 1 until then.
+
 After a tournament, each node sends the gateway a report built from its own log. The gateway uses the winner's report to write a BobNet journal entry, a blog post from the victor with some emotional bravado, and uploads it with the hourly results.
 
 This needs a sixth message type, so the protocol version goes to 2 when it is added. A log may not fit in one 250-byte packet, so it likely goes in numbered parts (part n of m), each acknowledged like a StatusReport. The contents are to be designed with steps f and g.

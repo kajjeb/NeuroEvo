@@ -29,4 +29,4 @@ Serial lines starting `[upload]`: `WiFi up on channel N`, `PUT data/...: HTTP 20
 
 ## Not in this step
 - Node `fw` and `vary` are written as `null` (the status message does not carry them).
-- `reports` is empty and `story` is a fixed sentence; moods and interview sentences are a later job.
+- `story` is a fixed sentence. `reports` (gateway 1.7.9, step 1f) holds each player's tournament-win streak and the winner's interview; `mood` stays `null` until job C (moods) gives a real score.
