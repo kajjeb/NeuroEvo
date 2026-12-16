@@ -121,6 +121,9 @@ public:
     bool hasSummary() const { return summary_.hasSummary != 0; }
     const ModeCommand& summary() const { return summary_; }
     AckCode lastVerdict() const { return verdict_; }
+    // True once the gateway has ordered a full wipe (and the node has acknowledged it). The firmware
+    // then forgets everything and restarts; this class changes nothing by itself.
+    bool wipeRequested() const { return wipeRequested_; }
 
 private:
     void postStatus() {
@@ -194,6 +197,12 @@ private:
     }
 
     void onModeCommand(const ModeCommand& m) {
+        if (m.mode == kModeWipe) {   // acknowledged, then the firmware does the wiping (it sees wipeRequested())
+            lastHeardMs_ = now_;
+            wipeRequested_ = true;
+            sendAck(m.h.seq, Type::ModeCommand, AckCode::Ok);
+            return;
+        }
         Mode before = mode_;
         mode_ = Mode(m.mode);
         lastHeardMs_ = now_;   // the play timeout counts from the last word of the gateway
@@ -216,7 +225,7 @@ private:
     uint16_t ackSeq_;
     uint32_t now_ = 0, nextStatusMs_ = 0, searchRounds_ = 0, lastHeardMs_ = 0, playTimeouts_ = 0;
     uint8_t failuresInRow_ = 0;
-    bool connected_ = false, failSeen_ = true;
+    bool connected_ = false, failSeen_ = true, wipeRequested_ = false;
     Mode mode_ = Mode::Train;
     uint16_t moves_ = 0, games_ = 0, wins_ = 0, draws_ = 0, losses_ = 0;
     ModeCommand summary_ = {};

@@ -83,6 +83,7 @@ public:
     virtual void powerModeStarted(int /*players*/) {}   // a tournament with three or more players begins: Tournament of Power
     virtual void matchStarted(int /*stage*/, int /*round*/, int /*slotA*/, int /*slotB*/, uint16_t /*games*/) {}
     virtual void matchEnded(int /*slotA*/, int /*slotB*/, int /*winnerSlot*/) {}   // winner -1: prelim match, no winner needed
+    virtual void wipeAnswered(int /*slot*/, bool /*acked*/) {}   // a wipe order got its Ack, or ran out of tries
     virtual void nodeWithdrawn(int /*slot*/) {}   // silent for maxMissedInRow games in a row, or its mode command failed
     virtual void gameStarted(const gwui::Match& /*m*/) {}
     virtual void moved(const gwui::Match& /*m*/, int /*previousLastMove*/) {}
@@ -104,6 +105,11 @@ public:
     bool startTournament(uint32_t nowMs);
     // Stops after the current game, as if the time limit had passed.
     void stopTournament() { stopRequested_ = true; }
+
+    // Orders every joined node to wipe itself (champion, rival model, name, settings) and restart from
+    // scratch. Only while idle (no tournament). Returns how many nodes were sent the order, or -1 if a
+    // tournament is on. Each node's answer arrives through Events::wipeAnswered.
+    int wipeNodes(uint32_t nowMs);
 
     Settings& settings() { return settings_; }
     Phase phase() const { return phase_; }
@@ -185,6 +191,7 @@ private:
     int seedPart_[kMaxPlayers] = {};      // playoff seed -> participant
     int partSeed_[kMaxPlayers] = {};      // participant -> playoff seed (-1: not in the bracket)
     bool inPlay_[kMaxPlayers] = {};       // node is in play mode
+    bool wipePosted_[kMaxPlayers] = {};   // a wipe order is out to this node
     bool posted_[kMaxPlayers] = {};       // a mode command went to this node in the last setModes()
 };
 

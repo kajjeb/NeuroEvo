@@ -75,6 +75,7 @@ Sent at boot, after every mode change, and on a timer while training **(confirme
 | games, wins, draws, losses | u16 each | this node's tournament result |
 | rank | u8 | 1 = best win percentage |
 
+- Wipe (mode 2, gateway 1.8.3 / node 1.5.5): the node acknowledges, then forgets its champion, rival model, name, channel and settings and restarts as a new node. `tournamentId` must carry the key `0x5749` ("WI") and `hasSummary` must be 0, otherwise the packet is invalid and ignored, so noise or a stray packet cannot wipe a node. It is a command, not a mode: a node never reports mode 2. The gateway sends it only while idle (never during a tournament), numbered and retried like any command; a node that does not answer in 5 tries is reported as not wiped. Triggered by the gateway's serial `W` twice within 10 s, or holding its BOOT button for 5 s.
 - Play: the node finishes the current generation, keeps its champion, and waits for MoveRequests. It does not train in play mode. If nothing at all arrives from the gateway for 2 minutes (`kPlayTimeoutMs`, node 1.5.3), the node goes back to training and searches for the gateway again, because a node in play mode sends nothing and would never notice a dead gateway.
 - Train: the node goes back to evolving. When sent at the end of a tournament it carries the node's result (summary fields) unless the gateway setting turns that off; see below.
 

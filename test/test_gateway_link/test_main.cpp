@@ -80,11 +80,12 @@ static int heuristicPick(const int8_t* board, int8_t you, void* ctx) {
 // Checks every move the gateway accepts is legal and counts what happened.
 struct Recorder : tttgw::Events {
     int joined = 0, refused = 0, started = 0, ended = 0, games = 0, forfeits = 0, refusedMoves = 0, skipped = 0;
-    int moves = 0, illegalAccepted = 0;
+    int moves = 0, illegalAccepted = 0, wipeAcked = 0, wipeLost = 0;
     bool lastCompleted = false;
     int8_t board[9] = {};
     void nodeJoined(int, const tttgw::Node&) override { joined++; }
     void nodeRefused(const Mac&) override { refused++; }
+    void wipeAnswered(int, bool acked) override { acked ? wipeAcked++ : wipeLost++; }
     void tournamentStarted(uint16_t) override { started++; }
     void tournamentSkipped(const char*) override { skipped++; }
     void gameStarted(const gwui::Match&) override { memset(board, 0, 9); }
@@ -225,6 +226,54 @@ static void test_nodes_find_the_gateway_by_broadcast() {
     const char* n0 = w.gw->node(0).name;
     TEST_ASSERT_TRUE(strcmp(n0, "Vegeta") == 0 || strcmp(n0, "Goku") == 0);
     TEST_ASSERT_EQUAL_STRING(w.gw->node(0).name, w.gw->match().name(0));
+}
+
+// The gateway's full-wipe order reaches every node, each acknowledges it, and a node that was
+// never told does not ask for a wipe. Over a lossy link the retries still get it through.
+static void test_wipe_order_reaches_every_node() {
+    World w(manual(4));
+    w.run(50);
+    TEST_ASSERT_FALSE(w.a->wipeRequested());
+    TEST_ASSERT_EQUAL(2, w.gw->wipeNodes(w.now));
+    w.run(500);
+    TEST_ASSERT_TRUE(w.a->wipeRequested());
+    TEST_ASSERT_TRUE(w.b->wipeRequested());
+    TEST_ASSERT_EQUAL(2, w.rec.wipeAcked);
+    TEST_ASSERT_EQUAL(0, w.rec.wipeLost);
+    TEST_ASSERT_TRUE(w.a->mode() == Mode::Train);   // wiping is not a mode change
+}
+
+static void test_wipe_order_survives_packet_loss() {
+    World w(manual(4));
+    w.run(50);
+    w.air.dropEvery = 3;
+    TEST_ASSERT_EQUAL(2, w.gw->wipeNodes(w.now));
+    w.run(1500);
+    TEST_ASSERT_TRUE(w.a->wipeRequested());
+    TEST_ASSERT_TRUE(w.b->wipeRequested());
+    TEST_ASSERT_EQUAL(2, w.rec.wipeAcked);
+}
+
+static void test_wipe_is_refused_during_a_tournament() {
+    World w(manual(50));
+    w.run(50);
+    TEST_ASSERT_TRUE(w.gw->startTournament(w.now));
+    w.run(300);
+    TEST_ASSERT_EQUAL(-1, w.gw->wipeNodes(w.now));
+    TEST_ASSERT_FALSE(w.a->wipeRequested());
+    TEST_ASSERT_FALSE(w.b->wipeRequested());
+}
+
+static void test_a_silent_node_reports_the_wipe_as_lost() {
+    World w(manual(4));
+    w.run(50);
+    w.radioB.deaf = true;
+    TEST_ASSERT_EQUAL(2, w.gw->wipeNodes(w.now));
+    w.run(1000);
+    TEST_ASSERT_EQUAL(1, w.rec.wipeAcked);
+    TEST_ASSERT_EQUAL(1, w.rec.wipeLost);
+    TEST_ASSERT_TRUE(w.a->wipeRequested() != w.b->wipeRequested());
+    TEST_ASSERT_TRUE(w.gw->startTournament(w.now));   // no stuck state: the gateway is free again
 }
 
 // A board in the nickname table shows under its nickname, whatever name the
@@ -549,5 +598,9 @@ int main() {
     RUN_TEST(test_status_reports_come_on_a_timer_while_training);
     RUN_TEST(test_a_node_sees_every_opponent_move);
     RUN_TEST(test_known_boards_show_their_nickname);
+    RUN_TEST(test_wipe_order_reaches_every_node);
+    RUN_TEST(test_wipe_order_survives_packet_loss);
+    RUN_TEST(test_wipe_is_refused_during_a_tournament);
+    RUN_TEST(test_a_silent_node_reports_the_wipe_as_lost);
     return UNITY_END();
 }

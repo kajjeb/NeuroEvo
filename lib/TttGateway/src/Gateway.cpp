@@ -188,6 +188,24 @@ void Gateway::withdraw(int slot) {
     events_.nodeWithdrawn(slot);
 }
 
+int Gateway::wipeNodes(uint32_t nowMs) {
+    now_ = nowMs;
+    if (phase_ != Phase::Idle) return -1;
+    int sent = 0;
+    for (int i = 0; i < kMaxPlayers; i++) {
+        if (!nodes_[i].used || nodes_[i].out.busy()) continue;
+        ModeCommand m = {};
+        m.mode = kModeWipe;
+        m.tournamentId = kWipeKey;
+        m.tick = tick_;
+        post(i, m);
+        wipePosted_[i] = true;
+        inPlay_[i] = false;
+        sent++;
+    }
+    return sent;
+}
+
 // Sends the mode commands a new match needs: the two players play, everyone else trains.
 // Only nodes whose mode changes get a packet.
 void Gateway::setModes() {
@@ -313,6 +331,8 @@ void Gateway::finishMatch(int winnerSlot) {
 bool Gateway::startTournament(uint32_t nowMs) {
     now_ = nowMs;
     if (phase_ != Phase::Idle || nodeCount() < 2) return false;
+    for (bool w : wipePosted_)
+        if (w) return false;   // a wipe order is still being answered: its packet must not be replaced
     nextTickMs_ = nowMs + settings_.tickMs;
     tournamentId_++;
     gamesThisTournament_ = 0;
@@ -436,6 +456,11 @@ void Gateway::poll(uint32_t nowMs) {
     now_ = nowMs;
     for (Node& n : nodes_)
         if (n.used && n.out.due(nowMs)) radio_.send(n.mac, n.out.buf(), n.out.len());
+    for (int i = 0; i < kMaxPlayers; i++) {   // a wipe order is done when it is answered or out of tries
+        if (!wipePosted_[i] || nodes_[i].out.busy()) continue;
+        wipePosted_[i] = false;
+        events_.wipeAnswered(i, !nodes_[i].out.failed());
+    }
 
     switch (phase_) {
         case Phase::Idle:

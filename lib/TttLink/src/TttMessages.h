@@ -18,11 +18,18 @@ enum class Type : uint8_t {
     MoveRequest = 1,   // gateway -> node: board; reply with a move if the game is on
     MoveReply = 2,     // node -> gateway: chosen cell
     StatusReport = 3,  // node -> gateway: training progress
-    ModeCommand = 4,   // gateway -> node: train or play, plus tournament summary
+    ModeCommand = 4,   // gateway -> node: train or play (or wipe), plus tournament summary
     Ack = 5,           // acknowledgement, either way: confirms a message by its sequence number
 };
 
 enum class Mode : uint8_t { Train = 0, Play = 1 };
+
+// Full wipe (gateway -> node, a ModeCommand with mode 2): the node forgets its champion, rival model,
+// name and settings and restarts from scratch. Not a Mode: a node never "is" in wipe mode, so it stays
+// out of the enum (StatusReport.mode only ever says train or play). The tournamentId field must carry
+// kWipeKey ("WI" in ASCII), so a garbled or stray packet cannot wipe a node by accident.
+constexpr uint8_t kModeWipe = 2;
+constexpr uint16_t kWipeKey = 0x5749;
 
 // Same values as ttt::Status, so the gateway can copy ttt::status() straight in.
 enum class Game : uint8_t { Playing = 0, XWins = 1, OWins = 2, Draw = 3 };
@@ -158,7 +165,10 @@ inline bool valid(const MoveRequest& m) {
 }
 inline bool valid(const MoveReply& m) { return m.ply < 9 && m.cell < 9; }
 inline bool valid(const StatusReport& m) { return m.mode <= 1 && m.defence <= 10000 && m.randomScore <= 1000; }
-inline bool valid(const ModeCommand& m) { return m.mode <= 1 && m.hasSummary <= 1; }
+inline bool valid(const ModeCommand& m) {
+    if (m.mode == kModeWipe) return m.tournamentId == kWipeKey && m.hasSummary == 0;   // wipe needs its key
+    return m.mode <= 1 && m.hasSummary <= 1;
+}
 inline bool valid(const Ack& m) {
     return m.ackType >= 1 && m.ackType <= 5 && m.code <= 3 && m.game <= 3 && m.nextTurn >= -1 && m.nextTurn <= 1;
 }
