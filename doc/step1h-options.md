@@ -177,7 +177,14 @@ Idea from kajjeb (2026-12-16). Not built now: the default stays the sequential s
 
 - `lib/TttGateway/src/Schedule.h`: the prelim rounds (the picture's table for 5 players, the circle method for 3, 4 and 6) and the playoff bracket for 3 to 8 players, tested in `test/test_schedule`.
 - `lib/TttGateway/src/Gateway.cpp`: up to 5 nodes (`Settings::maxPlayers`, **default 5**; with two nodes the old setup stays, with three or more the gateway enters "Tournament of Power" mode by itself and the serial log says so), matches and rounds, points (win 2, draw 1), tie-breaks, withdrawal, playoffs, places, off-court nodes keep training. Tested over a simulated link with 3 to 6 nodes in `test/test_gateway_tourney` (the two-node tests are unchanged and still pass).
-- Site file (gateway 1.8.1): `PowerReport.h` writes it (see "The site file" below). Not built: (`lib/TournamentReport`) are still two-player, the screen shows one match; and `parallelMatches` is not written. They are the next PR. This code has only run on the PC; no board has seen it.
+- Site file (gateway 1.8.1): `PowerReport.h` writes it (see "The site file" below).
+- Stadium page (stadium PRs 17 and 18): the replay shows the two players of each game with names and the match score, and the bracket is drawn as a vertical pyramid with the preliminary grid under it.
+- On the boards (2026-12-16): gateway BAD4 flashed with 1.8.1 and nodes 1B88 and 1024 with 1.5.4. With two nodes the old setup ran as before (1000 games, upload HTTP 201, no send errors). The Tournament of Power itself has only run on the PC.
+
+### Still open
+- The gateway screen for 5 players (it shows one match) and the serial summary.
+- `parallelMatches` (the two-matches-at-once traffic test) is not written.
+- A real test with 3, then 5 boards; names for the three new nodes; the label of the fifth board.
 
 ## The site file for a Tournament of Power (gateway 1.8.1)
 
