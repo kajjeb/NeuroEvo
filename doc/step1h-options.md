@@ -1,8 +1,59 @@
 # Step 1h options: more player nodes and a pyramid tournament
 
-Status: options for kajjeb to pick from. No code yet. Written 2026-12-16.
+Status: options, with kajjeb's first decisions (2026-12-16) in the next section. No code yet.
 
 Goal: put up to 5 ESP32-S3 SuperMini boards on the gateway as physical players (today: 1B88 and 1024 on gateway BAD4). Project 2 will use 5 SuperMini nodes too, so this is also the radio and scaling test for it. Terms are in [glossary.md](glossary.md) under "Step 1h".
+
+## Decided by kajjeb (2026-12-16)
+
+- **Prelims: round robin in 5 rounds.** Five players is odd, so one rests ("bye") every round. Each round has 2 matches between the 4 players who are on court. Every pair meets exactly once, so 5 rounds is 10 matches. A match is `gamesPerMatch` games, **default 100, a setting in the code** (`Settings`, next to `games`), so a round is 200 games and the prelims 1000 games.
+- **Schedule** (the circle method; it matches gamegridtech.com's 5-team table, "Team 1..5" = the players by seed or join order). Each player rests once, and plays every other player once:
+
+| Round | Match 1 | Match 2 | Rests (bye) |
+|---|---|---|---|
+| 1 | 3 v 4 | 2 v 5 | 1 |
+| 2 | 1 v 5 | 2 v 3 | 4 |
+| 3 | 1 v 4 | 3 v 5 | 2 |
+| 4 | 1 v 3 | 2 v 4 | 5 |
+| 5 | 1 v 2 | 4 v 5 | 3 |
+
+  The gateway plays the two matches of a round one after the other (it refs one game at a time). The resting player stays in training. For 3 or 4 players the same circle method works (a dummy player makes the count even), so the code is not tied to 5.
+- **Points: win 2, draw 1, loss 0**, per game. Every player plays the same number of games in the prelims, so total points rank them. Tie-break: points in the games between the tied players (head-to-head), then more wins, then fewer games lost by silence, then the younger network, then a repeatable coin flip. A withdrawn player (see below) is ranked on points per game played.
+- **Dropouts: withdraw and carry on** (as recommended).
+- **Rival model:** explained below, still to decide.
+- **The fifth board:** connected at home later. Until then everything is tested on the PC with fake nodes.
+
+### The pyramid layer (proposal, to look at)
+
+After the prelims, the final ranking puts the players into the pyramid, best on top:
+
+```
+            [ 1st ]                 row 1 (the top)
+         [ 2nd ]  [ 3rd ]           row 2
+       [ 4th ]  [ 5th ]             row 3
+```
+
+The pyramid is played as challenges, each a match of `gamesPerMatch` games, bottom row first. The player above is the **defender**, the one below the **challenger**.
+
+1. **Challenges from row 3:** 4th challenges 2nd and 5th challenges 3rd (two matches, like a prelim round). A challenger who wins takes the defender's place and the defender drops one row.
+2. **Row 2 decides who may challenge the top:** the two players now in row 2 play each other. The winner is the **top challenger**.
+3. **The final:** the top challenger plays 1st. Winner holds the top of the pyramid.
+
+A drawn match (equal points) goes to the defender, who keeps the place. So the top seed has to be beaten, and a bad prelim costs a place but not the whole tournament. That is 4 matches, 400 games, so one tournament is about 1400 games, about 5 minutes at today's pace (about 12 minutes with a 500 ms gap between games, inside the 15-minute limit).
+
+**Between tournaments (open):** either the pyramid starts again from the prelims every hour (simple, every tournament stands alone), or the pyramid places carry over and the prelims only decide the challengers. I recommend starting fresh each time first; carrying over is a later change that needs the ladder saved in NVS.
+
+On the site the pyramid is a drawing of the three rows with names, plus the match results. Added `kind: "pyramid"` and a list of matches (see section 4).
+
+### Rival model, explained
+Since step 1e each node watches the opponent's moves and keeps a small table: "in this board position, this opponent played cell X, this many times" (96 positions). In phase 2 it trains against that table as well, so it learns the opponent's habits. It forgets slowly: once a position has more than 12 counts they fade, so the table follows recent games.
+
+With two nodes there is only ever one opponent, so the table is that opponent's habits. With five nodes there are four opponents. Choices:
+- **a) Leave it as one table (recommended first).** It then mixes habits: where Goku opens in a corner and Vegeta in the centre, the table holds both, so it is blurrier. Because of the fade, in a 100-game match it mostly follows the opponent of the last few matches. No code change, no extra memory. We see whether the loss rate still falls.
+- **b) One table per opponent.** Sharper, but four tables (about 4 times the memory for this part), and the node must be told who the opponent is. Today the node cannot know that: a MoveRequest has no opponent field, only the sender's MAC. That would mean a protocol change (version 2).
+- **c) Switch it off in prelims,** train only on the perfect-play and random parts. Safe, but throws away the step 1e gain.
+
+My suggestion: run a) first, compare the loss rate against the 22 % we measured with two nodes, and only do b) if the rate gets worse.
 
 ## What is true today (read from the code, 2026-12-16)
 
@@ -29,7 +80,7 @@ Budget: the gateway plays one game at a time, so a bracket only changes which pa
 Notes common to all:
 - **Match length:** with `vary` 20 the games are not identical, but 100 games still carries about +-5 points of noise on a win rate. That is fine for a league, too noisy for a knockout, so knockout matches get 250 games.
 - **Who plays X:** alternate within a match (as today).
-- **Points, ranking and tie-breaks (all options):** win 1, draw 0.5 (not 3-1-0: the draws are about 40 % and would drown the signal), loss 0. Rank by points per game (so a node that played fewer games is not punished). Ties: head-to-head points between the tied players, then more wins, then fewer lost-by-silence games, then lower generation count (the younger network wins, as the underdog), then a coin flip by tournament number so it is repeatable. A tie for first is still reported as `winner: null`, as today.
+- **Points, ranking and tie-breaks (all options):** superseded: kajjeb chose win 2, draw 1, loss 0 (see "Decided"). Rank by points per game (so a node that played fewer games is not punished). Ties: head-to-head points between the tied players, then more wins, then fewer lost-by-silence games, then lower generation count (the younger network wins, as the underdog), then a coin flip by tournament number so it is repeatable. A tie for first is still reported as `winner: null`, as today.
 - **Match tie in a knockout or ladder challenge:** play extra blocks of 20 games until one side leads, at most 3 blocks, then the higher-ranked player keeps the place.
 - **Byes:** with 5 players one sits out each knockout round 1; in a round robin nobody does. The bye goes to the previous tournament's best player.
 - **Nodes off court keep training.** Only the two nodes in a match get ModeCommand(play). The others stay in training, which is more learning time per hour than today. Cost: more ModeCommands (two per node per match, about 40 small packets in a round robin, nothing next to the games themselves).
@@ -93,9 +144,7 @@ Order of work:
 4. **Stadium:** format additions and the standings table first; the multi-fighter replay after.
 5. **Ladder** (C) after A is stable.
 
-## Questions for kajjeb
-1. Option A then C as recommended, or something else?
-2. Points: win 1, draw 0.5, rank by points per game: OK?
-3. Dropouts: withdraw and carry on (recommended) or count forfeits as losses?
-4. Rival model: leave as one blended model for now (recommended)?
-5. Names for the three new nodes, and the fifth board's label when you have it.
+## Still open
+1. The pyramid rules above: OK, and fresh each hour or carried over?
+2. Rival model: a) one blended table, b) one per opponent, or c) off in prelims?
+3. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
