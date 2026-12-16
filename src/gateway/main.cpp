@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.8.2"
+#define FW_VERSION "1.8.3"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -139,6 +139,11 @@ public:
         Serial.printf("[power] match over: %s %u pts, %s %u pts (totals so far)", a.name, a.points, b.name, b.points);
         if (winnerSlot >= 0) Serial.printf(" -> %s goes through", gw->node(winnerSlot).name);
         Serial.println();
+    }
+    void wipeAnswered(int slot, bool acked) override {
+        const tttgw::Node& n = gw->node(slot);
+        if (acked) Serial.printf("[wipe] %s confirmed: it wipes itself and restarts, then joins again from scratch\n", n.name);
+        else Serial.printf("[wipe] %s did not answer (5 tries): not wiped; try W W again\n", n.name);
     }
     void nodeWithdrawn(int slot) override {
         powerRec.setWithdrawn(slot);
@@ -434,6 +439,7 @@ static void printHelp() {
     Serial.println("commands: t start a tournament now   x stop after this game   l add a stand-in player");
     Serial.println("          f fuller/minimal messages  s status   h help");
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
+    Serial.println("          W wipe all nodes (twice within 10 s; also: hold BOOT for 5 s): champion, rival, name, settings");
     Serial.println("          p pacing on/off (one radio send at a time; on at boot)");
     Serial.println("          u upload the last report now   :net shows the site upload settings (lines starting with a colon)");
 }
@@ -464,9 +470,31 @@ static void addStandIn() {
     Serial.printf("[stand-in] added %s; it joins like a node\n", radio.standIns() == 1 ? "Heuristic" : "Random");
 }
 
+// Full wipe of every node. Two steps against accidents: the first W (or button press) only arms it
+// and says what will happen; the second W within 10 s sends it. The button needs a 5 s hold instead.
+static void sendWipe() {
+    int n = gw->wipeNodes(millis());
+    if (n < 0) Serial.println("[wipe] refused: a tournament is on (wait for it to end, or x to stop it)");
+    else if (n == 0) Serial.println("[wipe] no node to wipe (none joined, or an order is still in flight)");
+    else Serial.printf("[wipe] order sent to %d node(s): champion, rival model, name and settings are erased, then they restart\n", n);
+}
+
+static void wipeKey() {
+    static uint32_t armedMs = 0;
+    if (armedMs && millis() - armedMs < 10000) {
+        armedMs = 0;
+        sendWipe();
+    } else {
+        armedMs = millis();
+        Serial.printf("[wipe] this erases EVERYTHING the %d joined node(s) have learned. Press W again within 10 s to confirm\n",
+                      gw->nodeCount());
+    }
+}
+
 static void handleCommand(char c) {
     tttgw::Settings& s = gw->settings();
     switch (c) {
+        case 'W': wipeKey(); break;
         case 't':
             if (!gw->startTournament(millis())) Serial.println("[gateway] cannot start: need two players and no tournament on");
             break;
@@ -584,6 +612,7 @@ static void watchRadio(uint32_t now) {
 // ---------------------------------------------------------------------------
 
 void setup() {
+    if (GW_WIPE_BUTTON_PIN >= 0) pinMode(GW_WIPE_BUTTON_PIN, INPUT_PULLUP);
     Serial.begin(115200);
     uint32_t t0 = millis();
     while (!Serial && millis() - t0 < 1500) delay(10);   // give the USB serial a moment to open
@@ -643,6 +672,20 @@ void loop() {
         else {
             Serial.println("[upload] not set up: send :wifi <name> <password> and :token <token>, then u");
             pending.nextTryMs = millis() + kRetryMs;
+        }
+    }
+    if (GW_WIPE_BUTTON_PIN >= 0) {
+        static tttlink::HoldButton wipeButton(GW_WIPE_HOLD_MS, 1000);
+        switch (wipeButton.update(digitalRead(GW_WIPE_BUTTON_PIN) == LOW, now)) {
+            case tttlink::HoldButton::Event::Pressed:
+                Serial.printf("[wipe] button down: hold for %u s to wipe ALL nodes, let go to cancel\n", GW_WIPE_HOLD_MS / 1000);
+                break;
+            case tttlink::HoldButton::Event::Warning:
+                Serial.printf("[wipe] still holding... %lu of %u s\n", (unsigned long)(wipeButton.heldMs(now) / 1000), GW_WIPE_HOLD_MS / 1000);
+                break;
+            case tttlink::HoldButton::Event::Fired: sendWipe(); break;
+            case tttlink::HoldButton::Event::Released: Serial.println("[wipe] button released early: nothing wiped"); break;
+            default: break;
         }
     }
     switch (screen::pollTap(now)) {

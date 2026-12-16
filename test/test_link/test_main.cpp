@@ -454,6 +454,69 @@ void test_pacer_drops_when_full_and_wraps_around() {
     TEST_ASSERT_EQUAL_INT(tttlink::SendPacer::kCapacity, p.waiting());
 }
 
+// A wipe order needs its key: without it the packet is not valid, so noise cannot wipe a node.
+static void test_a_wipe_order_needs_its_key() {
+    ModeCommand m = {};
+    m.mode = kModeWipe;
+    m.tournamentId = kWipeKey;
+    uint8_t buf[kMaxMessage];
+    size_t n = encode(m, 5, buf, sizeof buf);
+    TEST_ASSERT_TRUE(n > 0);
+    ModeCommand got;
+    TEST_ASSERT_TRUE(decode(buf, n, got));
+    TEST_ASSERT_EQUAL(kModeWipe, got.mode);
+    m.tournamentId = 12;   // a tournament number, not the key
+    n = encode(m, 6, buf, sizeof buf);
+    TEST_ASSERT_FALSE(n > 0 && decode(buf, n, got));
+    m.mode = 3;            // no such mode
+    m.tournamentId = kWipeKey;
+    n = encode(m, 7, buf, sizeof buf);
+    TEST_ASSERT_FALSE(n > 0 && decode(buf, n, got));
+}
+
+// ---- HoldButton (long press) ----
+using Ev = HoldButton::Event;
+
+static void test_hold_fires_once_after_the_full_time() {
+    HoldButton b(3000, 1000);
+    TEST_ASSERT_EQUAL(Ev::None, b.update(false, 0));
+    TEST_ASSERT_EQUAL(Ev::Pressed, b.update(true, 100));
+    TEST_ASSERT_EQUAL(Ev::None, b.update(true, 600));
+    TEST_ASSERT_EQUAL(Ev::Warning, b.update(true, 1100));
+    TEST_ASSERT_EQUAL(Ev::Warning, b.update(true, 2100));
+    TEST_ASSERT_EQUAL(Ev::None, b.update(true, 2900));
+    TEST_ASSERT_EQUAL(Ev::Fired, b.update(true, 3100));
+    TEST_ASSERT_EQUAL(Ev::None, b.update(true, 9000));   // only once per press
+    TEST_ASSERT_EQUAL(Ev::None, b.update(false, 9100));  // letting go after firing is silent
+}
+
+static void test_a_short_press_is_cancelled() {
+    HoldButton b(3000, 1000);
+    b.update(false, 0);
+    b.update(true, 100);
+    TEST_ASSERT_EQUAL(Ev::None, b.update(false, 105));   // 5 ms gap: bounce
+    b.update(true, 110);
+    TEST_ASSERT_EQUAL(Ev::Released, b.update(false, 1500));
+    TEST_ASSERT_EQUAL(Ev::Pressed, b.update(true, 2000));   // the next press counts from zero
+    TEST_ASSERT_EQUAL(Ev::Warning, b.update(true, 3000));
+    TEST_ASSERT_EQUAL(Ev::Fired, b.update(true, 5000));
+}
+
+static void test_a_press_held_since_boot_does_not_count() {
+    HoldButton b(3000, 1000);   // BOOT held at power-up (download mode) or a pin stuck low
+    TEST_ASSERT_EQUAL(Ev::None, b.update(true, 0));
+    TEST_ASSERT_EQUAL(Ev::None, b.update(true, 5000));
+    TEST_ASSERT_EQUAL(Ev::None, b.update(false, 5100));
+    TEST_ASSERT_EQUAL(Ev::Pressed, b.update(true, 6000));
+}
+
+static void test_the_hold_clock_may_wrap() {
+    HoldButton b(3000, 1000);
+    b.update(false, 0xFFFFFF00u);
+    b.update(true, 0xFFFFFF10u);
+    TEST_ASSERT_EQUAL(Ev::Fired, b.update(true, 0xFFFFFF10u + 3500u));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_move_request_bytes_are_fixed);
@@ -476,5 +539,10 @@ int main(int, char**) {
     RUN_TEST(test_pacer_sends_anyway_after_the_deadline);
     RUN_TEST(test_pacer_keeps_a_refused_packet_at_the_front);
     RUN_TEST(test_pacer_drops_when_full_and_wraps_around);
+    RUN_TEST(test_a_wipe_order_needs_its_key);
+    RUN_TEST(test_hold_fires_once_after_the_full_time);
+    RUN_TEST(test_a_short_press_is_cancelled);
+    RUN_TEST(test_a_press_held_since_boot_does_not_count);
+    RUN_TEST(test_the_hold_clock_may_wrap);
     return UNITY_END();
 }

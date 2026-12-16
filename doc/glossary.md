@@ -252,6 +252,8 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | scored as played, `Context::vary`, `netPlayedMoves` | Step e. The fitness counts the network's moves the way a node really plays them: its tied best moves `100 - vary` percent of the time, its second-ranked moves `vary` percent. `vary` 0 gives exactly the old scores. Node default in phase 2 (`NodeTrainer::setScoreAsPlayed`). |
 | `learn on` / `learn off` | Serial switch: train against the rival model or not. Moves are recorded either way. Off on one node gives a fair comparison. |
 | `GameOverFn` | NodeLink's optional callback with the final board from the end-of-game notice, so the node also sees the move that ended the game. |
+| wipe, `kModeWipe`, `kWipeKey`, `wipeNodes` | The gateway's full-wipe order: a `ModeCommand` with mode 2 (`kModeWipe`) and `tournamentId` = `kWipeKey` (0x5749, "WI" in ASCII, a safety key). Nodes forget everything and restart. `Gateway::wipeNodes` sends it; `NodeLink::wipeRequested()` tells the firmware. Serial `W` twice, or hold BOOT 5 s. |
+| `HoldButton` (`lib/TttLink/src/HoldButton.h`) | Long-press detector, no hardware inside: the firmware passes in "button down?" and the time, it answers `Pressed`, `Warning` (each second), `Fired` (held long enough) or `Released` (let go early). A press already held at power-up is ignored until released. GPIO = general purpose input/output pin. |
 | `tick` (engine) | The engine's call between two fitness evaluations. The node uses it to answer the radio while a generation runs. Not the gateway's TICK. |
 
 ## Gateway sound (lib/GatewaySound, src/gateway/Sound.h)

@@ -22,10 +22,13 @@
 //   learn off    stop (or "learn on": start) training against the rival model, kept in flash;
 //                off on one node gives a fair comparison. Moves are recorded either way.
 //   cores 1|2    train on one or two cores (to compare speeds; two is the default)
-//   reset        twice within 5 s: forget the champion and start over
+//   reset        twice within 5 s: forget the champion and start over (keeps name and settings)
+//
+// Full wipe: the gateway can order every node to forget everything (champion, rival model,
+// name, channel, settings) and restart as a brand-new node (gateway key W, see src/gateway).
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md.
-#define FW_VERSION "1.5.4"
+#define FW_VERSION "1.5.5"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -245,6 +248,22 @@ static void printStatus() {
                   (unsigned long)trainer->saves());
 }
 
+// The gateway ordered a full wipe (already acknowledged). Forget the champion and rival model
+// (trainer->reset clears that namespace), the name and settings, then restart.
+static void fullWipe() {
+    Serial.println("[wipe] the gateway ordered a full wipe: forgetting champion, rival model, name and settings");
+    Serial.flush();
+    trainer->reset();
+    Preferences p;   // name, channel, vary, learn
+    if (p.begin(kLinkNamespace, false)) {
+        p.clear();
+        p.end();
+    }
+    Serial.println("[wipe] done, restarting as a new node");
+    Serial.flush();
+    ESP.restart();
+}
+
 static void runCommand(char* line) {
     static uint32_t resetArmedMs = 0;
     if (strcmp(line, "s") == 0) {
@@ -330,6 +349,10 @@ void loop() {
     static uint32_t lastLogMs = 0, lastGens = 0;
     serviceRadio();
     handleSerial();
+    if (nodeLink->wipeRequested()) {
+        delay(300);   // let our acknowledgement leave the radio first
+        fullWipe();
+    }
     if (nodeLink->mode() == tttlink::Mode::Train) {
         trainer->step(millis());
     } else {

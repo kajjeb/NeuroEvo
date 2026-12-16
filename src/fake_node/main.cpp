@@ -7,7 +7,7 @@
 // Serial (115200): r switches heuristic/random, s prints status.
 
 // Same version as the gateway step it tests; see CHANGELOG.md.
-#define FW_VERSION "1.2.2"
+#define FW_VERSION "1.2.3"
 
 #include <Arduino.h>
 #include <EspNowRadio.h>
@@ -70,6 +70,12 @@ void loop() {
     t.freeHeapKb = uint16_t(ESP.getFreeHeap() >> 10);
     node->setTraining(t);
     node->poll(now);
+    if (node->wipeRequested()) {   // the gateway's full-wipe order: a fake node holds nothing, so it only restarts
+        Serial.println("[fake] the gateway ordered a full wipe: restarting as a new node");
+        Serial.flush();
+        delay(300);   // let the acknowledgement leave first
+        ESP.restart();
+    }
 
     // No answer on this channel: try the next one (spec: WiFi channel).
     // channel % 13 + 1 counts 1, 2, ... 13, then back to 1.
