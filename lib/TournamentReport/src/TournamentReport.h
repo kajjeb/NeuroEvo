@@ -20,6 +20,23 @@ namespace ttreport {
 
 constexpr int kMaxGames = 20;   // games kept move by move
 
+// A JSON text value: quoted, with quote, backslash and control characters escaped.
+// Shared by Recorder and PowerRecorder (PowerReport.h).
+inline void jsonStr(std::string& out, const char* s) {
+    out += '"';
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
+        else if (c < 0x20) { char b[8]; snprintf(b, sizeof b, "\\u%04x", c); out += b; }
+        else out += (char)c;   // UTF-8 passes through
+    }
+    out += '"';
+}
+inline void jsonStrOrNull(std::string& out, const char* s) {
+    if (!s || !*s) out += "null";
+    else jsonStr(out, s);
+}
+
 // One of the two players, as the gateway knows it.
 struct Player {
     char id[5] = "";          // last 4 hex digits of the MAC address, lower case
@@ -219,21 +236,8 @@ private:
         out += '}';
     }
 
-    // A JSON text value: quoted, with quote, backslash and control characters escaped.
-    static void str(std::string& out, const char* s) {
-        out += '"';
-        for (; *s; s++) {
-            unsigned char c = (unsigned char)*s;
-            if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
-            else if (c < 0x20) { char b[8]; snprintf(b, sizeof b, "\\u%04x", c); out += b; }
-            else out += (char)c;   // UTF-8 passes through
-        }
-        out += '"';
-    }
-    static void strOrNull(std::string& out, const char* s) {
-        if (!s || !*s) out += "null";
-        else str(out, s);
-    }
+    static void str(std::string& out, const char* s) { jsonStr(out, s); }
+    static void strOrNull(std::string& out, const char* s) { jsonStrOrNull(out, s); }
 
     uint16_t tournament_ = 0, played_ = 0, drawn_ = 0;
     uint16_t won_[2] = {}, lost_[2] = {}, missed_[2] = {};

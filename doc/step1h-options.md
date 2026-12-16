@@ -177,7 +177,17 @@ Idea from kajjeb (2026-12-16). Not built now: the default stays the sequential s
 
 - `lib/TttGateway/src/Schedule.h`: the prelim rounds (the picture's table for 5 players, the circle method for 3, 4 and 6) and the playoff bracket for 3 to 8 players, tested in `test/test_schedule`.
 - `lib/TttGateway/src/Gateway.cpp`: up to 5 nodes (`Settings::maxPlayers`, **default 5**; with two nodes the old setup stays, with three or more the gateway enters "Tournament of Power" mode by itself and the serial log says so), matches and rounds, points (win 2, draw 1), tie-breaks, withdrawal, playoffs, places, off-court nodes keep training. Tested over a simulated link with 3 to 6 nodes in `test/test_gateway_tourney` (the two-node tests are unchanged and still pass).
-- Not built: the site file and the report recorder (`lib/TournamentReport`) are still two-player, so in Tournament of Power mode the gateway writes no site file (it says so on serial); the screen shows one match; and `parallelMatches` is not written. They are the next PR. This code has only run on the PC; no board has seen it.
+- Site file (gateway 1.8.1): `PowerReport.h` writes it (see "The site file" below). Not built: (`lib/TournamentReport`) are still two-player, the screen shows one match; and `parallelMatches` is not written. They are the next PR. This code has only run on the PC; no board has seen it.
+
+## The site file for a Tournament of Power (gateway 1.8.1)
+
+Same file format 1 as before, with fields added and nothing removed, so the page and the index builder keep working (the stadium repo's `doc/data-format.md` gets the same description):
+- `kind`: `bracket`. `players`: every player (2 to 5 in the file for 3 to 5 nodes).
+- `matches`: one row per match: `n`, `stage` (`prelim` or `playoff`), `round` (prelims only), `a`, `b`, `games`, `pointsA`, `pointsB`, `winner` (playoffs).
+- `games`: the first 2 games of each match move by move, at most 32 in all; `round` is the match number, `stage` added.
+- `standings`: one row per player in place order, with `rank`, `points` and `withdrawn` added to `won`, `drawn`, `lost`, `missed`.
+- `winner`: the champion (rank 1). A tournament cut short has `rank` null and no winner. `reports`: `mood` and `streak` for every player, the interview text only for the champion.
+- A full 5-player tournament is about 5 KB. The two-player files stay as they are (`kind` `round-robin`).
 
 ## Still open
 1. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
