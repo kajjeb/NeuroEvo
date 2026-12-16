@@ -173,16 +173,17 @@ Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second
 - [ ] Follow-up: tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
 - [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
-### Now: ESP-NOW "out of memory" wedge (step 1b, [PR 49](https://github.com/kajjeb/NeuroEvo/pull/49))
+### Done: ESP-NOW "out of memory" wedge (step 1b, PRs 48, 49, 57, 59)
+Settled 2026-12-16: pacing fixed it. Gateway 1.7.8 ran 36 h (36 tournaments of 1000 games, 666,278 sends, 36 site uploads) with 0 refused sends; later firmware (1.7.9 to 1.8.3, 3 players) also 0 refused.
 Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_ESPNOW_NO_MEM` until a restart. It matches an open ESP-IDF bug on the ESP32-S3 ([issue 18682](https://github.com/espressif/esp-idf/issues/18682)). Traffic per mode and the analysis: `doc/gateway-espnow.md`.
 - [x] Gateway 1.6.7 and node 1.5.3: restart and rejoin after a wedge (PR 48).
 - [x] Gateway 1.6.8: log sends, send callbacks and RAM; cure ladder wait, ESP-NOW restart, WiFi restart, board restart (PR 49). Flash the gateway, run overnight, read the `[radio]` lines after the next wedge.
 - [x] ESP-NOW stress test, apart from the game (`espnow_stress` firmware, written; steps in `doc/espnow-stress.md`): one board sends to another as fast as it can and counts sends until the first refusal, then the same with a fixed gap (for example 10 and 50 per second), then paced (one in flight). If the wedge comes after about the same number of sends at every speed, the number of sends is the issue; if only the fast runs wedge, speed is. Also tells the real send rate limit.
 - [x] Pacing: one packet in flight, the next after the send callback (deadline 20 ms). Stress test (`espnow_stress` 1.2.3, [PR 57](https://github.com/kajjeb/NeuroEvo/pull/57)): never refused in 18.5 million paced sends on an N16R8, 0 lost. Written in gateway 1.6.9 (`p` toggles it), nodes 1.5.4 rebuilt with it.
-- [ ] Pacing log review: run gateway 1.6.9+ on BAD4 with nodes 1B88 and 1024 for several days, then read the `[radio]` lines and `tools/tournament_log.py` output (logs in `~/dev/NeuroEvo-logs/<board>/`) for any send refusal or stalled tournament.
+- [x] Pacing log review: gateway 1.7.8 on BAD4 with nodes 1B88 and 1024, 2026-12-14 21:41 to 12-16 09:45: 0 refused, 0 dropped, at most 2 packets waiting, 257 sends on the 20 ms deadline (about 7 per tournament), RAM steady (dips to 184 KB during the HTTPS upload, back to 251 KB).
 - [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes.
 - [ ] Staggered radio start: every board waits 1.5 s plus a random 0 to 3 s before starting WiFi, so boards on one power supply do not all draw their start-up peak (about 730 mA on an S3) at once after a power cut (idea from the microcontroland author; may explain the restart of all three boards on 2026-12-09).
-- [ ] Optional: more WiFi send buffers (build setting) if pacing is not enough; Espressif's suggestion in the issue.
+- [x] ~~Optional: more WiFi send buffers~~: not needed, pacing was enough.
 - [ ] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost.
 
 ### Step 1g: Tic Tac Toe Stadium site
