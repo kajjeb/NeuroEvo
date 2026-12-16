@@ -14,6 +14,8 @@
 
 #include <string>
 
+#include <Journal.h>
+
 namespace ttreport {
 
 constexpr int kMaxGames = 20;   // games kept move by move
@@ -47,6 +49,10 @@ public:
             memcpy(g.moves, moves, g.n);
             g.winner = (int8_t)winner;
         }
+        // Facts for the winner's interview (step 1f): what each player opens with as X,
+        // and its quickest win. Counted over every game, not only the stored ones.
+        if (n > 0 && moves[0] < 9) opening_[slotX][moves[0]]++;
+        if (winner >= 0 && n >= 5 && (quick_[winner] == 0 || n < quick_[winner])) quick_[winner] = (uint8_t)n;
         played_++;
         if (winner < 0) {
             drawn_++;
@@ -63,6 +69,9 @@ public:
     uint16_t drawn() const { return drawn_; }
     uint16_t lost(int slot) const { return lost_[slot]; }
     uint16_t missed(int slot) const { return missed_[slot]; }
+    // Tournaments won in a row by each player, this one included (0 = did not win it).
+    // The firmware keeps the counts between tournaments (ttjournal::Streaks) and sets them here.
+    void setStreaks(uint8_t a, uint8_t b) { streak_[0] = a; streak_[1] = b; }
     // 0 or 1 = tournament winner, -1 = tie at the top.
     int winner() const { return won_[0] > won_[1] ? 0 : won_[1] > won_[0] ? 1 : -1; }
 
@@ -119,7 +128,9 @@ public:
         out += "],\"winner\":";
         if (winner() < 0) out += "null";
         else str(out, p_[winner()].id);
-        out += ",\"reports\":[],\"story\":";
+        out += ",\"reports\":";
+        reports(out);
+        out += ",\"story\":";
         story(out);
         out += ",\"notes\":[";
         if (played_ > stored_)
@@ -134,6 +145,50 @@ private:
         uint8_t moves[9] = {};
         int8_t winner = -1;
     };
+
+    // One row per player. Only the tournament winner gets an interview text (null for the other).
+    // mood stays null until the mood work (job C) gives a real score.
+    void reports(std::string& out) const {
+        out += '[';
+        for (int i = 0; i < 2; i++) {
+            if (i) out += ',';
+            out += "{\"id\":";
+            str(out, p_[i].id);
+            out += ",\"mood\":null,\"streak\":" + std::to_string(streak_[i]) + ",\"text\":";
+            char en[400], fr[420];
+            ttjournal::Facts f;
+            f.name = p_[i].name;
+            f.rival = p_[1 - i].name;
+            f.games = played_;
+            f.won = won_[i];
+            f.lost = lost_[i];
+            f.drawn = drawn_;
+            f.streak = streak_[i] ? streak_[i] : 1;
+            f.opening = favouriteOpening(i);
+            f.quickestWin = quick_[i];
+            f.seed = tournament_;
+            if (ttjournal::writeInterview(f, en, sizeof en, fr, sizeof fr)) {
+                out += "{\"en\":";
+                str(out, en);
+                out += ",\"fr\":";
+                str(out, fr);
+                out += '}';
+            } else {
+                out += "null";
+            }
+            out += '}';
+        }
+        out += ']';
+    }
+
+    // The cell this player opened with most often as X (first mover); 255 if it never had X.
+    uint8_t favouriteOpening(int slot) const {
+        uint8_t best = 255;
+        uint16_t top = 0;
+        for (int c = 0; c < 9; c++)
+            if (opening_[slot][c] > top) { top = opening_[slot][c]; best = (uint8_t)c; }
+        return best;
+    }
 
     // The gateway's own words, English and French. Facts stay in the fields above.
     void story(std::string& out) const {
@@ -178,6 +233,9 @@ private:
 
     uint16_t tournament_ = 0, played_ = 0, drawn_ = 0;
     uint16_t won_[2] = {}, lost_[2] = {}, missed_[2] = {};
+    uint16_t opening_[2][9] = {};   // first cell played as X, per player
+    uint8_t quick_[2] = {};         // fewest moves in a win, 0 = none
+    uint8_t streak_[2] = {};
     char firmware_[12] = "";
     Player p_[2];
     Game games_[kMaxGames];

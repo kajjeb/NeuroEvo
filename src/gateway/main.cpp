@@ -14,12 +14,13 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.7.8"
+#define FW_VERSION "1.7.9"
 
 #include <Arduino.h>
 #include <Gateway.h>
 #include <GatewaySound.h>
 #include <GatewayUi.h>
+#include <Journal.h>
 #include <TicTacToe.h>
 #include <TournamentReport.h>
 #if __has_include(<esp_random.h>)
@@ -190,7 +191,7 @@ public:
         // "out of memory" in 5 seconds). Waiting for a second stopped tournament
         // would idle an hour for nothing, so a stop with many refused sends
         // restarts at once. The nodes now rejoin by themselves (NodeLink play timeout).
-        queueReport();
+        queueReport(completed);
         uint32_t refused = EspNowRadio::sendErrors() - errorsAtStart_;
         bool wedged = !completed && refused >= kRefusedForQuickRestart;
         if (stopsInRow_ >= kStopsBeforeRestart || wedged) {
@@ -204,8 +205,15 @@ public:
     }
 
     // Called at the end of tournamentEnded, before any restart.
-    void queueReport() {
+    void queueReport(bool completed) {
         if (rec.gamesPlayed() == 0) return;   // nothing to show
+        // Step 1f: tournaments won in a row, for the winner's interview. Only a tournament
+        // that ran to its end counts; one cut short by a silent node leaves the streaks alone.
+        if (completed) {
+            int w = rec.winner();
+            uint8_t s0 = streaks_.update(pId(0), w == 0), s1 = streaks_.update(pId(1), w == 1);
+            rec.setStreaks(s0, s1);
+        }
         pending.on = true;
         pending.rec = rec;
         pending.startMs = startMs_;
@@ -215,6 +223,14 @@ public:
     }
 
 private:
+    // The player's id as the site file writes it: last 4 hex digits of the MAC address.
+    const char* pId(int slot) {
+        const tttlink::Mac& m = gw->node(slot).mac;
+        snprintf(idBuf_[slot], sizeof idBuf_[slot], "%02x%02x", m.b[4], m.b[5]);
+        return idBuf_[slot];
+    }
+    ttjournal::Streaks streaks_;   // lost on a reboot, so the first tournament after one counts as 1
+    char idBuf_[2][5];
     uint8_t cells_[9];   // this game's moves, for the site file
     int nMoves_ = 0;
     uint32_t startMs_ = 0;

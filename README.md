@@ -24,7 +24,7 @@ A one-screen map. Detail for each line is further down under "Status" and "Next 
 | 1b. Gateway ESP-NOW | Done and running (gateway 1.7.8 on N16R8 BAD4). Paced sends written and flashed. | Review the pacing logs after several days ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
 | 1c, 1d. Nodes and their ESP-NOW | Done. Nodes 1B88 and 1024 on 1.5.4. | Nothing planned. |
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
-| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display and journal not started. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods and interviews. |
+| 1f. Sound, retro display, journal | Arrival clip done on the Cardputer. Winner's interview written and tested on the PC (gateway 1.7.9, not yet on the board). Amp and speakers arrived, not soldered. Retro display not started. | Flash 1.7.9 and read the next hourly file's `reports`; solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); later moods (job C). |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). | GitHub Action for index and RSS, French text, check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | Not started (after 1g); bracket rules open. | Decide players and bracket rules. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
@@ -57,6 +57,7 @@ NeuroEvo/               repository root
   lib/TttNode/src/      player node: trains its own network, saves the champion, picks moves (hardware-free)
   lib/GatewayUi/src/    gateway screen: referee state, board layout and drawing, touch mapping (hardware-free)
   lib/EspNowRadio/src/  the radio interface over ESP-NOW (ESP32 only)
+  lib/Journal/src/      the winner's interview: facts in, English and French text out (hardware-free)
   lib/GatewaySound/src/ gateway voice clips: WAV reader and clip queue (hardware-free)
   data/sounds/          voice clips built into the gateway firmware
   tools/                helper scripts: hype_voices.sh (announcer clips), launcher_bin.py (M5Launcher file), stall_compare.py (stall-breaker bench)
@@ -66,7 +67,7 @@ NeuroEvo/               repository root
   src/node/             SuperMini player node firmware
   src/fake_node/        stand-in player node for testing the gateway, any ESP32-S3
   src/native/           placeholder program, so `pio run` on the PC builds without ESP32 headers
-  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_node, test_gateway_sound
+  test/                 native (PC) tests: test_engine, test_tictactoe, test_reference_match, test_link, test_gateway, test_gateway_link, test_node, test_gateway_sound, test_report, test_journal
   test/mocks/           PC stand-ins for Arduino (incl. ESP, Serial), M5Cardputer and Preferences
   reference/
     TicTacToe_ANN_M5StackV3_learning.ino    the working Cardputer sketch
@@ -200,7 +201,9 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [x] N16R8 BAD4 row in `doc/hardware.md` (2026-12-09).
 
 ### Later in project 1
-- [ ] 1f: retro-style gateway display and hourly journal-style reports: each node sends a post-tournament report, the winner's becomes a journal entry with bravado (new message type, protocol v2, several packets).
+- [x] 1f journal, first part (gateway 1.7.9): the winner's interview with bravado, written by the gateway from the games it refereed (`lib/Journal`, sentences in advance, EN and FR). No new radio message: the gateway already knows every move, so the protocol stays at version 1. A node report (favourite move, node firmware, `vary`) can still be added later.
+- [ ] 1f: flash gateway 1.7.9 and check `reports` in the next uploaded file.
+- [ ] 1f: retro-style gateway display (waits for the screen board).
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g; bracket rules still open, see below).
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
 - [ ] Job C (own thread): moods and interviews. A mood per node (from Porkchop-style signals) and sentence pools in three moods, written on the gateway side.

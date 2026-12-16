@@ -1,0 +1,6 @@
+{
+  "name": "Journal",
+  "version": "0.1.0",
+  "description": "Writes the winner's short interview for a Tic Tac Toe tournament from its facts (English and French); hardware-free",
+  "dependencies": {}
+}

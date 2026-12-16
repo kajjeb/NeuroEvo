@@ -300,6 +300,14 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | Secrets.h | Optional local file `src/gateway/Secrets.h` with the WiFi name; listed in `.gitignore`, so it is never published. |
 | reason code (WiFi) | The number the router or WiFi driver gives for why a join ended, e.g. 201 name not found, 15/204 wrong password. |
 
+## Journal and interview (lib/Journal, step 1f)
+- **Interview**: the short post-tournament text the winner "says" (English and French). Stored in the site file under `reports[].text`; the loser's `text` is `null`.
+- **Facts line**: the part of the interview built from the real numbers (wins, draws, losses, favourite opening, quickest win, streak). It is never invented.
+- **Sentence pool**: sentences written in advance (`kOpen`, `kClose` in `Journal.h`); the facts and the tournament number pick which ones are used. No AI service involved.
+- **Tone**: how the winner talks: `Boastful` (a streak or a big margin), `Humble` (a narrow win), `Calm` (between). A stand-in for the mood score of job C.
+- **Streak**: tournaments won in a row. `ttjournal::Streaks` counts them in RAM per player id, so a reboot starts again at 0.
+- **Opening**: the first cell a player picks when it moves first (X); the interview names the most common one as "the centre", "a corner" or "an edge".
+
 ## Tests (test/)
 
 | Name | Meaning |
