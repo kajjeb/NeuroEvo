@@ -48,7 +48,8 @@ struct Pair { const char* en; const char* fr; };
 
 // Openers and closers, eight of each per tone. %s in an opener is the rival's name.
 // The voices nod to geek lore (space-opera mentors, starship captain's logs, shonen
-// battle cries, pirate dreamers, movie one-liners) in original words: no quotes, no names.
+// battle cries, pirate dreamers, movie one-liners). Mostly original words, plus a few
+// short, well-known one-liners used as homage (the owner approved quotes for this file).
 // Keep every opener under ~100 bytes (the buffers in writeInterview) and the full text
 // under the 400-byte cap in TournamentReport.
 constexpr int kPool = 8;
@@ -57,15 +58,15 @@ constexpr Pair kOpen[3][kPool] = {
     {{"Too easy. %s never had a chance.", "Trop facile. %s n'a jamais eu sa chance."},
      {"Write it down: the arena is mine, and %s knows it.", "Notez-le : l'arène est à moi, et %s le sait."},
      {"I would say I felt sorry for %s, but I did not.", "Je dirais que %s me fait pitié, mais non."},
-     {"Power level? Off the charts. Sorry, %s.", "Niveau de puissance ? Hors normes. Désolé, %s."},
-     {"I am going to be king of this arena, and %s just watched it happen.", "Je serai le roi de cette arène, et %s vient d'y assister."},
-     {"Ninja focus, and %s never saw me coming.", "Concentration de ninja, et %s ne m'a pas vu venir."},
-     {"Captain's log: %s was outmatched. Entirely.", "Journal de bord : %s était dépassé. Complètement."},
+     {"My power level is over 9000, %s.", "Mon niveau de puissance dépasse 9000, %s."},
+     {"I am going to be King of the Pirates, and %s just watched me start.", "Je serai le Roi des Pirates, et %s vient de me voir commencer."},
+     {"It is over, %s. I have the high ground.", "C'est terminé, %s. J'ai l'avantage du terrain."},
+     {"Resistance is futile, %s.", "La résistance est inutile, %s."},
      {"Roll the credits. %s had a good run, and it is over.", "Générique de fin. %s a bien couru, c'est fini."}},
     {{"A good day's work against %s.", "Une bonne journée de travail contre %s."},
      {"%s played well. I played better.", "%s a bien joué. J'ai mieux joué."},
      {"Steady hands beat %s again.", "Des mains sûres ont battu %s."},
-     {"Patience is a weapon, and %s gave way first.", "La patience est une arme, et %s a cédé avant moi."},
+     {"Do or do not, %s. There is no try.", "Fais-le ou ne le fais pas, %s. Il n'y a pas d'essai."},
      {"Captain's log: the match against %s went to plan.", "Journal de bord : le match contre %s s'est déroulé comme prévu."},
      {"A calm mind sees the whole board, %s.", "Un esprit calme voit tout le plateau, %s."},
      {"Like water, I took the shape of %s's game, then ended it.", "Comme l'eau, j'ai pris la forme du jeu de %s, puis j'y ai mis fin."},
@@ -73,34 +74,34 @@ constexpr Pair kOpen[3][kPool] = {
     {{"Phew. %s made me work for every point.", "Ouf. %s m'a fait travailler chaque point."},
      {"That was close, and %s deserves credit.", "C'était serré, et %s mérite du crédit."},
      {"Luck helped a little against %s, I admit it.", "La chance m'a un peu aidé contre %s, je l'avoue."},
-     {"I was one move from losing to %s. One.", "J'étais à un coup de perdre contre %s. Un seul."},
+     {"I had a bad feeling about %s, and it nearly came true.", "J'avais un mauvais pressentiment sur %s, et il a failli se réaliser."},
      {"%s is stronger than the score says, and I know it.", "%s est plus fort que le score ne le dit, et je le sais."},
      {"Not my best fight. %s made me earn it.", "Pas mon meilleur combat. %s m'a fait mériter chaque point."},
      {"A win is a win, but %s nearly had me.", "Une victoire reste une victoire, mais %s a failli m'avoir."},
-     {"My systems barely held against %s. Phew.", "Mes systèmes ont à peine tenu face à %s. Ouf."}}};
+     {"We had a problem against %s. We fixed it, barely.", "On a eu un problème contre %s. On l'a réglé, de justesse."}}};
 
 constexpr Pair kClose[3][kPool] = {
     {{"Who wants to try next?", "Qui veut essayer ensuite ?"},
      {"Bring your best. It will not be enough.", "Apportez votre meilleur jeu. Ça ne suffira pas."},
      {"The crowd loves me, and so do I.", "La foule m'adore, et moi aussi."},
-     {"My fists are still warm. Next challenger!", "Mes poings sont encore chauds. Au prochain challenger !"},
+     {"I'll be back.", "Je reviendrai."},
      {"That was only the warm-up. Wait for the main event.", "Ce n'était que l'échauffement. Attendez le grand final."},
-     {"Hyperdrive engaged. Next stop: legend.", "Hyperespace activé. Prochaine escale : la légende."},
+     {"I am inevitable.", "Je suis inévitable."},
      {"Call me the chosen one of tic-tac-toe.", "Appelez-moi l'élu du morpion."},
      {"Do not blame the player, blame the weights. Mine are perfect.", "Ne blâmez pas le joueur, blâmez les poids. Les miens sont parfaits."}},
     {{"Back to training now.", "Retour à l'entraînement."},
      {"On to the next one.", "Au suivant."},
      {"I will keep learning.", "Je continue d'apprendre."},
      {"Every game is a lesson.", "Chaque partie est une leçon."},
-     {"Balance restored. Back to the dojo.", "L'équilibre est rétabli. Retour au dojo."},
-     {"End of log. Standing by.", "Fin du journal. En attente."},
-     {"The road is long. I have only just begun.", "La route est longue. Je viens à peine de commencer."},
+     {"Live long and prosper.", "Longue vie et prospérité."},
+     {"Make it so.", "Qu'il en soit ainsi."},
+     {"May the Force be with you.", "Que la Force soit avec vous."},
      {"Same time next tournament.", "Rendez-vous au prochain tournoi."}},
     {{"I will train harder before the next one.", "Je m'entraînerai plus avant la prochaine."},
      {"Next time I want a wider gap.", "La prochaine fois, je veux un meilleur écart."},
      {"Hats off to my rival. Then back to work.", "Chapeau à mon rival. Puis retour au travail."},
-     {"Every master was once a beginner. Back to it.", "Tout maître a été débutant un jour. Au travail."},
-     {"I must fix my weak spot before the rematch.", "Je dois corriger ma faiblesse avant la revanche."},
+     {"That is my ninja way. Back to training.", "C'est ma voie de ninja. Retour à l'entraînement."},
+     {"Great power, great responsibility. Back to work.", "Un grand pouvoir implique de grandes responsabilités. Au travail."},
      {"Thank you for the fight. I mean it.", "Merci pour le combat. Je le pense."},
      {"A close win teaches more than an easy one.", "Une victoire serrée apprend plus qu'une facile."},
      {"Rematch? I would like that. Better prepared this time.", "Une revanche ? Avec plaisir, mieux préparé cette fois."}}};
