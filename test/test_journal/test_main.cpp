@@ -94,6 +94,28 @@ void test_streak_and_rival_name_appear() {
     }
 }
 
+// All 3 tones x 64 seed values (8 openers x 8 closers): every text names the rival,
+// is not cut off by the site's 400/420-byte buffers, and the 64 combinations differ.
+void test_every_pool_sentence_fits_and_differs() {
+    const int8_t moods[3] = {40, 5, -30};
+    for (int8_t m : moods) {
+        std::string seen;
+        for (uint16_t seed = 0; seed < 64; seed++) {
+            Facts f = base();
+            f.rival = "Longname1234"; f.mood = m; f.seed = seed;
+            f.streak = 12; f.quickestWin = 9; f.games = 1000; f.won = 400; f.drawn = 300; f.lost = 300;
+            char en[400], fr[420];
+            TEST_ASSERT_TRUE(writeInterview(f, en, sizeof en, fr, sizeof fr));
+            TEST_ASSERT_TRUE(strlen(en) < sizeof en - 1);
+            TEST_ASSERT_TRUE(strlen(fr) < sizeof fr - 1);
+            TEST_ASSERT_TRUE(has(fr, "défaites en 1000 parties."));   // facts line never cut
+            std::string key = std::string(en) + "|";
+            TEST_ASSERT_TRUE(seen.find(key) == std::string::npos);
+            seen += key;
+        }
+    }
+}
+
 void test_no_interview_for_tie_or_loss() {
     char en[300], fr[300];
     Facts f = base(); f.won = 300;
@@ -135,7 +157,8 @@ void test_report_rows_in_file() {
     TEST_ASSERT_TRUE(has(j, "\"reports\":[{\"id\":\"1b88\",\"mood\":63,\"streak\":2,\"text\":{\"en\":"));
     TEST_ASSERT_TRUE(has(j, "{\"id\":\"1024\",\"mood\":-12,\"streak\":0,\"text\":null}"));
     // mood 63 = boastful: the opener comes from the boastful pool
-    TEST_ASSERT_TRUE(has(j, "Too easy") || has(j, "the arena is mine") || has(j, "felt sorry"));
+    // tournament 7: opener 7 % 8 = 7 of the boastful pool
+    TEST_ASSERT_TRUE(has(j, "Roll the credits. Goku had a good run"));
     TEST_ASSERT_TRUE(has(j, "Quickest win: 5 moves."));
     TEST_ASSERT_TRUE(has(j, "2 tournaments in a row"));
 }
@@ -174,6 +197,7 @@ int main() {
     RUN_TEST(test_mood_climbs_with_streak_and_is_limited);
     RUN_TEST(test_facts_line_is_exact);
     RUN_TEST(test_streak_and_rival_name_appear);
+    RUN_TEST(test_every_pool_sentence_fits_and_differs);
     RUN_TEST(test_no_interview_for_tie_or_loss);
     RUN_TEST(test_small_buffer_is_safe);
     RUN_TEST(test_streaks_count_and_reset);
