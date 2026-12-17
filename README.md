@@ -136,7 +136,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.8.3 (1.8.2 on the board) |
+| Gateway | `src/gateway/` | 1.8.5 (1.8.2 on the board) |
 | Player node | `src/node/` | 1.5.5 (1.5.4 on the boards) |
 | Fake node (test tool) | `src/fake_node/` | 1.2.3 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |

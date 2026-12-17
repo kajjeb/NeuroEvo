@@ -11,6 +11,7 @@ BAD4 F8:5B:1B:8B:BA:D4 gateway_headless N16R8 gateway (env gateway = with screen
 E170 B8:1F:3F:6F:E1:70 cardputer_ttt    Cardputer ADV (gateway_cardputer = stand-in gateway)
 1434 8C:45:98:08:14:34 node             SuperMini player node (espnow_stress partner: 6374)
 6374 8C:45:98:0D:63:74 espnow_stress    SuperMini, espnow_stress partner of 1434
+6324 8C:45:98:0D:63:24 node             SuperMini player node (fifth SuperMini)
 C2E8 F8:5B:1B:8B:C2:E8 espnow_stress_n16r8 N16R8, ESP-NOW stress-test sender only (gateway-like build; not a project gateway)
 8870 usb-1a86_USB_Single_Serial_5CF7038870-if00 gateway_uart N16R8 gateway with the 2.8 inch screen, on its COM/UART port (env gateway_uart: serial over UART)
 "
