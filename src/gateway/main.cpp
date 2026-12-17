@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.8.5"
+#define FW_VERSION "1.9.0"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -132,7 +132,7 @@ public:
         else Serial.printf("[power] playoff: %s vs %s, %u games\n", gw->node(slotA).name, gw->node(slotB).name, games);
     }
     void matchEnded(int slotA, int slotB, int winnerSlot) override {
-        powerRec.matchEnded(winnerSlot);
+        powerRec.matchEnded(slotA, slotB, winnerSlot);   // by pair: with parallelMatches two matches are on at once
         if (!gw->powerMode()) return;
         const tttgw::Node& a = gw->node(slotA);
         const tttgw::Node& b = gw->node(slotB);
@@ -188,16 +188,21 @@ public:
     void tournamentSkipped(const char* why) override {
         Serial.printf("[tick %lu] no tournament: %s\n", (unsigned long)gw->tick(), why);
     }
+    // With parallelMatches two games are on at once: each lane keeps its own move list (cells_, moves_),
+    // and the screen follows lane 0 only.
     void gameStarted(const gwui::Match& m) override {
-        nMoves_ = 0;
-        len_ = snprintf(moves_, sizeof moves_, "[game %u] X %s, O %s:", m.gameId(), m.name(m.playerOf(1)),
-                        m.name(m.playerOf(-1)));
-        screen::drawAll(m, extras());
+        int l = lane(m);
+        nMoves_[l] = 0;
+        len_[l] = snprintf(moves_[l], sizeof moves_[l], "%s[game %u] X %s, O %s:", l ? "[lane 2] " : "", m.gameId(),
+                           m.name(m.playerOf(1)), m.name(m.playerOf(-1)));
+        if (l == 0) screen::drawAll(m, extras());
     }
     void moved(const gwui::Match& m, int previousLastMove) override {
-        if (nMoves_ < 9) cells_[nMoves_++] = (uint8_t)m.lastMove();
-        if (len_ < (int)sizeof moves_ - 4) len_ += snprintf(moves_ + len_, sizeof moves_ - len_, " %d", m.lastMove());
-        screen::drawMove(m, previousLastMove, extras());
+        int l = lane(m);
+        if (nMoves_[l] < 9) cells_[l][nMoves_[l]++] = (uint8_t)m.lastMove();
+        if (len_[l] < (int)sizeof moves_[l] - 4)
+            len_[l] += snprintf(moves_[l] + len_[l], sizeof moves_[l] - len_[l], " %d", m.lastMove());
+        if (l == 0) screen::drawMove(m, previousLastMove, extras());
     }
     void rejected(int slot, tttlink::AckCode code) override {
         static const char* names[] = {"ok", "illegal move", "stale", "wrong mode"};
@@ -205,15 +210,27 @@ public:
     }
     void gameEnded(const gwui::Match& m) override {
         ttt::Status st = m.status();
+        int l = lane(m);
         int winnerSlot = st == ttt::kDraw ? -1 : m.playerOf(st == ttt::kXWins ? 1 : -1);
         if (gw->powerMode())   // seats (0 or 1 in this match) become node slots for the site file
-            powerRec.addGame(gw->slotOfSeat(m.playerOf(1)), gw->slotOfSeat(m.playerOf(-1)), cells_, nMoves_,
-                             winnerSlot < 0 ? -1 : gw->slotOfSeat(winnerSlot), m.forfeited());
-        else rec.addGame(m.playerOf(1), cells_, nMoves_, winnerSlot, m.forfeited());
+            powerRec.addGame(gw->slotOfSeat(l, m.playerOf(1)), gw->slotOfSeat(l, m.playerOf(-1)), cells_[l], nMoves_[l],
+                             winnerSlot < 0 ? -1 : gw->slotOfSeat(l, winnerSlot), m.forfeited());
+        else rec.addGame(m.playerOf(1), cells_[l], nMoves_[l], winnerSlot, m.forfeited());
         const char* why = m.forfeited() ? " (forfeit)" : "";
-        if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_);
-        else Serial.printf("%s -> %s wins%s\n", moves_, m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
-        screen::drawAll(m, extras());
+        if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_[l]);
+        else Serial.printf("%s -> %s wins%s\n", moves_[l], m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
+        if (l == 0) screen::drawAll(m, extras());
+    }
+    // Traffic test counters of the tournament that just ended (doc/step1h-options.md, "Later test").
+    void printTraffic() {
+        const tttgw::Traffic& t = gw->traffic();
+        uint32_t span = t.lastMs - t.firstMs;
+        Serial.printf("[traffic] parallel %s: %lu games, %lu sends (%lu repeats), %lu move requests, %lu forfeits, %lu refused replies, "
+                      "most games at once %u, parallel rounds %lu, %.2f games/s, send errors since start %lu\n",
+                      gw->settings().parallelMatches ? "ON" : "off", (unsigned long)t.games, (unsigned long)t.sends,
+                      (unsigned long)t.retries, (unsigned long)t.moveRequests, (unsigned long)t.forfeits, (unsigned long)t.rejected,
+                      t.maxGamesAtOnce, (unsigned long)t.parallelRounds, span ? 1000.0 * t.games / span : 0.0,
+                      (unsigned long)(EspNowRadio::sendErrors() - errorsAtStart_));
     }
     void tournamentEnded(uint16_t id, bool completed) override {
         const tttgw::Node& a = gw->node(0);
@@ -230,6 +247,7 @@ public:
             Serial.printf("[tournament %u] nodes back to training; next in %lu min\n", id,
                           (unsigned long)((gw->nextTickMs() - millis()) / 60000));
             printRadioLine("after tournament");
+            printTraffic();
             if (!completed) stopsInRow_++;
             else stopsInRow_ = 0;
             queuePowerReport(completed);
@@ -339,11 +357,12 @@ private:
     ttjournal::Moods moods_;       // same: lost on a reboot, every mood restarts at 0 (calm)
     ttjournal::Streaks streaks_;   // lost on a reboot, so the first tournament after one counts as 1
     char idBuf_[tttgw::kMaxPlayers][5];
-    uint8_t cells_[9];   // this game's moves, for the site file
-    int nMoves_ = 0;
+    int lane(const gwui::Match& m) const { int l = gw->laneOf(m); return l < 0 ? 0 : l; }
+    uint8_t cells_[2][9];   // each lane's game: its moves, for the site file
+    int nMoves_[2] = {0, 0};
     uint32_t startMs_ = 0;
-    char moves_[96];   // this game's moves as text, printed when it ends
-    int len_ = 0;
+    char moves_[2][110];   // each lane's game as text, printed when it ends
+    int len_[2] = {0, 0};
     bool refusedOnce_ = false;
     int stopsInRow_ = 0;   // tournaments in a row that stopped because a node stopped answering
     static constexpr int kStopsBeforeRestart = 2;
@@ -445,6 +464,7 @@ static void printHelp() {
     Serial.println("          a play the arrival clip    m sound on/off             r restart the gateway");
     Serial.println("          W wipe all nodes (twice within 10 s; also: hold BOOT for 5 s): champion, rival, name, settings");
     Serial.println("          p pacing on/off (one radio send at a time; on at boot)");
+    Serial.println("          q parallel matches on/off (traffic test: two prelim matches at once; off at boot)");
     Serial.println("          u upload the last report now   :net shows the site upload settings (lines starting with a colon)");
 }
 
@@ -519,6 +539,11 @@ static void handleCommand(char c) {
         case 'u':
             if (!pending.on) Serial.println("[upload] nothing waiting");
             else pending.nextTryMs = millis();   // loop() sends it as soon as the nodes train
+            break;
+        case 'q':
+            s.parallelMatches = !s.parallelMatches;
+            Serial.printf("[gateway] parallel matches %s (from the next tournament; needs 4 or 5 players to have two pairs)\n",
+                          s.parallelMatches ? "ON: two prelim matches at once" : "off: one game at a time");
             break;
         case 'p':
             radio.setPaced(!radio.paced());

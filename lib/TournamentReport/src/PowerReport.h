@@ -49,25 +49,32 @@ public:
         m.a = (uint8_t)a;
         m.b = (uint8_t)b;
         m.games = games;
-        storedInMatch_ = 0;
     }
     // winner = the slot that went through (playoffs), or -1.
     void matchEnded(int winner) {
         if (cur_ >= 0) matches_[cur_].winner = (int8_t)winner;
     }
+    // The same, for the match between slots a and b: needed when two matches run at the same time
+    // (gateway parallelMatches), where "the current match" is not enough.
+    void matchEnded(int a, int b, int winner) {
+        int i = find(a, b);
+        if (i >= 0) matches_[i].winner = (int8_t)winner;
+    }
 
     // One finished game of the current match. slotX/slotO = the players (X moved first);
     // winner = a slot, or -1 for a draw; forfeit = the side to move did not (or could not) play.
     void addGame(int slotX, int slotO, const uint8_t* moves, int n, int winner, bool forfeit) {
-        if (cur_ >= 0 && storedInMatch_ < kGamesPerMatch && stored_ < kMaxPowerGames) {
+        // The match these two players are playing (with one match at a time that is the current one).
+        int cur = find(slotX, slotO);
+        if (cur >= 0 && matches_[cur].stored < kGamesPerMatch && stored_ < kMaxPowerGames) {
             Game& g = games_[stored_++];
-            g.match = (uint8_t)nMatches_;   // 1-based match number
+            g.match = (uint8_t)(cur + 1);   // 1-based match number
             g.x = (uint8_t)slotX;
             g.o = (uint8_t)slotO;
             g.n = (uint8_t)(n > 9 ? 9 : n);
             memcpy(g.moves, moves, g.n);
             g.winner = (int8_t)winner;
-            storedInMatch_++;
+            matches_[cur].stored++;
         }
         if (n > 0 && moves[0] < 9) opening_[slotX][moves[0]]++;
         if (winner >= 0 && n >= 5 && (quick_[winner] == 0 || n < quick_[winner])) quick_[winner] = (uint8_t)n;
@@ -80,16 +87,16 @@ public:
         if (winner < 0) {
             sx.drawn++; so.drawn++;
             sx.points += 1; so.points += 1;
-            if (cur_ >= 0) matches_[cur_].drawn++;
+            if (cur >= 0) matches_[cur].drawn++;
         } else {
             st_[winner].won++;
             st_[winner].points += 2;
             st_[loser].lost++;
             if (forfeit) st_[loser].missed++;
         }
-        if (cur_ >= 0) {
+        if (cur >= 0) {
             // points per side of the match, in the match's own a / b order
-            Match& m = matches_[cur_];
+            Match& m = matches_[cur];
             m.pointsA += winner < 0 ? 1 : winner == m.a ? 2 : 0;
             m.pointsB += winner < 0 ? 1 : winner == m.b ? 2 : 0;
             m.played++;
@@ -256,6 +263,7 @@ private:
     struct Match {
         uint8_t stage = 0, round = 0, a = 0, b = 0;
         uint16_t games = 0, played = 0, pointsA = 0, pointsB = 0, drawn = 0;
+        uint8_t stored = 0;   // games of this match kept move by move
         int8_t winner = -1;
     };
     struct Game {
@@ -355,8 +363,14 @@ private:
     bool placed_ = false;
     Match matches_[kMaxMatches];
     int nMatches_ = 0;
+    // The latest match between these two slots (either order), or -1. A pair never meets twice in one
+    // tournament, so this finds the right match even with two on at once.
+    int find(int a, int b) const {
+        for (int i = nMatches_ - 1; i >= 0; i--)
+            if ((matches_[i].a == a && matches_[i].b == b) || (matches_[i].a == b && matches_[i].b == a)) return i;
+        return -1;
+    }
     int cur_ = -1;   // index of the match being played, -1 = none (or the match table is full)
-    int storedInMatch_ = 0;
     Game games_[kMaxPowerGames];
     int stored_ = 0;
 };

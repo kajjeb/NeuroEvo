@@ -56,6 +56,8 @@ struct Recorder : tttgw::Events {
     int nMatches = 0, refused = 0, ended = 0, games = 0, withdrawn = 0, illegal = 0;
     int withdrawnSlot = -1, powerModes = 0, powerPlayers = 0;
     bool completed = false;
+    int active = 0, maxActive = 0;   // games on at the same moment
+    void gameStarted(const gwui::Match&) override { if (++active > maxActive) maxActive = active; }
     void nodeRefused(const Mac&) override { refused++; }
     void powerModeStarted(int players) override { powerModes++; powerPlayers = players; }
     void matchStarted(int stage, int round, int a, int b, uint16_t g) override {
@@ -63,7 +65,7 @@ struct Recorder : tttgw::Events {
     }
     void matchEnded(int, int, int winner) override { matches[nMatches - 1].winner = winner; }
     void nodeWithdrawn(int slot) override { withdrawn++; withdrawnSlot = slot; }
-    void gameEnded(const gwui::Match&) override { games++; }
+    void gameEnded(const gwui::Match&) override { games++; active--; }
     void rejected(int, AckCode) override { illegal++; }
     void tournamentEnded(uint16_t, bool c) override { ended++; completed = c; }
 };
@@ -343,6 +345,124 @@ static void test_the_tick_starts_a_big_tournament() {
     TEST_ASSERT_EQUAL(14, w.rec.nMatches);
 }
 
+// --- Step 1h traffic test: the two matches of a prelim round at the same time --------------
+
+static Settings parallel(int players, uint16_t perMatch, uint16_t perPlayoff) {
+    Settings s = small(players, perMatch, perPlayoff);
+    s.parallelMatches = true;
+    return s;
+}
+
+static void test_sequential_is_still_one_game_at_a_time() {
+    World w(5, small(5, 4, 6));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    TEST_ASSERT_TRUE(w.runUntilEnded(2000000));
+    TEST_ASSERT_EQUAL(1, w.rec.maxActive);
+    TEST_ASSERT_EQUAL(1, w.gw->traffic().maxGamesAtOnce);
+    TEST_ASSERT_EQUAL(0, w.gw->traffic().parallelRounds);
+}
+
+static void test_parallel_rounds_play_two_games_at_once_and_the_same_schedule() {
+    World w(5, parallel(5, 4, 6));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    TEST_ASSERT_TRUE(w.runUntilEnded(2000000));
+    TEST_ASSERT_TRUE(w.rec.completed);
+    TEST_ASSERT_EQUAL(2, w.rec.maxActive);                   // two games really overlapped
+    TEST_ASSERT_EQUAL(2, w.gw->traffic().maxGamesAtOnce);
+    TEST_ASSERT_EQUAL(5, w.gw->traffic().parallelRounds);    // every prelim round had two pairs
+    TEST_ASSERT_EQUAL(14, w.rec.nMatches);                   // same 10 prelim + 4 playoff matches as one at a time
+    int met[100] = {}, perRound[6] = {};
+    for (int i = 0; i < 10; i++) {
+        TEST_ASSERT_EQUAL(0, w.rec.matches[i].stage);
+        met[pairKey(w.rec.matches[i].a, w.rec.matches[i].b)]++;
+        perRound[w.rec.matches[i].round]++;
+    }
+    for (int a = 0; a < 5; a++)
+        for (int b = a + 1; b < 5; b++) TEST_ASSERT_EQUAL(1, met[a * 10 + b]);
+    for (int r = 1; r <= 5; r++) TEST_ASSERT_EQUAL(2, perRound[r]);
+    TEST_ASSERT_EQUAL(10 * 4 + 4 * 6, w.rec.games);          // no game lost or played twice
+    TEST_ASSERT_EQUAL(w.rec.games, w.gw->traffic().games);
+    TEST_ASSERT_EQUAL(0, w.rec.illegal);
+    TEST_ASSERT_EQUAL(0, w.rec.withdrawn);
+    TEST_ASSERT_EQUAL(0, w.gw->traffic().forfeits);
+    TEST_ASSERT_TRUE(w.gw->traffic().sends > 0);
+}
+
+static void test_parallel_points_and_ranks_add_up() {
+    World w(5, parallel(5, 4, 6));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    TEST_ASSERT_TRUE(w.runUntilEnded(2000000));
+    int pts = 0, games = 0, seen[6] = {};
+    for (int i = 0; i < 5; i++) {
+        const tttgw::Node& n = w.gw->node(i);
+        TEST_ASSERT_EQUAL(n.games, n.wins + n.draws + n.losses);
+        TEST_ASSERT_EQUAL(n.points, 2 * n.wins + n.draws);
+        pts += n.points;
+        games += n.games;
+        seen[n.rank]++;
+    }
+    for (int r = 1; r <= 5; r++) TEST_ASSERT_EQUAL(1, seen[r]);
+    TEST_ASSERT_EQUAL(w.rec.games * 2, games);
+    TEST_ASSERT_EQUAL(w.rec.games * 2, pts);
+}
+
+static void test_parallel_four_nodes_play_in_play_mode_together() {
+    World w(5, parallel(5, 30, 30));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    int playing = 0, training = 0;
+    for (int i = 0; i < 400 && w.rec.maxActive < 2; i++) w.step();
+    for (int k = 0; k < 5; k++) (w.node[k]->mode() == Mode::Play ? playing : training)++;
+    TEST_ASSERT_EQUAL(4, playing);    // two pairs on court
+    TEST_ASSERT_EQUAL(1, training);   // the player who rests keeps training
+    TEST_ASSERT_TRUE(w.runUntilEnded(20000000));
+    TEST_ASSERT_TRUE(w.rec.completed);
+}
+
+static void test_parallel_with_three_players_uses_one_lane() {
+    World w(3, parallel(3, 4, 6));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    TEST_ASSERT_TRUE(w.runUntilEnded(2000000));
+    TEST_ASSERT_TRUE(w.rec.completed);
+    TEST_ASSERT_EQUAL(1, w.rec.maxActive);   // a round has one pair: nothing to run beside it
+    TEST_ASSERT_EQUAL(3 + 2, w.rec.nMatches);
+}
+
+// One lane loses a player; the other lane's match carries on and the tournament finishes.
+static void test_parallel_a_silent_node_does_not_stop_the_other_lane() {
+    World w(5, parallel(5, 6, 6));
+    w.run(500);
+    w.gw->startTournament(w.now);
+    w.run(30);
+    int victimSlot = w.gw->slotOfSeat(0, 0);
+    int victim = -1;
+    for (int i = 0; i < 5; i++) if (w.radio[i].self == w.gw->node(victimSlot).mac) victim = i;
+    w.radio[victim].deaf = true;
+    TEST_ASSERT_TRUE(w.runUntilEnded(20000000));
+    TEST_ASSERT_TRUE(w.rec.completed);
+    TEST_ASSERT_EQUAL(1, w.rec.withdrawn);
+    TEST_ASSERT_EQUAL(victimSlot, w.rec.withdrawnSlot);
+    int seen[6] = {};
+    for (int i = 0; i < 5; i++) seen[w.gw->node(i).rank]++;
+    for (int r = 1; r <= 5; r++) TEST_ASSERT_EQUAL(1, seen[r]);
+    TEST_ASSERT_TRUE(w.gw->traffic().forfeits > 0);
+}
+
+static void test_parallel_time_limit_ends_cleanly() {
+    Settings s = parallel(5, 100, 100);
+    s.timeLimitMs = 3000;
+    World w(5, s);
+    w.run(500);
+    w.gw->startTournament(w.now);
+    TEST_ASSERT_TRUE(w.runUntilEnded(2000000));
+    TEST_ASSERT_FALSE(w.rec.completed);
+    for (int i = 0; i < 5; i++) TEST_ASSERT_TRUE(w.node[i]->mode() == Mode::Train);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_five_nodes_join_and_a_sixth_is_refused);
@@ -356,5 +476,12 @@ int main() {
     RUN_TEST(test_a_node_that_goes_silent_is_withdrawn_and_the_rest_carry_on);
     RUN_TEST(test_the_time_limit_stops_a_big_tournament_without_places);
     RUN_TEST(test_the_tick_starts_a_big_tournament);
+    RUN_TEST(test_sequential_is_still_one_game_at_a_time);
+    RUN_TEST(test_parallel_rounds_play_two_games_at_once_and_the_same_schedule);
+    RUN_TEST(test_parallel_points_and_ranks_add_up);
+    RUN_TEST(test_parallel_four_nodes_play_in_play_mode_together);
+    RUN_TEST(test_parallel_with_three_players_uses_one_lane);
+    RUN_TEST(test_parallel_a_silent_node_does_not_stop_the_other_lane);
+    RUN_TEST(test_parallel_time_limit_ends_cleanly);
     return UNITY_END();
 }
