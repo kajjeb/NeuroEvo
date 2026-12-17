@@ -24,6 +24,7 @@ static const Nickname kNicknames[] = {
     {0x14, 0x34, "Laea"},    // label 1434
     {0x63, 0x74, "Geta"},    // label 6374
     {0xC2, 0xE8, "Czeb"},    // label C2E8
+    {0x63, 0x24, "Geza"},    // label 6324
 };
 
 // The nickname for this board, or nullptr when the board is not in the table.
