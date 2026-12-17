@@ -1,6 +1,6 @@
 # Step 1h: more player nodes, prelims and playoffs
 
-Status: options, with kajjeb's first decisions (2026-12-16) in the next section. No code yet.
+Status (2026-12-17): built and run on five boards. Rules decided 2026-12-16; the first full 5-node Tournament of Power ran clean the same evening (see "First run on five boards"). Still open: gateway screen for 5 players, two-matches-at-once test, 1000-game cap for 2-node tournaments.
 
 Goal: put up to 5 ESP32-S3 SuperMini boards on the gateway as physical players (today: 1B88 and 1024 on gateway BAD4). Project 2 will use 5 SuperMini nodes too, so this is also the radio and scaling test for it. Terms are in [glossary.md](glossary.md) under "Step 1h".
 
@@ -179,12 +179,23 @@ Idea from kajjeb (2026-12-16). Not built now: the default stays the sequential s
 - `lib/TttGateway/src/Gateway.cpp`: up to 5 nodes (`Settings::maxPlayers`, **default 5**; with two nodes the old setup stays, with three or more the gateway enters "Tournament of Power" mode by itself and the serial log says so), matches and rounds, points (win 2, draw 1), tie-breaks, withdrawal, playoffs, places, off-court nodes keep training. Tested over a simulated link with 3 to 6 nodes in `test/test_gateway_tourney` (the two-node tests are unchanged and still pass).
 - Site file (gateway 1.8.1): `PowerReport.h` writes it (see "The site file" below).
 - Stadium page (stadium PRs 17 and 18): the replay shows the two players of each game with names and the match score, and the bracket is drawn as a vertical pyramid with the preliminary grid under it.
-- On the boards (2026-12-16): gateway BAD4 flashed with 1.8.1 and nodes 1B88 and 1024 with 1.5.4. With two nodes the old setup ran as before (1000 games, upload HTTP 201, no send errors). The Tournament of Power itself has only run on the PC.
+- On the boards (2026-12-16): gateway BAD4 flashed with 1.8.1 and nodes 1B88 and 1024 with 1.5.4. With two nodes the old setup ran as before (1000 games, upload HTTP 201, no send errors). The Tournament of Power itself ran on five boards the same evening (gateway 1.8.5, nodes 1.5.6), see "First run on five boards".
+
+## First run on five boards (2026-12-16)
+
+Gateway 1.8.5 on N16R8 BAD4, nodes 1.5.6 on Ibby (1B88), Loza (1024), Laea (1434), Geta (6374) and Geza (6324), all `vary` 20, generations 1257 to 1340.
+- **Size and speed:** 3000 games (1000 prelim, 2000 playoff) in 8 min 28 s, from 00:56:50 to 01:05:18 UTC on 2026-12-17 (about 6 games a second, no game gap). Fits the 20-minute limit with room to spare.
+- **Radio:** 0 refused, 0 dropped, 0 send errors; upload HTTP 201.
+- **Total points over all 3000 games (win 2, draw 1):** Geta 1573, Loza 1401, Geza 1354, Ibby 868, Laea 804. The places follow the playoff result, not these totals (Geza beat Ibby and then lost the final to Geta; Loza lost the semifinal to Geta).
+- **Final places:** 1 Geta, 2 Geza, 3 Loza, 4 Ibby, 5 Laea.
+- **Site file:** `kind` `bracket`, 14 matches (10 prelim, 4 playoff), each player's `fw` and `vary` filled, shown in the Firmware column on the stadium page.
+- **Also verified on boards the same day:** the wipe command (gateway 1.8.3, node 1.5.5), board nicknames (1.8.2) and the 36 h pacing log review (36 tournaments, 666,278 sends, 0 refused; the ESP-NOW wedge is settled by pacing).
+- Names are decided: the five nodes use their nicknames (`doc/hardware.md`, "Board nicknames").
 
 ### Still open
-- The gateway screen for 5 players (it shows one match) and the serial summary.
-- `parallelMatches` (the two-matches-at-once traffic test) is not written.
-- A real test with 3, then 5 boards; names for the three new nodes; the label of the fifth board.
+- The gateway screen for 5 players (it shows one match) and the serial summary; waits for a carrier-compatible N16R8.
+- `parallelMatches` (the two-matches-at-once traffic test) is not written; next job.
+- The 1000-game cap for 2-node tournaments (keep it for more training time, or raise it).
 
 ## The site file for a Tournament of Power (gateway 1.8.1)
 
@@ -197,4 +208,4 @@ Same file format 1 as before, with fields added and nothing removed, so the page
 - A full 5-player tournament is about 5 KB. The two-player files stay as they are (`kind` `round-robin`).
 
 ## Still open
-1. Names for the three new nodes, and the fifth board's label when you have it (at home, later).
+Nothing here: the names and the fifth board's label are settled (see "First run on five boards"). The list under "Built so far" has the open items.

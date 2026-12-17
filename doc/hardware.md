@@ -46,7 +46,7 @@ Each board can have a short nickname close to its label, made by reading the dig
 | 1434 | Laea | LAEA | player node |
 | 6374 | Geta | GETA | player node |
 | C2E8 | Czeb | CZEB | second N16R8, stress-test sender |
-| 6324 | Geza | GEZA | fifth SuperMini; proposed 2026-12-17 (6=G, 3=E, 2=Z, 4=A), kajjeb can change it |
+| 6324 | Geza | GEZA | fifth SuperMini; 6=G, 3=E, 2=Z, 4=A; played the first 5-node tournament 2026-12-16 |
 
 
 ### How to identify a board
