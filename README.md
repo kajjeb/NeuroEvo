@@ -14,23 +14,23 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 
 Projects 3, 4 and 5 are planned and built in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them.
 
-## Where things stand (2026-12-16)
+## Where things stand (2026-12-17)
 A one-screen map. Detail for each line is further down under "Status" and "Next steps".
 
 | Part | State | Next thing to do |
 | --- | --- | --- |
 | 0. Engine | Done. 101 native tests pass; Cardputer trainer at 0.0.5. | Nothing planned. |
 | 1a. Gateway display | Code written, on hold: the N16R8 board 8870 does not fit the display carrier. | Wait for the right board or carrier, then test rotation and touch ([doc/gateway-display.md](doc/gateway-display.md)). |
-| 1b. Gateway ESP-NOW | Done and running (gateway 1.7.8 on N16R8 BAD4). Paced sends written and flashed. | Review the pacing logs after several days ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
-| 1c, 1d. Nodes and their ESP-NOW | Done. Nodes 1B88 and 1024 on 1.5.4. | Nothing planned. |
+| 1b. Gateway ESP-NOW | Done. Gateway 1.8.5 on N16R8 BAD4. Paced sends settled the NO_MEM wedge: a 36 h log review was clean (36 tournaments, 666,278 sends, 0 refused), and the first full 5-node tournament had 0 refused, 0 dropped, 0 send errors. | Nothing planned ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
+| 1c, 1d. Nodes and their ESP-NOW | Done. Five SuperMini nodes on 1.5.6: Ibby (1B88), Loza (1024), Laea (1434), Geta (6374), Geza (6324). | Nothing planned. |
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
 | 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display waits for a carrier-compatible N16R8. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); retro display when the board arrives. |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
-| 1h. More nodes, pyramid tournament | Rules decided 2026-12-16 (`doc/step1h-options.md`). Gateway 1.8.1 (up to 5 nodes: two nodes = old setup, three or more = "Tournament of Power" mode; site file for 5 players) flashed on BAD4 and tested with 2 nodes on 2026-12-16 (1000 games, upload HTTP 201). Stadium page draws the replay per player and the bracket with the preliminary grid. | Gateway screen for 5 players; the two-matches-at-once traffic test (`parallelMatches`); real test with 3 and then 5 boards; names for the new nodes and the label of the fifth board. |
+| 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (waits for a carrier-compatible N16R8); the two-matches-at-once traffic test (`parallelMatches`, next); decide the 1000-game cap for 2-node tournaments. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Plans only, in the private repo. | See that repo's README ("Next steps"). |
 
-Suggested order from here: review the pacing logs, finish the 1g site items, solder the sound parts (1f), then start 2a. Step 1a waits on hardware.
+Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Steps 1a and the retro display (1f) wait on hardware.
 
 ## Getting the code
 ```bash
@@ -100,7 +100,7 @@ Steps follow [`Artificial Neural Network/ESP32-S3/README.md`](https://github.com
 - [x] f (first part). Arrival announcement (`lib/GatewaySound/`, `src/gateway/Sound.h`, `doc/gateway-sound.md`): a voice clip plays when a new node joins, on a MAX98357A I2S amplifier (or the Cardputer's speaker). Checked on the Cardputer 2026-12-08 (`a`, boot and node joins). Clip: the stadium announcer, "Ladies and gentlemen! A legendary Champion has entered the arena!" (gateway 1.6.3, public-domain Piper voice `en_US-ljspeech-high`, made with `tools/hype_voices.sh`). Serial `r` restarts the gateway (1.6.1). Still to try: the N16R8 with the MAX98357A and a speaker, when the parts arrive.
 - [ ] f. Retro-style gateway display and hourly journal-style reports (planned: each node sends a post-tournament report; the winner's becomes a post-match interview). Ideas: prewritten sentences picked by the results (as in microcontroland) and a mood score that rises with win streaks (as in M5PORKCHOP).
 - [ ] g. Results site, **Tic Tac Toe Stadium**: GitHub only, no server (kajjeb's choice; options compared in `doc/results-site-options.md`). Separate public repo [kajjeb/Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium), live at https://kajjeb.github.io/Tic-tac-toe-stadium/; its first version is up, with a 3D arena (three.js) and original Meshy AI characters: two rigged fighters with idle, victory and defeat animations and seven crowd fan types (stadium PRs 2 to 6). English first, French added as we go. Still to do: the GitHub Action that keeps the index and RSS feed current, the French text, and the gateway upload (one JSON file per tournament). The "intranet café" now belongs to BobNet (project 2), with its own repo and site later.
-- [ ] h. More player nodes in a pyramid-style tournament, after step g (added to the plan 2026-12-08). Decided 2026-12-16 (`doc/step1h-options.md`): up to 5 players; prelims in 5 rounds (one player rests each round, 100 games a match, win 2, draw 1); then a single-elimination playoff bracket from the seeds (500 games a match); a silent node is withdrawn and the tournament goes on; fresh every tournament; one blended rival model.
+- [x] h (mostly). More player nodes in a pyramid-style tournament, after step g (added to the plan 2026-12-08). Built and run on five boards 2026-12-16: 3000 games in 8 min 28 s, clean (details in `doc/step1h-options.md`). Still open: gateway screen for 5 players, the two-matches-at-once test, the 1000-game cap for 2-node tournaments. Decided 2026-12-16 (`doc/step1h-options.md`): up to 5 players; prelims in 5 rounds (one player rests each round, 100 games a match, win 2, draw 1); then a single-elimination playoff bracket from the seeds (500 games a match); a silent node is withdrawn and the tournament goes on; fresh every tournament; one blended rival model.
 
 ### Project 2: Bobiverse probes
 Project 2 now lives in [kajjeb/Von-Neumann-probe-Bobiverse-](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-): its plan (`doc/plan.md`), Meshy prompts, 23 web-ready 3D models (BobNet signs and relays, star-chart table, map pins and scenery, probes in four states, four probe avatars), a list of 26 real stars for the map, and a first **BobNet site** (3D star chart, fleet, avatars, journal) running on sample data, live on GitHub Pages since 2026-12-09. It uses this repo's engine (`Mlp<9,6,3>`).
@@ -136,8 +136,8 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.8.5 (1.8.2 on the board) |
-| Player node | `src/node/` | 1.5.5 (1.5.4 on the boards) |
+| Gateway | `src/gateway/` | 1.8.5 (on the board) |
+| Player node | `src/node/` | 1.5.6 (on the boards) |
 | Fake node (test tool) | `src/fake_node/` | 1.2.3 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
 
@@ -162,7 +162,7 @@ pio device monitor                  # USB serial log
 All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port options for the Windows PC and the Steam Deck: [COMMANDS.md](COMMANDS.md).
 
 ## Next steps
-Updated 2026-12-16. The journal part of step 1f is live (gateway 1.7.12: interviews and moods, see [doc/gateway-journal.md](doc/gateway-journal.md)). Step 1g works live: the gateway (1.7.8) uploads a JSON file per tournament to the stadium repo and the first upload was accepted (HTTP 201) on 2026-12-14. Paced ESP-NOW sends are written (gateway 1.6.9, [PR 59](https://github.com/kajjeb/NeuroEvo/pull/59)) and waiting for a log review. The 2.8" screen is on hold (see "Waiting for parts").
+Updated 2026-12-17. Step 1h ran its first full 5-node Tournament of Power on 2026-12-16 (see "Step 1h" below). The journal part of step 1f is live (gateway 1.7.12: interviews and moods, see [doc/gateway-journal.md](doc/gateway-journal.md)). Step 1g works live: the gateway (1.7.8) uploads a JSON file per tournament to the stadium repo and the first upload was accepted (HTTP 201) on 2026-12-14. Paced ESP-NOW sends are written (gateway 1.6.9, [PR 59](https://github.com/kajjeb/NeuroEvo/pull/59)) and waiting for a log review. The 2.8" screen is on hold (see "Waiting for parts").
 
 ### Done: step 1e, nodes keep learning between games (merged in [PR 32](https://github.com/kajjeb/NeuroEvo/pull/32), marked done 2026-12-15)
 Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second choices count), and it learns its rival's habits from the boards it is sent (kajjeb's choice). Tournaments: 1000 games or 15 minutes (gateway 1.6.4). Saves to flash at most every 15 minutes on every board. PC simulation in `doc/player-node.md`; board test steps in `doc/step1e-board-test.md` (`tools/tournament_log.py`).
@@ -170,7 +170,7 @@ Node 1.5.0: in phase 2 each node is scored as it really plays (its `vary` second
 - [x] Baseline, both nodes on 1.3.0: two tournaments, Goku 374 wins, Vegeta 329, 297 draws; then 337, 331, 332 (Vegeta: 33.0% wins, 31.5% draws, 35.6% losses).
 - [x] Vegeta on 1.5.0 against Goku on 1.3.0, one night (2026-12-09, 16 tournaments of 1000 games): Vegeta's losses fell from 35.5% to 22.2% (the PC simulation predicted 7 to 9 points), draws rose from 31.4% to 39.9% (`doc/player-node.md`, "Board test of step e"). One pair and one night only: next, flash 1.5.0 on Goku too, or swap the versions, to rule out a stronger Vegeta champion.
 - [ ] Follow-up: both nodes went silent at once after about 17 hours (gateway kept running; every tournament after that stopped with 0 games), and all three boards restarted together at about 21:16 with nobody touching them. Probably shared USB or hub power, not firmware; confirm, and use a powered hub with the Deck's sleep off.
-- [ ] Follow-up: tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it.
+- [ ] Follow-up: two-node tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it. Still undecided; a 5-node Tournament of Power plays about 3000 games in 8 to 9 minutes, so it fits the 20-minute limit.
 - [ ] Later: train on both cores on the SuperMini (measure first, since the WiFi task shares the second core).
 
 ### Done: ESP-NOW "out of memory" wedge (step 1b, PRs 48, 49, 57, 59)
@@ -181,10 +181,21 @@ Twice (2026-12-09 and 2026-12-11) every gateway send was refused with `ESP_ERR_E
 - [x] ESP-NOW stress test, apart from the game (`espnow_stress` firmware, written; steps in `doc/espnow-stress.md`): one board sends to another as fast as it can and counts sends until the first refusal, then the same with a fixed gap (for example 10 and 50 per second), then paced (one in flight). If the wedge comes after about the same number of sends at every speed, the number of sends is the issue; if only the fast runs wedge, speed is. Also tells the real send rate limit.
 - [x] Pacing: one packet in flight, the next after the send callback (deadline 20 ms). Stress test (`espnow_stress` 1.2.3, [PR 57](https://github.com/kajjeb/NeuroEvo/pull/57)): never refused in 18.5 million paced sends on an N16R8, 0 lost. Written in gateway 1.6.9 (`p` toggles it), nodes 1.5.4 rebuilt with it.
 - [x] Pacing log review: gateway 1.7.8 on BAD4 with nodes 1B88 and 1024, 2026-12-14 21:41 to 12-16 09:45: 0 refused, 0 dropped, at most 2 packets waiting, 257 sends on the 20 ms deadline (about 7 per tournament), RAM steady (dips to 184 KB during the HTTPS upload, back to 251 KB).
-- [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes.
+- [ ] Slower tournaments: about 1000 games in 10 minutes (500 ms between games) instead of 3 minutes. Not needed so far: pacing alone kept 5 nodes clean at full speed (see the 1000-game cap question in step 1e).
 - [ ] Staggered radio start: every board waits 1.5 s plus a random 0 to 3 s before starting WiFi, so boards on one power supply do not all draw their start-up peak (about 730 mA on an S3) at once after a power cut (idea from the microcontroland author; may explain the restart of all three boards on 2026-12-09).
 - [x] ~~Optional: more WiFi send buffers~~: not needed, pacing was enough.
-- [ ] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost.
+- [x] Carry the lessons to Project 2 step c (BobNet radio): pacing, the cure ladder, and a TICK that still gets through when packets are lost (Bobiverse PRs 14 and 15).
+
+### Step 1h: five nodes, Tournament of Power (first full run 2026-12-16)
+Rules and settings: `doc/step1h-options.md`. Gateway 1.8.5 on BAD4, nodes 1.5.6 on Ibby (1B88), Loza (1024), Laea (1434), Geta (6374) and Geza (6324).
+- [x] Gateway logic for 2 to 5 nodes, prelim rounds and playoff bracket (gateway 1.8.0 to 1.8.1); site file and stadium page draw the bracket.
+- [x] Wipe command (gateway 1.8.3, node 1.5.5), verified on the boards: serial `W` twice, or the BOOT button held 5 s; refused during a tournament.
+- [x] Board nicknames shown as player names (gateway 1.8.2): Ibby, Loza, Laea, Geta, Geza (also Czeb, Eseven, Babito for other boards).
+- [x] Nodes report firmware and `vary` (node 1.5.6, gateway 1.8.4); the site shows a Firmware column.
+- [x] First full 5-node tournament: 3000 games in 8 min 28 s; places Geta, Geza, Loza, Ibby, Laea; 0 refused, 0 dropped, 0 send errors; upload HTTP 201.
+- [ ] Gateway screen for 5 players (needs a carrier-compatible N16R8).
+- [ ] Two-matches-at-once traffic test (`parallelMatches`, written next).
+- [ ] 1000-game cap decision for 2-node tournaments.
 
 ### Step 1g: Tic Tac Toe Stadium site
 GitHub only, no server: the gateway writes one JSON file per tournament to the [Tic-tac-toe-stadium](https://github.com/kajjeb/Tic-tac-toe-stadium) repo and GitHub Pages shows it (https://kajjeb.github.io/Tic-tac-toe-stadium/). Options and the recommendation: `doc/results-site-options.md`. The site is up and the gateway upload works on the board.
@@ -193,7 +204,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [x] Interviews: newspaper-style boxes fed by `data/journal.json`, separate from the 3D replay, with a mood tag in each box's kicker line and the stadium colours (stadium PRs 10 to 14). Format: the stadium repo's `doc/data-format.md`.
 - [x] Gateway upload (gateway 1.7.0 to 1.7.8, `doc/gateway-site-upload.md`, [PR 50](https://github.com/kajjeb/NeuroEvo/pull/50)): one JSON file per tournament, token limited to the site repo. Works on the board: first upload HTTP 201 on 2026-12-14, after fixes for the WiFi join, DNS and NTP time, and pinned GitHub root certificates (1.7.8).
 - [x] Hourly upload checked 2026-12-16: one file every hour since 2026-12-15 02:06 UTC, no gaps, Action and Pages builds succeed. Data is CC BY 4.0 (code stays MIT).
-- [ ] ESP-NOW after the upload: the channel moves to the router's channel after each join; confirm in the pacing log review.
+- [x] ESP-NOW after the upload: confirmed in the 36 h pacing log review (2026-12-16) and again in the 5-node run (0 refused, 0 dropped, upload HTTP 201).
 
 ### Waiting for parts (N16R8 gateway received 2026-12-09; MAX98357A and speakers received 2026-12-11, still to solder)
 - [ ] **On hold:** the N16R8 board 8870 is not compatible with the owner's display board (carrier), so the step 1a display test waits for the right board or carrier. The `gateway_uart` env ([PR 58](https://github.com/kajjeb/NeuroEvo/pull/58)) stays valid for any N16R8 on the COM/UART socket.
@@ -210,7 +221,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
 - [ ] 1h: more player nodes in a pyramid-style tournament (after 1g; rules decided, see `doc/step1h-options.md`).
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
 - [x] Job C: moods (gateway 1.7.10, retuned in 1.7.11, live on the board). A mood score per node (Porkchop-style: win margin on decisive games and streak raise it, a fade pulls it back) picks one of three sentence pools: boastful from 15, humble at -5 or less, calm between. Gateway 1.7.12 gives each mood 8 openers and 8 closers (EN and FR), including a few short homage one-liners the owner approved. Still open: a mood that also moves during a tournament (needs nodes to send signals; not now).
-- [ ] Check ESP-NOW after the hourly WiFi upload (the gateway joins the router, so ESP-NOW moves to the router's channel).
+- [x] Check ESP-NOW after the hourly WiFi upload: clean (see step 1g).
 
 ### Projects 2 to 5
 - Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
