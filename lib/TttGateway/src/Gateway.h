@@ -38,6 +38,24 @@ struct Settings {
     uint16_t gamesPerMatch = 100;
     uint16_t gamesPerPlayoffMatch = 500;
     bool playoffs = true;                 // false: prelims only
+    // Step 1h traffic test: in a prelim round the two matches are played at the same time (two "lanes",
+    // each with its own game). Playoffs stay one match at a time. Off by default; with off the
+    // behaviour is exactly the old one-game-at-a-time schedule. Meant to measure how ESP-NOW copes
+    // with two conversations at once (doc/step1h-options.md, "Later test").
+    bool parallelMatches = false;
+};
+
+// Counters for the traffic test, per tournament (reset when one starts). Cheap to keep always on.
+struct Traffic {
+    uint32_t sends = 0;          // every packet the gateway handed to the radio
+    uint32_t retries = 0;        // of those: a repeat of a message that was not answered in time
+    uint32_t moveRequests = 0;   // MoveRequests posted (a move to ask for, or an end-of-game notice)
+    uint32_t games = 0;          // games finished
+    uint32_t forfeits = 0;       // games lost by silence
+    uint32_t rejected = 0;       // move replies refused (stale, wrong mode, illegal)
+    uint8_t maxGamesAtOnce = 0;  // most games on at the same time (2 = parallel lanes were used)
+    uint32_t parallelRounds = 0; // prelim rounds played with two lanes
+    uint32_t firstMs = 0, lastMs = 0;   // time of the first and the last game ended (for games per second)
 };
 
 // One of the player places ("slots": 0 = player 1, 1 = player 2, ...), held
@@ -58,7 +76,8 @@ struct Node {
     tttlink::Inbox in;     // this node's last message and our answer, to repeat on a retry
 };
 
-// Where the gateway is in the tournament cycle. Not the curriculum phase of training.
+// Where the gateway is in the tournament cycle. Not the curriculum phase of training. With two lanes
+// (parallelMatches) Gateway::phase() shows lane 0's phase while it has a match, else Playing.
 enum class Phase : uint8_t {
     Idle,      // nodes train; waiting for the TICK
     Starting,  // ModeCommand(play) sent, waiting for both acks
@@ -92,6 +111,20 @@ public:
     virtual void tournamentEnded(uint16_t /*id*/, bool /*completed*/) {}
 };
 
+// One game stream: a pair of nodes, the game they are playing and the match it belongs to. With
+// Settings::parallelMatches off only lane 0 is used.
+struct Lane {
+    gwui::Match match = gwui::Match("player 1", "player 2");
+    Phase phase = Phase::Idle;           // Idle: no match on this lane (not used, or finished and waiting for the other lane)
+    int seat[2] = {0, 1};                // slots of the two players in this lane's match
+    Pair cur = {0, 1};                   // the match, in participant numbers (a = better seed in playoffs)
+    uint32_t nextActionMs = 0;
+    bool awaitingMove = false;           // a MoveRequest is out, waiting for its MoveReply
+    bool requestPending = false;         // the next MoveRequest goes out at nextActionMs
+    uint16_t matchGames = 0, matchTarget = 0;
+    uint16_t matchPts[2] = {0, 0};
+};
+
 class Gateway {
 public:
     Gateway(tttlink::Radio& radio, Events& events, const Settings& settings, uint16_t firstSeq);
@@ -113,7 +146,7 @@ public:
 
     Settings& settings() { return settings_; }
     Phase phase() const { return phase_; }
-    const gwui::Match& match() const { return match_; }
+    const gwui::Match& match() const { return lane_[0].match; }
     const Node& node(int slot) const { return nodes_[slot]; }
     int nodeCount() const {
         int c = 0;
@@ -121,7 +154,12 @@ public:
         return c;
     }
     // The node in a seat of the current match (seat 0 or 1, as gwui::Match counts players).
-    int slotOfSeat(int seat) const { return seat_[seat]; }
+    int slotOfSeat(int seat) const { return lane_[0].seat[seat]; }
+    int slotOfSeat(int lane, int seat) const { return lane_[lane].seat[seat]; }
+    // Which lane a match belongs to (the events hand out the lane's Match), -1 if none.
+    int laneOf(const gwui::Match& m) const { return &m == &lane_[0].match ? 0 : &m == &lane_[1].match ? 1 : -1; }
+    int lanesInUse() const { return lanes_; }
+    const Traffic& traffic() const { return traffic_; }
     bool inPlayoffs() const { return stage_ == Stage::Playoff; }
     // True during and after a tournament with three or more players ("Tournament of Power").
     bool powerMode() const { return np_ > 2; }
@@ -134,25 +172,28 @@ private:
     int slotOf(const Mac& mac) const;
     void onStatus(int slot, const tttlink::StatusReport& s);
     void onMoveReply(int slot, const tttlink::MoveReply& r);
+    int laneOfSlot(int slot) const;   // the active lane this node plays in, or -1
+    void sendRadio(int slot);         // (re)send a node's outbox message, counted
     void sendAck(int slot, uint16_t seq, tttlink::Type type, tttlink::AckCode code, uint8_t game, int8_t nextTurn);
     template <typename T> void post(int slot, const T& msg);
     static void setName(Node& n, const tttlink::StatusReport& s);   // nickname or reported name
-    void postMoveRequest(int slot);
+    void postMoveRequest(int slot, int lane);
     void postMode(tttlink::Mode mode, bool withSummary);
-    void startGame();
-    void finishGame();
+    void startGame(int lane);
+    void finishGame(int lane);
+    void laneMatchOver(int lane, int winnerSlot);
     void endTournament(bool completed);
     void rankNodes();
-    bool pairIdle() const { return !nodes_[seat_[0]].out.busy() && !nodes_[seat_[1]].out.busy(); }
+    bool pairIdle(int l) const { return !nodes_[lane_[l].seat[0]].out.busy() && !nodes_[lane_[l].seat[1]].out.busy(); }
     bool allIdle() const;
-    int moverSlot() const { return seat_[match_.playerOf(match_.toMove())]; }
-    int seatOf(int slot) const { return seat_[0] == slot ? 0 : 1; }
+    int moverSlot(int l) const { return lane_[l].seat[lane_[l].match.playerOf(lane_[l].match.toMove())]; }
+    int seatOf(int l, int slot) const { return lane_[l].seat[0] == slot ? 0 : 1; }
     // Step 1h: schedule and matches
     int activeCount() const;
     void beginNextMatch();
     bool pickMatch(Pair& p, uint16_t& games);
     void startPlayoffs();
-    void finishMatch(int winnerSlot);
+    void finishMatch(int lane, int winnerSlot);
     void withdraw(int slot);
     void setModes();
     bool better(int i, int j) const;
@@ -165,27 +206,23 @@ private:
     Settings settings_;
     enum class Stage : uint8_t { Prelim, Playoff };
     Node nodes_[kMaxPlayers];
-    gwui::Match match_;
+    Lane lane_[2];
+    int lanes_ = 1;                // lanes in use in the current round (2 only with parallelMatches)
+    Traffic traffic_;
     Phase phase_ = Phase::Idle;
     uint32_t now_ = 0;
-    uint32_t nextTickMs_ = 0, tournamentStartMs_ = 0, nextActionMs_ = 0;
+    uint32_t nextTickMs_ = 0, tournamentStartMs_ = 0;
     uint32_t tick_ = 0;
     uint16_t tournamentId_ = 0, gamesThisTournament_ = 0;
     uint16_t ackSeq_;              // seq for our own Acks, counted apart from the Outbox seqs
-    bool awaitingMove_ = false;    // a MoveRequest is out, waiting for its MoveReply
-    bool requestPending_ = false;  // the next MoveRequest goes out at nextActionMs_
     bool stopRequested_ = false, completed_ = false;
     // The tournament's cast and schedule. A "participant" is a node that was joined when the tournament
     // began; part_[i] is its slot. Prelim rounds and the bracket speak in participant numbers.
     int np_ = 0;
     int part_[kMaxPlayers] = {};
-    int seat_[2] = {0, 1};                // slots of the two players in the current match
     Stage stage_ = Stage::Prelim;
     int roundIdx_ = 0, pairIdx_ = -1;
     Round round_;
-    Pair cur_ = {0, 1};                   // the current match, in participant numbers (a = better seed in playoffs)
-    uint16_t matchGames_ = 0, matchTarget_ = 0;
-    uint16_t matchPts_[2] = {0, 0};
     uint16_t h2h_[kMaxPlayers][kMaxPlayers] = {};   // points participant i took from j in the prelims
     Bracket bracket_;
     int seedPart_[kMaxPlayers] = {};      // playoff seed -> participant
