@@ -335,6 +335,9 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | withdrawn | A player that went silent in the middle of a tournament and is left out of the rest of it. |
 | forfeit | A game lost because a player did not answer. |
 | points per game | Win 1, draw 0.5, loss 0, divided by games played. Used so players with fewer games are not punished. |
+| lane | One game stream in the gateway: a pair of nodes, its game, its match score and timers. `parallelMatches` uses two lanes in a prelim round. |
+| `parallelMatches` | Gateway setting (off by default, serial `q`): the two matches of a prelim round are played at the same time, as a traffic test for ESP-NOW. |
+| `Traffic` | The gateway's counters per tournament (sends, repeats, move requests, forfeits, most games at once), printed as `[traffic]`. |
 | head-to-head | The result between two tied players only, used first to break a tie. |
 
 ## Tests (test/)
