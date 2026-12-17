@@ -42,7 +42,7 @@ tools/flash.sh BAD4     # terminal "Gateway"  (gateway_headless; add --env gatew
                         # terminal "Commands": for git, pio test, tournament_log.py
 tools/flash.sh 1434     # Laea, third node (node)
 tools/flash.sh 6324     # Geza, fifth SuperMini, player node (env node)
-tools/flash.sh 6374     # Geta, stress-test partner of 1434 (espnow_stress; flash 1434 with --env espnow_stress too)
+tools/flash.sh 6374     # Geta, sixth SuperMini, player node (env node)
 tools/flash.sh C2E8     # Czeb, second N16R8: ESP-NOW stress-test sender only (espnow_stress_n16r8, needs PR 55)
 tools/flash.sh 8870     # Babito, N16R8 with the screen, on its COM/UART port (gateway_uart)
 tools/flash.sh E170     # Eseven, Cardputer (cardputer_ttt; add --env gateway_cardputer for the stand-in gateway)
