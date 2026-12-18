@@ -12,7 +12,7 @@ Numbered from 0; firmware versions start with this number (see "Firmware version
 4. **UT ADR** (ultrasonic testing: PAUT / TFM encoded scans from FMC data): the same CNN approach as project 3, run on reduced inputs (TFM frames or C-scan strips treated as images). Separate track.
 5. **3D UT viewer** (PC): shows an encoded UT scan as a transparent "glass" part with every indication in full 3D, like industrial CT does for X-rays. Reads the same scan files as project 4 and builds the same 3D volume, which then feeds both the viewer and the project 4 model. Runs on the PC, not on an ESP32.
 
-Projects 3, 4 and 5 are planned and built in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them.
+Projects 3, 4 and 5 moved on 2026-12-18 to their own, separate project ("NDT automated defect recognition"), run apart from this one. Their plans and code stay in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation); this README only lists them. Status and next steps for 3 to 5 are tracked there, not here.
 
 ## Where things stand (2026-12-17)
 A one-screen map. Detail for each line is further down under "Status" and "Next steps".
@@ -28,7 +28,7 @@ A one-screen map. Detail for each line is further down under "Status" and "Next 
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (waits for a carrier-compatible N16R8); the two-matches-at-once traffic test (`parallelMatches`, next); decide the 1000-game cap for 2-node tournaments. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
-| 3, 4, 5. NDT | Plans only, in the private repo. | See that repo's README ("Next steps"). |
+| 3, 4, 5. NDT | Moved to the separate NDT project on 2026-12-18; plans only, in the private repo. | Not tracked here. See the private repo's README ("Next steps"). |
 
 Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Steps 1a and the retro display (1f) wait on hardware.
 
@@ -113,8 +113,8 @@ Its plan has lettered steps like project 1 (Bobiverse PR 5), each in that repo's
 - [ ] f. BobNet site live: gateway uploads, probes on the 3D star chart, journal.
 - [ ] g. More fleets. h. Helpers ("guppies"): mining, trade, drones. i. Planets and a 3D universe from Earth.
 
-### Projects 3, 4 and 5: NDT (private repository)
-The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
+### Projects 3, 4 and 5: NDT (separate project, private repository)
+These three moved on 2026-12-18 to their own project, so this README no longer follows them. The plans, steps, data rules and code for projects 3, 4 and 5 live in the private repository [kajjeb/ESP32-RT-ADR-ndt-evaluation](https://github.com/kajjeb/ESP32-RT-ADR-ndt-evaluation). In short:
 - **3. RT ADR:** a small int8 CNN, trained on the PC, flags possible defects in X-ray images for a qualified inspector. ESP32-S3 N16R8 first, then CoreP4X. Includes a NeuroEvo vs CNN comparison step.
 - **4. UT ADR:** the same approach on PAUT / TFM encoded scans, using reduced inputs (TFM frames or C-scan strips).
 - **5. 3D UT viewer:** a PC program that shows encoded UT scans in 3D and shares its data with project 4.
@@ -228,7 +228,7 @@ GitHub only, no server: the gateway writes one JSON file per tournament to the [
   - [x] Own repo, Meshy prompts, 23 models, real star list (Bobiverse PRs 1, 2).
   - [x] First BobNet site on sample data: 3D star chart, fleet, avatars, journal (Bobiverse PR 3).
   - [x] GitHub Pages on for the BobNet site (2026-12-09).
-- Projects 3, 4 and 5: next steps and open questions are in the private repository's README.
+- Projects 3, 4 and 5: moved to the separate NDT project (2026-12-18). Next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
 - Bobiverse: the two missing inputs (seven are named: ambition, ego, fear, curiosity, probe brotherhood, space anomaly, extra-terrestrial encounter), and which personality inputs are fixed at birth and which change over time. Decided 2026-12-09: probes replicate inside their own node (5 SuperMini nodes, one founder each, drift in the fixed-at-birth inputs), so no networks go over ESP-NOW; how many probes fit per node is still to measure. Probes pick a name at birth from a geek-lore list (`data/names.json` in the Bobiverse repo), the one closest to their personality. Factions (and later faction conflicts) and events that shift the probes' inputs are future ideas.
