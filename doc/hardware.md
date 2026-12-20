@@ -81,6 +81,14 @@ Each board can have a short nickname close to its label, made by reading the dig
 | Raspberry Pi Touch Display 2 (7") | 3, 4: NDT, step g | | maybe | | | |
 | SmartiPi Touch Pro 3 Large case | 3, 4: NDT, step g | | maybe | | | Holds the Pi 5 and the 7" display |
 
+## Pinouts and compatibility
+
+Pinout drawings and per-board notes live in the private `kajjeb/lab-notebook` repo, folder `hardware/pinouts/` (SuperMini, N16R8 DevKitC-1 in both layouts, the 2.8" display expansion board, Lonely Binary N16R8 and base). Link only; the facts below are the ones that matter for this project.
+
+- **Display carrier fit.** The carrier takes the N16R8 clone layout with 21 pins per side. The Espressif DevKitC-1 layout has 22 pins per side in a different order and will not line up. The Lonely Binary N16R8 is also the 22-pin layout. This is the likely reason board 8870 was "not compatible" on 2026-12-14; count its pins per side to confirm.
+- **Carrier wiring** (from the androidcrypto guide, matches PR 15, not yet metered): TFT CS 14, RST 21, DC 47, MOSI 45, SCK 3, MISO 46, backlight tied to 3.3 V; touch CLK 42, CS 1, DIN 2, DO 41. The OLED header shares GPIO 41/42 with touch, and the DHT11 and potentiometer default to GPIO 2/1, which clash with touch. The guide's DHT11 workaround uses GPIO 36, which is octal PSRAM on the N16R8: do not use it. The S1-S4 servo and KEY pins are not shown in any image.
+- **Pins to avoid:** GPIO 35-37 on the N16R8 (octal PSRAM; free on the SuperMini), GPIO 19/20 (native USB), GPIO 43/44 (UART0), strapping pins 0, 3, 45, 46 (GPIO 45 must be low at reset), GPIO 48 (RGB LED), and ADC2 (GPIO 11-20), which cannot be read while ESP-NOW/Wi-Fi is on.
+
 ## Development machines
 
 | Item | Role / project | Qty | Status | Where bought | Price | Notes |
