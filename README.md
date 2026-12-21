@@ -129,6 +129,7 @@ Open items only (moved 2026-12-20; the full step lists, done items and board tes
 - [ ] 1a on the N16R8: flash `gateway`, check the boot log (16 MB flash, 8 MB PSRAM), touch calibration and pressure threshold. Open: screen rotation 1 or 3 (`doc/gateway-display.md`, "Guesses to check on the board").
 - [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
 - [ ] 1f: retro-style gateway display (waits for a carrier-compatible N16R8).
+- [ ] Display option for 1a, 1f and 2e: the Waveshare ESP32-S3-Touch-LCD-1.54 (240x240 touch, 16 MB flash, 8 MB PSRAM) is one board with screen, speaker and microphones, so it avoids the carrier-fit problem. Expected week of 2026-12-21; see `doc/hardware.md`. Nothing built yet.
 
 ### Follow-ups and later
 - [ ] Follow-up: both nodes went silent at once after about 17 hours (gateway kept running; every tournament after that stopped with 0 games), and all three boards restarted together at about 21:16 with nobody touching them. Probably shared USB or hub power, not firmware; confirm, and use a powered hub with the Deck's sleep off.
