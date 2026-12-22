@@ -70,7 +70,7 @@ My suggestion: run a) first, compare the loss rate against the 22 % we measured 
 - Nothing in the protocol is two-player: the sender is the MAC, a StatusReport and a ModeCommand are per node, and `rank` is a number. Protocol version 1 can stay. The site file format already says "any number of players" and has `kind` and `round` fields reserved for step 1h.
 - A tournament is 1000 games or 15 minutes, played at about 5 games a second (1000 games in about 3 minutes), one packet in flight, about 90 gateway sends a second at the peak (`doc/gateway-espnow.md`).
 - Training sends 2 packets per node per 30 s. A node in play mode with no packet for 2 minutes goes back to training.
-- Boards owned: 5 SuperMinis. Four have a label: 1B88, 1024 (players), 1434 and 6374 (stress-test pair, `tools/boards.sh`). The fifth is 6324 (Geza), a player node.
+- Boards owned: 5 SuperMinis (1024 broke on 2026-12-21: USB connector torn off, so four are usable; Tournament of Power runs with four). Four have a label: 1B88, 1024 (players), 1434 and 6374 (stress-test pair, `tools/boards.sh`). The fifth is 6324 (Geza), a player node.
 - Each node keeps one rival model (96 positions, step 1e) built from "the opponent". With several opponents this model would blend them all.
 
 ## 1. Bracket rules (the options considered; the decision is above)
