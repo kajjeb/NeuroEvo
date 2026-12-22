@@ -70,7 +70,7 @@ My suggestion: run a) first, compare the loss rate against the 22 % we measured 
 - Nothing in the protocol is two-player: the sender is the MAC, a StatusReport and a ModeCommand are per node, and `rank` is a number. Protocol version 1 can stay. The site file format already says "any number of players" and has `kind` and `round` fields reserved for step 1h.
 - A tournament is 1000 games or 15 minutes, played at about 5 games a second (1000 games in about 3 minutes), one packet in flight, about 90 gateway sends a second at the peak (`doc/gateway-espnow.md`).
 - Training sends 2 packets per node per 30 s. A node in play mode with no packet for 2 minutes goes back to training.
-- Boards owned: 5 SuperMinis. Four have a label: 1B88, 1024 (players), 1434 and 6374 (stress-test pair, `tools/boards.sh`). The fifth is 6324 (Geza), a player node.
+- Boards owned: 5 SuperMinis (1024 broke on 2026-12-21: USB connector torn off, so four are usable; Tournament of Power runs with four). Four have a label: 1B88, 1024 (players), 1434 and 6374 (stress-test pair, `tools/boards.sh`). The fifth is 6324 (Geza), a player node.
 - Each node keeps one rival model (96 positions, step 1e) built from "the opponent". With several opponents this model would blend them all.
 
 ## 1. Bracket rules (the options considered; the decision is above)
@@ -220,4 +220,18 @@ Nothing here: the names and the fifth board's label are settled (see "First run 
 - **Events and screen:** the events carry the lane's `Match`; the screen follows lane 0 only. `gw->laneOf(match)` says which lane. The site file attributes each game to its match by the pair of players (`PowerReport`), so mixed games land in the right match.
 - **Counters** (`Traffic`, reset per tournament, printed as a `[traffic]` line after each Tournament of Power): sends, repeats, move requests, forfeits, refused replies, most games at once, parallel rounds, games per second, send errors since start. The `[radio]` line (accepted, callbacks, in flight, RAM) prints as before.
 - **PC tests:** `test_gateway_tourney` (parallel plays the same 14 matches and 64 games as sequential, two games really overlap, four nodes play while one trains, three players use one lane, a silent node does not stop the other lane, the time limit ends cleanly) and `test_power_report` (games of two matches arriving mixed). Not built with PlatformIO here: the firmware file `src/gateway/main.cpp` was changed but only the hardware-free libraries were compiled and tested (g++ with Unity); build it with `pio run -e gateway_headless` before flashing.
-- **To do on the boards (needs your flash):** flash gateway 1.9.0 on BAD4 (nodes stay on 1.5.6, no protocol change). Run 3 tournaments with `q` off, then 3 with `q` on, same five nodes. Compare games per second, repeats, move requests, refused replies, the `[radio]` counters and send errors, and whether the wedge appears earlier. `tools/tournament_log.py` reads the logs.
+- **Board run (2026-12-21):** gateway 1.9.0 on BAD4, nodes Ibby (1B88), Laea (1434), Geta (6374), Geza (6324) on 1.5.6 (Loza was broken). Tournaments 2 to 6 of that boot, 2100 games each; tournament 1 had only 3 nodes and is left out.
+
+| Run | Games/s | Time | Sends | Repeats | Move requests | Refused / forfeits / send errors |
+|---|---|---|---|---|---|---|
+| One at a time, T2 | 6.27 | 5 min 35 s | 38,586 | 8 | 21,358 | 0 / 0 / 0 |
+| One at a time, T3 | 6.28 | 5 min 34 s | 38,783 | 6 | 21,458 | 0 / 0 / 0 |
+| Parallel, T4 | 7.37 | 4 min 45 s | 38,305 | 5 | 21,232 | 0 / 0 / 0 |
+| Parallel, T5 | 7.30 | 4 min 48 s | 38,649 | 13 | 21,400 | 0 / 0 / 0 |
+| Parallel, T6 | 7.36 | 4 min 45 s | 38,634 | 0 | 21,399 | 0 / 0 / 0 |
+
+- **Speed:** parallel is about 17 percent faster (7.34 against 6.28 games a second), not 2 times. So the nodes' thinking time is not the main cost; the radio and the gateway's one-at-a-time send queue are. It saves about 50 s on a 4-node tournament.
+- **Load:** about 18 sends per game in both modes, so parallel does not add traffic per game, it only packs it tighter. Repeats stay in the single digits (0 to 13 of about 38,000), the same as sequential.
+- **Health:** 0 refused sends, 0 forfeits, 0 refused replies, 0 send errors in all five runs; RAM lowest 184 KB (during the HTTPS upload, as before); at most 2 packets not acked in total. The wedge did not show up in parallel play.
+- **Upload:** every tournament uploaded (HTTP 201); the first PUT of each answered 422 because the hour's file name was taken, and the gateway retried with a new name, as designed.
+- **Conclusion:** parallel play is safe on this radio at this load, and a modest speed-up. Keep it off by default (sequential keeps the screen and logs simple); turn it on with `q` when a faster tournament is wanted. Project 2 can count on two conversations at once being fine with paced sends.

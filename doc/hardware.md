@@ -4,7 +4,7 @@ Every board, part and machine used in the NeuroEvo projects. Keep it up to date 
 
 **How to edit:** change the row, or copy a row and fill it in. Status is one of `owned`, `ordered`, `planned`, `maybe`.
 Leave a cell empty when you don't know it. Prices in the currency you paid in, shipping included if you like (say so in Notes).
-Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 3D UT viewer (PC). "NDT" in a row means projects 3 and 4.
+Projects are numbered as in the README: 0 engine, 1 Tic-Tac-Toe, 2 Bobiverse, 3 RT ADR (X-ray), 4 UT ADR (PAUT / TFM), 5 3D UT viewer (PC). "NDT" in a row means projects 3 and 4. Projects 3 to 5 moved to their own project on 2026-12-18; their rows stay here as a record and are no longer updated in this list.
 
 ## Boards
 
@@ -23,7 +23,7 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | Label | Board | Role | Chip | Flash | PSRAM | MAC | Read on | Port name on Linux / Steam Deck (`/dev/serial/by-id/...`) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1B88 | ESP32-S3 SuperMini | 1: player node "Vegeta" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:1b:88` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:1B:88-if00` |
-| 1024 | ESP32-S3 SuperMini | 1: player node "Goku" | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
+| 1024 | ESP32-S3 SuperMini | 1: player node "Goku"; **broken 2026-12-21**: USB connector torn off, board out of use | ESP32-S3 (QFN56) rev v0.2 | 4 MB embedded (XMC) | 2 MB embedded (AP_3v3) | `8c:45:98:0c:10:24` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0C:10:24-if00` |
 | BAD4 | ESP32-S3 N16R8 dev board | 1: gateway | ESP32-S3 | 16 MB (boot log) | 8 MB (boot log, 8192 KB) | `f8:5b:1b:8b:ba:d4` | 2026-12-09 | `usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:BA:D4-if00` (the port marked USB) |
 | E170 | M5Stack Cardputer ADV | 0: trainer and test bench; 1: gateway for tests (`gateway_cardputer`) | ESP32-S3 rev v0.2 | 8 MB | none | `b8:1f:3f:6f:e1:70` | 2026-12-07 | `usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:6F:E1:70-if00` |
 | 6324 | ESP32-S3 SuperMini | 1: player node (fifth SuperMini) | not yet read with esptool | not yet read | not yet read | `8c:45:98:0d:63:24` | 2026-12-17 (from port name) | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0D:63:24-if00` |
@@ -40,7 +40,7 @@ Each board can have a short nickname close to its label, made by reading the dig
 | --- | --- | --- | --- |
 | BAD4 | BAD4 | BADA | the gateway referee; keeps its label |
 | 1B88 | Ibby | IBB | was "vegeta" (player name, unchanged) |
-| 1024 | Loza | LOZA | was "goku" (player name, unchanged) |
+| 1024 | Loza | LOZA | was "goku" (player name, unchanged); board broken 2026-12-21 (USB connector torn off) |
 | E170 | Eseven | E-17 | Cardputer |
 | 8870 | Babito | BBTO | gateway with the screen; label is a chip serial, not a MAC |
 | 1434 | Laea | LAEA | player node |
@@ -80,6 +80,15 @@ Each board can have a short nickname close to its label, made by reading the dig
 | Raspberry Pi AI HAT+ (or AI HAT+ 2) | 3, 4: NDT, step g | | maybe | | | Goes with the Raspberry Pi 5 |
 | Raspberry Pi Touch Display 2 (7") | 3, 4: NDT, step g | | maybe | | | |
 | SmartiPi Touch Pro 3 Large case | 3, 4: NDT, step g | | maybe | | | Holds the Pi 5 and the 7" display |
+
+## Pinouts and compatibility
+
+Pinout drawings and per-board notes live in the private `kajjeb/lab-notebook` repo, folder `hardware/pinouts/` (SuperMini, N16R8 DevKitC-1 in both layouts, the 2.8" display expansion board, Lonely Binary N16R8 and base). Link only; the facts below are the ones that matter for this project.
+
+- **Display carrier fit.** The carrier takes the N16R8 clone layout with 21 pins per side. The Espressif DevKitC-1 layout has 22 pins per side in a different order and will not line up. The Lonely Binary N16R8 is also the 22-pin layout. This is the likely reason board 8870 was "not compatible" on 2026-12-14; count its pins per side to confirm.
+- **Carrier wiring** (from the androidcrypto guide, matches PR 15, not yet metered): TFT CS 14, RST 21, DC 47, MOSI 45, SCK 3, MISO 46, backlight tied to 3.3 V; touch CLK 42, CS 1, DIN 2, DO 41. The OLED header shares GPIO 41/42 with touch, and the DHT11 and potentiometer default to GPIO 2/1, which clash with touch. The guide's DHT11 workaround uses GPIO 36, which is octal PSRAM on the N16R8: do not use it. The S1-S4 servo and KEY pins are not shown in any image.
+- **Pins to avoid:** GPIO 35-37 on the N16R8 (octal PSRAM; free on the SuperMini), GPIO 19/20 (native USB), GPIO 43/44 (UART0), strapping pins 0, 3, 45, 46 (GPIO 45 must be low at reset), GPIO 48 (RGB LED), and ADC2 (GPIO 11-20), which cannot be read while ESP-NOW/Wi-Fi is on.
+- **Waveshare ESP32-S3-Touch-LCD-1.54** (expected the week of 2026-12-21, not tested): ESP32-S3R8 with 16 MB flash and 8 MB PSRAM, 240x240 ST7789 touch screen (CST816), IMU, dual microphones and speaker codec, microSD, battery charging. Only I2C (GPIO 41/42) and UART (GPIO 43/44) pads are free; GPIO 48 is touch interrupt, not an RGB LED. A candidate all-in-one display for the gateway (1a, 1f) and for the BobNet gateway (2e). Full pinout in the private lab-notebook, `hardware/pinouts/waveshare-esp32-s3-touch-lcd-1.54.md` (written from Waveshare's docs; verify on the board).
 
 ## Development machines
 
