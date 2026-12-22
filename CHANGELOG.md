@@ -160,3 +160,4 @@ Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour 
 - 2026-12-16  `[docs]` Fifth SuperMini 6324 (Geza) added to the boards table and nickname table, gateway 1.8.5 (PR 76); Geta (6374) flashes on env `node` (PR 77); README note that the ESP-NOW wedge is settled by pacing (PR 75).
 - 2026-12-16  `[gateway]` First full 5-node Tournament of Power on the boards (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, places Geta, Geza, Loza, Ibby, Laea, 0 refused, 0 dropped, 0 send errors, upload HTTP 201. Docs update: README, step 1h page, glossary (this PR).
 - 2026-12-18  `[docs]` Projects 3, 4 and 5 (NDT) now run as a separate project; README, hardware list and changelog point to it, plans stay in the private repo (this PR).
+- 2026-12-21  `[docs]` Board 1024 (Loza) broken: USB connector torn off; four nodes in use. No firmware change.
