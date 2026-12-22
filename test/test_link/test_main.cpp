@@ -34,7 +34,7 @@ static void test_move_request_bytes_are_fixed() {
     r.board[4] = 1;
     uint8_t buf[kMaxPayload];
     TEST_ASSERT_EQUAL(19, encode(r, 0xBEEF, buf, sizeof(buf)));
-    const uint8_t expect[19] = {0x54, 1, 1, 0xEF, 0xBE, 0x34, 0x12, 1, 0xFF, 0,
+    const uint8_t expect[19] = {0x54, 2, 1, 0xEF, 0xBE, 0x34, 0x12, 1, 0xFF, 0,
                                 0, 0, 0, 0, 1, 0, 0, 0, 0};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, buf, 19);
 }

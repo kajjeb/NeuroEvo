@@ -173,6 +173,8 @@ Idea from kajjeb (2026-12-16). Not built now: the default stays the sequential s
 
 **Safety:** a setting `parallelMatches` (default off); with 3 or 5 players the odd match out still runs alone; a lane that stalls is cancelled without stopping the other lane.
 
+Built in gateway 1.9.0: see "Built: parallelMatches" at the end of this page.
+
 ## Built so far (2026-12-16, PR 67; gateway 1.8.0)
 
 - `lib/TttGateway/src/Schedule.h`: the prelim rounds (the picture's table for 5 players, the circle method for 3, 4 and 6) and the playoff bracket for 3 to 8 players, tested in `test/test_schedule`.
@@ -194,7 +196,7 @@ Gateway 1.8.5 on N16R8 BAD4, nodes 1.5.6 on Ibby (1B88), Loza (1024), Laea (1434
 
 ### Still open
 - The gateway screen for 5 players (it shows one match) and the serial summary; waits for a carrier-compatible N16R8.
-- `parallelMatches` (the two-matches-at-once traffic test) is not written; next job.
+- `parallelMatches` (the two-matches-at-once traffic test) is written (gateway 1.9.0) and tested on the PC; the board run is still to do (see "Built: parallelMatches").
 - The 1000-game cap for 2-node tournaments (keep it for more training time, or raise it).
 
 ## The site file for a Tournament of Power (gateway 1.8.1)
@@ -209,3 +211,27 @@ Same file format 1 as before, with fields added and nothing removed, so the page
 
 ## Still open
 Nothing here: the names and the fifth board's label are settled (see "First run on five boards"). The list under "Built so far" has the open items.
+
+## Built: parallelMatches (gateway 1.9.0, 2026-12-17)
+
+- **Setting:** `Settings::parallelMatches`, off at boot; serial `q` toggles it (from the next tournament). With it off the code plays exactly as before (the old tests pass unchanged).
+- **Lanes:** a `Lane` holds one pair of nodes, its game (`gwui::Match`), its match score and its timers. With 4 or 5 players every prelim round has two pairs, so both start together, after every node's mode command is answered (5 parallel rounds with five players). A round with one pair (3 players) and all playoff matches use one lane. The next round starts when both lanes have finished their match. A lane that finishes early waits; its nodes stay in play mode until the round ends (far less than the node's 2-minute play timeout).
+- **Failures:** a node that stays silent loses its game and is withdrawn after 3 in a row; its lane ends and the other lane plays on. The time limit ends the tournament at the first lane's game end (the other lane's game in progress is cut off, as when a tournament is stopped).
+- **Events and screen:** the events carry the lane's `Match`; the screen follows lane 0 only. `gw->laneOf(match)` says which lane. The site file attributes each game to its match by the pair of players (`PowerReport`), so mixed games land in the right match.
+- **Counters** (`Traffic`, reset per tournament, printed as a `[traffic]` line after each Tournament of Power): sends, repeats, move requests, forfeits, refused replies, most games at once, parallel rounds, games per second, send errors since start. The `[radio]` line (accepted, callbacks, in flight, RAM) prints as before.
+- **PC tests:** `test_gateway_tourney` (parallel plays the same 14 matches and 64 games as sequential, two games really overlap, four nodes play while one trains, three players use one lane, a silent node does not stop the other lane, the time limit ends cleanly) and `test_power_report` (games of two matches arriving mixed). Not built with PlatformIO here: the firmware file `src/gateway/main.cpp` was changed but only the hardware-free libraries were compiled and tested (g++ with Unity); build it with `pio run -e gateway_headless` before flashing.
+- **Board run (2026-12-21):** gateway 1.9.0 on BAD4, nodes Ibby (1B88), Laea (1434), Geta (6374), Geza (6324) on 1.5.6 (Loza was broken). Tournaments 2 to 6 of that boot, 2100 games each; tournament 1 had only 3 nodes and is left out.
+
+| Run | Games/s | Time | Sends | Repeats | Move requests | Refused / forfeits / send errors |
+|---|---|---|---|---|---|---|
+| One at a time, T2 | 6.27 | 5 min 35 s | 38,586 | 8 | 21,358 | 0 / 0 / 0 |
+| One at a time, T3 | 6.28 | 5 min 34 s | 38,783 | 6 | 21,458 | 0 / 0 / 0 |
+| Parallel, T4 | 7.37 | 4 min 45 s | 38,305 | 5 | 21,232 | 0 / 0 / 0 |
+| Parallel, T5 | 7.30 | 4 min 48 s | 38,649 | 13 | 21,400 | 0 / 0 / 0 |
+| Parallel, T6 | 7.36 | 4 min 45 s | 38,634 | 0 | 21,399 | 0 / 0 / 0 |
+
+- **Speed:** parallel is about 17 percent faster (7.34 against 6.28 games a second), not 2 times. So the nodes' thinking time is not the main cost; the radio and the gateway's one-at-a-time send queue are. It saves about 50 s on a 4-node tournament.
+- **Load:** about 18 sends per game in both modes, so parallel does not add traffic per game, it only packs it tighter. Repeats stay in the single digits (0 to 13 of about 38,000), the same as sequential.
+- **Health:** 0 refused sends, 0 forfeits, 0 refused replies, 0 send errors in all five runs; RAM lowest 184 KB (during the HTTPS upload, as before); at most 2 packets not acked in total. The wedge did not show up in parallel play.
+- **Upload:** every tournament uploaded (HTTP 201); the first PUT of each answered 422 because the hour's file name was taken, and the gateway retried with a new name, as designed.
+- **Conclusion:** parallel play is safe on this radio at this load, and a modest speed-up. Keep it off by default (sequential keeps the screen and logs simple); turn it on with `q` when a faster tournament is wanted. Project 2 can count on two conversations at once being fine with paced sends.

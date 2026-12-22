@@ -93,6 +93,29 @@ void test_tallies() {
     TEST_ASSERT_EQUAL(-1, r.champion());   // no places yet
 }
 
+// Gateway parallelMatches: games of two matches arrive mixed; each must land in its own match.
+void test_two_matches_at_once_keep_their_own_points_and_games() {
+    PowerRecorder r;
+    r.begin(13, "1.9.0");
+    addPlayers(r);
+    uint8_t m[] = {4, 0, 1, 7, 8};
+    r.matchStarted(0, 1, 2, 3, 2);   // lane 0
+    r.matchStarted(0, 1, 1, 4, 2);   // lane 1, started right after
+    r.addGame(2, 3, m, 5, 2, false);     // lane 0: slot 2 wins
+    r.addGame(1, 4, m, 5, -1, false);    // lane 1: draw
+    r.addGame(3, 2, m, 5, 3, false);     // lane 0: slot 3 wins
+    r.addGame(4, 1, m, 5, 4, false);     // lane 1: slot 4 wins
+    r.matchEnded(2, 3, -1);
+    r.matchEnded(1, 4, -1);
+    TEST_ASSERT_EQUAL(4, r.gamesPlayed());
+    std::string j;
+    r.build("2026-12-16T18:00:00Z", "2026-12-16T18:10:00Z", j);
+    TEST_ASSERT_TRUE(wellFormed(j));
+    // lane 0's match: 2 points each; lane 1's match: slot 1 one point, slot 4 three points
+    TEST_ASSERT_TRUE(has(j, "\"games\":2,\"pointsA\":2,\"pointsB\":2"));
+    TEST_ASSERT_TRUE(has(j, "\"games\":2,\"pointsA\":1,\"pointsB\":3"));
+}
+
 void test_json_is_well_formed_and_has_the_new_fields() {
     PowerRecorder r = make();
     r.setPlace(0, 1, false); r.setPlace(3, 2, false); r.setPlace(1, 3, false); r.setPlace(2, 4, false); r.setPlace(4, 5, true);
@@ -178,6 +201,7 @@ void test_a_full_five_player_file_stays_small() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_tallies);
+    RUN_TEST(test_two_matches_at_once_keep_their_own_points_and_games);
     RUN_TEST(test_json_is_well_formed_and_has_the_new_fields);
     RUN_TEST(test_only_the_champion_gets_an_interview);
     RUN_TEST(test_a_tournament_cut_short_has_no_places_and_no_winner);

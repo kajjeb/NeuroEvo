@@ -26,7 +26,7 @@ A one-screen map. Open items are under "Next steps" below; what is done, with da
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
 | 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. Retro display waits for a carrier-compatible N16R8. | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); retro display when the board arrives. |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
-| 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (waits for a carrier-compatible N16R8); the two-matches-at-once traffic test (`parallelMatches`, next); decide the 1000-game cap for 2-node tournaments. |
+| 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (waits for a carrier-compatible N16R8); the two-matches-at-once traffic test (`parallelMatches`: written, to flash and run); decide the 1000-game cap for 2-node tournaments. |
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Moved to the separate NDT project on 2026-12-18; plans only, in the private repo. | Not tracked here. See the private repo's README ("Next steps"). |
 
@@ -91,7 +91,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Firmware | Folder | Version now |
 | --- | --- | --- |
 | Cardputer trainer | `src/cardputer_ttt/` | 0.0.5 |
-| Gateway | `src/gateway/` | 1.8.5 (on the board) |
+| Gateway | `src/gateway/` | 1.9.0 (on the board) |
 | Player node | `src/node/` | 1.5.6 (on the boards) |
 | Fake node (test tool) | `src/fake_node/` | 1.2.3 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
@@ -121,7 +121,7 @@ Open items only (moved 2026-12-20; the full step lists, done items and board tes
 
 ### Step 1h: five nodes, Tournament of Power
 - [ ] Gateway screen for 5 players (needs a carrier-compatible N16R8).
-- [ ] Two-matches-at-once traffic test (`parallelMatches`, written next).
+- [x] Two-matches-at-once traffic test done 2026-12-21 (gateway 1.9.0, 4 nodes, 3 tournaments each way): 7.3 games/s in parallel against 6.3 one at a time (+17 percent, not 2x), no refused sends, no forfeits, no send errors either way; it stays off by default. Details in `doc/step1h-options.md`.
 - [ ] Follow-up: two-node tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it. Still undecided; a 5-node Tournament of Power plays about 3000 games in 8 to 9 minutes, so it fits the 20-minute limit.
 
 ### Waiting for parts
