@@ -31,7 +31,7 @@ One row per physical board, read with esptool. **Label** = last 4 hex digits of 
 | 6374 | ESP32-S3 SuperMini | 1: player node (sixth); was ESP-NOW stress test pair with 1434 (test finished, env `node` now) | not yet read with esptool | not yet read | not yet read | `8c:45:98:0d:63:74` | 2026-12-12 (from port name) | `usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:0D:63:74-if00` |
 | C2E8 | ESP32-S3 N16R8 dev board (second one) | ESP-NOW stress test sender only, env `espnow_stress_n16r8` (not a project gateway) | ESP32-S3 (not read yet) | 16 MB (N16R8 spec, not read yet) | 8 MB (N16R8 spec, not read yet) | `f8:5b:1b:8b:c2:e8` | 2026-12-12 (from port name) | `usb-Espressif_USB_JTAG_serial_debug_unit_F8:5B:1B:8B:C2:E8-if00` |
 | 8870 | ESP32-S3 N16R8 dev board (the one with the screen) | 1: gateway with the 2.8 inch ILI9341 screen (env `gateway_uart`). The 8870 is the last four digits of its CH340/CH343 chip's serial number (`5CF7038870`), not a MAC | ESP32-S3 (not read yet) | 16 MB (N16R8 spec, not read yet) | 8 MB (N16R8 spec, not read yet) | not read yet (its by-id name has none) | 2026-12-14 (from port name) | `usb-1a86_USB_Single_Serial_5CF7038870-if00` (the port marked COM/UART) |
-| ADAC | ESP32-S3 N16R8 dev board (new, for the screen) | 1: gateway with the 2.8 inch ILI9341 screen (env `gateway`; screen and touch tested 2026-12-23) | ESP32-S3 rev v0.2 (esptool) | 16 MB (esptool) | 8 MB embedded (esptool) | `dc:0a:69:4d:ad:ac` | 2026-12-23 | `usb-Espressif_USB_JTAG_serial_debug_unit_DC:0A:69:4D:AD:AC-if00` (the port marked USB) |
+| ADAC | ESP32-S3 N16R8 dev board (new, for the screen) | 2: mostly the BobNet avatar screen (step 2e); BAD4 stays the Project 1 gateway. 2.8 inch ILI9341, screen and touch tested 2026-12-23 with env `gateway` | ESP32-S3 rev v0.2 (esptool) | 16 MB (esptool) | 8 MB embedded (esptool) | `dc:0a:69:4d:ad:ac` | 2026-12-23 | `usb-Espressif_USB_JTAG_serial_debug_unit_DC:0A:69:4D:AD:AC-if00` (the port marked USB) |
 
 ### Board nicknames
 
@@ -39,7 +39,7 @@ Each board can have a short nickname close to its label, made by reading the dig
 
 | Label | Nickname | Letters | Note |
 | --- | --- | --- | --- |
-| BAD4 | BAD4 | BADA | the gateway referee; keeps its label |
+| BAD4 | BAD4 | BADA | the Project 1 gateway referee; keeps its label and its job |
 | 1B88 | Ibby | IBB | was "vegeta" (player name, unchanged) |
 | 1024 | Loza | LOZA | was "goku" (player name, unchanged); board broken 2026-12-21 (USB connector torn off) |
 | E170 | Eseven | E-17 | Cardputer |
