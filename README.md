@@ -30,7 +30,7 @@ A one-screen map. Open items are under "Next steps" below; what is done, with da
 | 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Moved to the separate NDT project on 2026-12-18; plans only, in the private repo. | Not tracked here. See the private repo's README ("Next steps"). |
 
-Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Steps 1a and the retro display (1f) wait on hardware.
+Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Step 1a passed on ADAC (2026-12-23), so the retro display (1f) can follow the sound.
 
 ## Getting the code
 ```bash
