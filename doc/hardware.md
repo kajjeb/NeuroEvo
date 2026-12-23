@@ -75,7 +75,9 @@ Each board can have a short nickname close to its label, made by reading the dig
 | Speaker, 2 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
 | Speaker, 3 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 2 W one |
 | M5Stack Glass2 Unit (1.51" transparent OLED) | not assigned yet | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mMLk7yB) | | Official M5Stack unit |
-| Breadboards | prototyping (for example the I2S amp) | 2 | owned | | | [Same kind on AliExpress](https://a.aliexpress.com/_mKoI6iJ). Quantity "a couple" |
+| Breadboards, 400-point | prototyping (for example the I2S amp) | 2 | owned | | | [Same kind on AliExpress](https://a.aliexpress.com/_mKoI6iJ). Quantity "a couple" |
+| Jumper wire kit, 240 pieces (male-female, male-male, female-female; 10 and 20 cm) | prototyping; 1f: I2S amp to the display carrier (5 male-female) | 1 kit | ordered, due 2026-12-27 | [Amazon.ca](https://www.amazon.ca/dp/B0BTT48V7P) | CA$15.99 | |
+| Male pin header strips | soldering headers onto boards and breakouts | a bag | owned | | | |
 | USB hub | powers and connects the boards | 1 | owned | | | [Similar one on AliExpress](https://a.aliexpress.com/_m01Z7A3) |
 | microSD card | 0: M5Launcher apps on the Cardputer | 1 | owned | | | See COMMANDS.md, "Cardputer with M5Launcher" |
 | Raspberry Pi AI HAT+ (or AI HAT+ 2) | 3, 4: NDT, step g | | maybe | | | Goes with the Raspberry Pi 5 |
