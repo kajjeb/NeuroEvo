@@ -14,6 +14,7 @@ E170 B8:1F:3F:6F:E1:70 cardputer_ttt    Cardputer ADV (gateway_cardputer = stand
 6324 8C:45:98:0D:63:24 node             SuperMini player node (fifth SuperMini)
 C2E8 F8:5B:1B:8B:C2:E8 espnow_stress_n16r8 N16R8, ESP-NOW stress-test sender only (gateway-like build; not a project gateway)
 8870 usb-1a86_USB_Single_Serial_5CF7038870-if00 gateway_uart N16R8 gateway with the 2.8 inch screen, on its COM/UART port (env gateway_uart: serial over UART)
+ADAC DC:0A:69:4D:AD:AC gateway          N16R8 for the 2.8 inch screen, native USB port
 "
 
 # board_lookup ID -> sets BOARD_MAC, BOARD_ENV; returns 1 if unknown. Case does not matter.

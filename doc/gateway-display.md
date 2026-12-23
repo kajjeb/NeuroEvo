@@ -4,10 +4,9 @@ Firmware: `src/gateway/` (env `gateway`). Screen logic: `lib/GatewayUi/` (tested
 
 ## What it does
 - 320x240 landscape. Board on the left (3 x 72 px cells), panel on the right: game number, both player names in the colour of their mark (X green, O red), wins, draws, whose turn or the result, the mode, and a footer for the link state.
-- Two touch buttons at the bottom right: **NEW** (new game) and **MODE** (DEMO / TOUCH).
-- DEMO: stand-in players until the nodes exist. "Vegeta" plays the heuristic (win, else block, else random), "Goku" plays at random. One move every 0.7 s, 2.5 s pause after a game.
-- TOUCH: tap a cell to play for the side to move.
-- The players swap X and O every game, like the nodes will. The gateway's `Match` keeps the board and score; in step 2b it becomes the referee for the ESP-NOW nodes.
+- Two touch buttons at the bottom right: **START** (tournament now; needs two players) and **+BOT** (adds a stand-in player that runs inside the gateway, two at most). A magenta dot shows where a tap landed.
+- Tournaments with stand-in players are not uploaded to the results site.
+- The footer shows nodes joined and the ESP-NOW channel.
 - Touch calibration: on the first boot (or when you hold a finger on the screen while it starts) the gateway shows three crosses, top-left, top-right and bottom-left. Tap the centre of each. It works out which touch axis is which and saves the result in flash (NVS namespace `gw_touch`). Taps that cannot be right (the same spot twice, a diagonal slip) are refused and it asks again.
 - Serial (115200, native USB port) prints every tap with raw and screen coordinates, the calibration, and every result.
 
@@ -34,7 +33,7 @@ androidcrypto's guide and calibration sketch for this exact board ([AndroidCrypt
 - Backlight: the guide wires the display's LED pin to 3.3 V (always on) and its TFT_eSPI setup has no backlight pin; the buyer comment says GPIO 9, high = on. The firmware still drives GPIO 9, which does no harm if the backlight is wired to 3.3 V on your board.
 - Pin clash warning from the guide: the board's DHT11 and potentiometer headers use GPIO 2 and GPIO 1, which are also T_DIN and T_CS, and the OLED header uses GPIO 41 and 42 (T_DO, T_CLK). Leave those headers unused (or move them by jumper, as the guide does) or the touch stops working.
 
-## Guesses to check on the board
-1. **Rotation** (`DISPLAY_ROTATION` in `src/gateway/main.cpp`, now 1). If the text is upside down, try 3. Each rotation keeps its own calibration, so changing it asks for the three taps once.
+## Checked on the board (ADAC, 2026-12-23)
+1. **Rotation** 1 is the right way up (`DISPLAY_ROTATION` in `src/gateway/Screen.cpp`). Each rotation keeps its own calibration.
 2. **Touch pressure** threshold 300 (`Xpt2046::read`). Missed taps: lower it. Taps with no finger: raise it. Every tap prints its z value.
 3. **Serial port**: `ARDUINO_USB_CDC_ON_BOOT=1` sends Serial to the port labelled USB (androidcrypto also enables USB CDC on boot). On the COM/UART port use env `gateway_uart` (CDC off), as board 8870 does.

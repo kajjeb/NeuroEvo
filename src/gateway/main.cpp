@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.9.0"
+#define FW_VERSION "1.9.1"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -91,7 +91,7 @@ static void printRadioLine(const char* tag) {
 // The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
 static gwui::PanelExtras extras() {
     static char footer[24];
-    snprintf(footer, sizeof footer, "nodes: %d/%d ch %u", gw->nodeCount(), gw->settings().maxPlayers, (unsigned)GW_CHANNEL);
+    snprintf(footer, sizeof footer, "nodes %d/%d ch%u", gw->nodeCount(), gw->settings().maxPlayers, (unsigned)GW_CHANNEL);
     bool on = gw->phase() != tttgw::Phase::Idle;
     return {on ? "PLAY" : "TRAIN", footer, "fw " FW_VERSION};
 }
@@ -306,6 +306,7 @@ public:
     // Tournament of Power: places, streaks and moods for every player, then the file waits for the upload.
     void queuePowerReport(bool completed) {
         if (powerRec.gamesPlayed() == 0) return;
+        if (radio.standIns() > 0) return;   // test players: keep them off the public site
         if (completed) {   // same rules as queueReport: only a tournament that ran to its end counts
             for (int i = 0; i < tttgw::kMaxPlayers; i++) {
                 const tttgw::Node& n = gw->node(i);
@@ -328,6 +329,7 @@ public:
     // Called at the end of tournamentEnded, before any restart.
     void queueReport(bool completed) {
         if (rec.gamesPlayed() == 0) return;   // nothing to show
+        if (radio.standIns() > 0) return;     // test players: keep them off the public site
         // Step 1f: tournaments won in a row, for the winner's interview. Only a tournament
         // that ran to its end counts; one cut short by a silent node leaves the streaks alone.
         if (completed) {

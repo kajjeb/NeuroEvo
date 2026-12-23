@@ -71,7 +71,7 @@ void BoardView::drawWinLine(Canvas& c, const Match& m) {
 
 void BoardView::drawButtons(Canvas& c) {
     const Rect* bs[2] = {&kNewButton, &kModeButton};
-    const char* labels[2] = {"NEW", "MODE"};
+    const char* labels[2] = {"START", "+BOT"};
     for (int i = 0; i < 2; i++) {
         const Rect& r = *bs[i];
         c.fillRect(r.x, r.y, r.w, r.h, color::kDarkGrey);
