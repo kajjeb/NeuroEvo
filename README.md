@@ -19,7 +19,7 @@ A one-screen map. Open items are under "Next steps" below; what is done, with da
 
 | Part | State | Next thing to do |
 | --- | --- | --- |
-| 0. Engine | Done. 101 native tests pass; Cardputer trainer at 0.0.5. | Nothing planned. |
+| 0. Engine | Done. 101 native tests pass; Cardputer trainer at 0.0.5. | Three ideas to try, none built ("Next steps", step 0). |
 | 1a. Gateway display | Done. Tested on N16R8 ADAC with the 2.8 inch screen on 2026-12-23 (gateway 1.9.1): right way up at rotation 1, touch and both buttons work. | Screen layout for 5 players ([doc/gateway-display.md](doc/gateway-display.md)). |
 | 1b. Gateway ESP-NOW | Done. Gateway 1.8.5 on N16R8 BAD4. Paced sends settled the NO_MEM wedge: a 36 h log review was clean (36 tournaments, 666,278 sends, 0 refused), and the first full 5-node tournament had 0 refused, 0 dropped, 0 send errors. | Nothing planned ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
 | 1c, 1d. Nodes and their ESP-NOW | Done. Five SuperMini nodes on 1.5.6: Ibby (1B88), Loza (1024), Laea (1434), Geta (6374), Geza (6324). Loza (1024) broke on 2026-12-21 (USB connector torn off the board), so four nodes are in use. | Nothing planned; Loza comes back only if the board is repaired. |
@@ -27,7 +27,7 @@ A one-screen map. Open items are under "Next steps" below; what is done, with da
 | 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. The carrier board for the retro display is here (ADAC). | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); then the retro display. |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (on ADAC); the two-matches-at-once traffic test (`parallelMatches`: written, to flash and run); decide the 1000-game cap for 2-node tournaments. |
-| 2a to 2i. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
+| 2a to 2j. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Moved to the separate NDT project on 2026-12-18; plans only, in the private repo. | Not tracked here. See the private repo's README ("Next steps"). |
 
 Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Step 1a passed on ADAC (2026-12-23), so the retro display (1f) can follow the sound.
@@ -85,7 +85,7 @@ NeuroEvo/               repository root
 ## Firmware versions
 Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the top of its `main.cpp`, printed on serial at boot (`[boot] ...`) and shown on its screen.
 - **project**: the number used in this README. 0 = engine (step 0) and the Cardputer trainer, 1 = Tic-Tac-Toe, 2 = Bobiverse, 3 = RT ADR, 4 = UT ADR, 5 = 3D UT viewer (a PC program).
-- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. Bobiverse has steps a to i, so its BobNet radio (step c) will be 2.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
+- **step**: the step letter as a number, a = 1, b = 2 ... h = 8. So the gateway display (step a) is 1.1.n, gateway ESP-NOW (step b) 1.2.n, the nodes (step c) 1.3.n. Bobiverse has steps a to j, so its BobNet radio (step c) will be 2.3.n. The engine has no lettered steps, so the trainer is 0.0.n.
 - **n**: starts at 0 and goes up by one with each merged change to that firmware. When a firmware moves on to a new step, its step number changes and n starts again at 0.
 
 | Firmware | Folder | Version now |
@@ -96,7 +96,7 @@ Each firmware has a version `<project>.<step>.<n>`, set by `FW_VERSION` at the t
 | Fake node (test tool) | `src/fake_node/` | 1.2.3 |
 | ESP-NOW stress test | `src/espnow_stress/` | 1.2.3 |
 
-Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2i-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
+Branch names use the same numbers: `step0-<topic>` for the engine, `step1a-<topic>` to `step1h-<topic>` for Tic-Tac-Toe, `step2a-<topic>` to `step2j-<topic>` for Bobiverse (`step2-<topic>` for plan work across its steps), `step3-<topic>` for RT ADR, `step4-<topic>` for UT ADR, `step5-<topic>` for the 3D UT viewer, and `misc-<topic>` for anything else. Branches made before 2026-12-06 counted from 1 (for example `step1-dual-core` was engine work) and keep their names; so does `step4-ndt-plan` (PR 9), which was RT work under the old numbering.
 
 `CHANGELOG.md` has one line per version: date and what changed. Raise `FW_VERSION` and add the line in the same pull request. `kDataVersion` is separate: it numbers the format of the data saved in flash (NVS) and changes only when that format does.
 
@@ -119,6 +119,15 @@ All commands per board (Cardputer, N16R8 gateway, SuperMini nodes), with port op
 ## Next steps
 Open items only (moved 2026-12-20; the full step lists, done items and board tests are in [doc/status-history.md](doc/status-history.md)).
 
+### Step 0: engine ideas (added 2026-12-24, none built or tested here)
+Each is tried on the PC first and kept only if it measures better.
+- [ ] **Stop a child early** once it can no longer reach the 8 parents, with the hardest opponents first. It should keep the same survivors. A small separate test script, not this engine, played about 7% fewer games when the bar was close.
+- [ ] **Score the parents again every generation, for noisy tasks only** (random starts, random opponents), so one lucky first score does not last for ever. In a toy test on another problem it helped with noise and hurt without it, so exact Tic-Tac-Toe scoring stays as it is.
+- [ ] **A fixed Tic-Tac-Toe exam:** score networks on the 431 board positions where the move matters (count not yet checked against this code), after removing rotations and mirrors. No luck and no opponent. Keep part of the positions aside to tell learning from memorising, and keep the tournament as the final check.
+
+### Later idea (no project number yet)
+- [ ] **Drone formation flight, simulation only at first:** five simulated drones settle into a pentagon, all flown by the same small int8 network (about 8 inputs, 16 hidden, 2 outputs). It must beat a plain proportional controller on starting positions it has never seen, with no collisions. Nothing built.
+
 ### Step 1h: five nodes, Tournament of Power
 - [ ] Gateway screen for 5 players (ADAC fits the carrier).
 - [x] Two-matches-at-once traffic test done 2026-12-21 (gateway 1.9.0, 4 nodes, 3 tournaments each way): 7.3 games/s in parallel against 6.3 one at a time (+17 percent, not 2x), no refused sends, no forfeits, no send errors either way; it stays off by default. Details in `doc/step1h-options.md`.
@@ -137,7 +146,7 @@ Open items only (moved 2026-12-20; the full step lists, done items and board tes
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
 
 ### Projects 2 to 5
-- Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site.
+- Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site. New: step 2j, small local language models as creature brains (untested idea).
 - Projects 3, 4 and 5: moved to the separate NDT project (2026-12-18). Next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
