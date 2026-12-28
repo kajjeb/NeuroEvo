@@ -288,6 +288,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | JSON | *JavaScript Object Notation*: a text format for data with `{ }`, `[ ]` and `"name": value`. Easy for both the ESP32 (ArduinoJson) and web pages to read. |
 | HTTPS / TLS | Web traffic sent encrypted. TLS (*Transport Layer Security*) is the encryption part; the ESP32 needs extra RAM for it while a connection is open. |
 | root certificate | A public file that lets the board check it is really talking to GitHub and not an impostor. The Arduino core ships a bundle of them. |
+| ISRG, Let's Encrypt | Let's Encrypt is a free certificate issuer; ISRG (*Internet Security Research Group*) runs it, so its root certificates are named ISRG Root X1 and X2. |
 | fine-grained token | A GitHub password for programs, limited to chosen repos and permissions, that can expire. Also called a PAT (*personal access token*). |
 | GitHub Pages | GitHub's free hosting of static web pages straight from a repo. |
 | GitHub Action | A script GitHub runs on its own computers when something happens in a repo, for example a new commit. |
