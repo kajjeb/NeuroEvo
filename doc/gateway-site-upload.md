@@ -27,6 +27,8 @@ Token: GitHub, Settings, Developer settings, Fine-grained tokens. Only repositor
 ## What to look for on the first run
 Serial lines starting `[upload]`: `WiFi up on channel N`, `PUT data/...: HTTP 201`, `done; ESP-NOW back on channel 1`. A TLS or HTTP error text follows a failure.
 
+If the upload fails with `TLS error -9984` (certificate verification failed), GitHub has probably moved to a certificate root that `src/gateway/GithubRoots.h` does not hold: add it there. This happened on 2026-12-25, when the Let's Encrypt roots were missing (fixed in gateway 1.9.2).
+
 ## Not in this step
 - Node `fw` and `vary` are written as `null` (the status message does not carry them).
 - `story` is a fixed sentence. `reports` (gateway 1.7.9, step 1f) holds each player's tournament-win streak and the winner's interview; `mood` (gateway 1.7.10, job C) is the player's mood score, -100 to 100, or `null` when the tournament was cut short.
