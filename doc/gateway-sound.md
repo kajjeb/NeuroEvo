@@ -53,6 +53,19 @@ print before wiring. To use other pins, change `pins::kI2sBclk`, `kI2sLrc`, `kI2
 
 Volume: `GW_VOLUME` in `src/gateway/Config.h` (0..256, default 128 = half), plus the GAIN pin.
 
+### On the display carrier
+
+With the N16R8 plugged into the 2.8 inch carrier, use 5 female-to-male jumper wires from the carrier's pins to
+the breadboard holding the amplifier. No soldering on the carrier.
+
+| MAX98357A | Carrier |
+|---|---|
+| BCLK, LRC, DIN | G4, G5, G6 on the black side header (the column closest to the ESP32 board) |
+| VIN | a red (5V) pin of the servo header (S1 to S4) |
+| GND | a black pin of the servo header |
+
+The speakers come with a small plug: cut it off to fit the wires in the amplifier's screw terminal.
+
 ## Serial commands
 
 | Key | What it does |
@@ -150,7 +163,8 @@ not fit this MIT repo.
 ## Checked on the boards
 
 - 2026-12-08, Cardputer (`gateway_cardputer`, through its own speaker): the clip plays at boot, on `a` and when each node joins. Clip now the stadium announcer (gateway 1.6.3).
-- Still to check: the N16R8 with the MAX98357A on GPIO 4/5/6 and the 2 W or 3 W speaker (`GW_SOUND 1`), when the parts arrive. That path (Espressif's I2S driver) has not run on a board yet.
+- 2026-12-27, N16R8 ADAC on the 2.8 inch display carrier (`gateway` 1.9.1): the clip plays on `a` through the
+  MAX98357A (Espressif's I2S driver), wired as in "On the display carrier".
 - Built on the Steam Deck 2026-12-07 (platform espressif32 9.0.0, Arduino-ESP32 4.0.0 on ESP-IDF 5): all 74
   native tests pass; `gateway`, `gateway_headless` and `gateway_cardputer` build with no warnings in this code.
   The I2S code also keeps the older ESP-IDF 4 driver path for Arduino-ESP32 2.x.

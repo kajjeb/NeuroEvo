@@ -24,13 +24,13 @@ A one-screen map. Open items are under "Next steps" below; what is done, with da
 | 1b. Gateway ESP-NOW | Done. Gateway 1.8.5 on N16R8 BAD4. Paced sends settled the NO_MEM wedge: a 36 h log review was clean (36 tournaments, 666,278 sends, 0 refused), and the first full 5-node tournament had 0 refused, 0 dropped, 0 send errors. | Nothing planned ([doc/gateway-espnow.md](doc/gateway-espnow.md), [doc/espnow-stress.md](doc/espnow-stress.md)). |
 | 1c, 1d. Nodes and their ESP-NOW | Done. Five SuperMini nodes on 1.5.6: Ibby (1B88), Loza (1024), Laea (1434), Geta (6374), Geza (6324). Loza (1024) broke on 2026-12-21 (USB connector torn off the board), so four nodes are in use. | Nothing planned; Loza comes back only if the board is repaired. |
 | 1e. Nodes learn between games | Done, marked 2026-12-15 ([doc/step1e-board-test.md](doc/step1e-board-test.md)). | Optional follow-ups under "Done: step 1e". |
-| 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Amp and speakers arrived, not soldered. The carrier board for the retro display is here (ADAC). | Solder the MAX98357A and test on the N16R8 ([doc/gateway-sound.md](doc/gateway-sound.md)); then the retro display. |
+| 1f. Sound, retro display, journal | Journal part done and live: gateway 1.7.12 on BAD4 writes the winner's interview with a mood (sentence pools of 8 openers and 8 closers per mood) and uploads work; the stadium site shows them as newspaper articles. Arrival clip done on the Cardputer. Sound works on the N16R8 ADAC with the MAX98357A on the display carrier (2026-12-27). | The retro display. |
 | 1g. Stadium site | Site live, gateway upload works (first HTTP 201 on 2026-12-14). Interviews appear as newspaper-style boxes from `data/journal.json`, apart from the 3D replay (stadium PRs 10 to 14). | Check hourly uploads over a few days ([doc/gateway-site-upload.md](doc/gateway-site-upload.md)). |
 | 1h. More nodes, pyramid tournament | First full 5-node Tournament of Power ran clean on 2026-12-16 (gateway 1.8.5, nodes 1.5.6): 3000 games in 8 min 28 s, final places Geta, Geza, Loza, Ibby, Laea, 0 refused or dropped, upload HTTP 201, the site shows each node's firmware. The wipe command (all nodes forget everything) was verified on the boards, and board nicknames are live. | Gateway screen for 5 players (on ADAC); the two-matches-at-once traffic test (`parallelMatches`: written, to flash and run); decide the 1000-game cap for 2-node tournaments. |
 | 2a to 2j. Bobiverse | Plan, 23 models and first site on sample data live; no firmware yet. | Step 2a, the PC simulator, in the [Bobiverse repo](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-). |
 | 3, 4, 5. NDT | Moved to the separate NDT project on 2026-12-18; plans only, in the private repo. | Not tracked here. See the private repo's README ("Next steps"). |
 
-Suggested order from here: the two-matches-at-once test (1h), solder the sound parts (1f), then start 2a. Step 1a passed on ADAC (2026-12-23), so the retro display (1f) can follow the sound.
+Suggested order from here: the two-matches-at-once test (1h), then start 2a. Step 1a passed on ADAC (2026-12-23), and sound works there (2026-12-27), so the retro display (1f) can follow.
 
 ## Getting the code
 ```bash
@@ -134,7 +134,7 @@ Each is tried on the PC first and kept only if it measures better.
 - [ ] Follow-up: two-node tournaments hit the 1000-game cap in about 3 minutes, not the 15-minute limit: keep the cap (more training time per hour) or raise it. Still undecided; a 5-node Tournament of Power plays about 3000 games in 8 to 9 minutes, so it fits the 20-minute limit.
 
 ### Waiting for parts
-- [ ] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`).
+- [x] 1f sound on the N16R8: MAX98357A on GPIO 4/5/6 with the 2 W or 3 W speaker (`doc/gateway-sound.md`). Works on ADAC (2026-12-27).
 - [ ] 1f: retro-style gateway display (on ADAC).
 - [ ] Display option for 1a, 1f and 2e: the Waveshare ESP32-S3-Touch-LCD-1.54 (240x240 touch, 16 MB flash, 8 MB PSRAM) is one board with screen, speaker and microphones, so it avoids the carrier-fit problem. Expected week of 2026-12-21; see `doc/hardware.md`. Nothing built yet.
 

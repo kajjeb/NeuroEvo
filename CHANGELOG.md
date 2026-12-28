@@ -168,3 +168,4 @@ Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour 
 - 2026-12-23  `[gateway]` `[docs]` Step 1a display test passed on the new N16R8 ADAC (gateway 1.9.1): footer fits, buttons labelled START and +BOT, stand-in games stay off the site; ADAC added to the boards table and COMMANDS.md (this PR).
 - 2026-12-24  `[docs]` New ideas added as steps: three engine ideas (step 0), drone formation flight as a later idea, and step 2j (creature brains) for Bobiverse (this PR).
 - 2026-12-24  `[docs]` Bobiverse step 2j defined (mood score per probe, journal on BobNet); tiny LLM notes now point to slvDev/esp32-ai, MIT (this PR).
+- 2026-12-27  `[gateway]` `[docs]` Step 1f sound works on the N16R8 ADAC (gateway 1.9.1, MAX98357A on the display carrier); carrier wiring added to doc/gateway-sound.md.

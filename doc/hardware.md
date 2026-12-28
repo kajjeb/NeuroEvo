@@ -71,12 +71,12 @@ Each board can have a short nickname close to its label, made by reading the dig
 | --- | --- | --- | --- | --- | --- | --- |
 | 2.8" ILI9341 TFT with XPT2046 touch | 1: gateway screen; 3, 4: NDT prototype screen | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mtYurcJ) | | Screen and touch on separate SPI buses. Wiring in `doc/gateway-display.md` |
 | Board to mount the display on the ESP32-S3 N16R8 | 1: gateway; 3, 4: NDT prototype | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mr98y0F) | | |
-| MAX98357A I2S amplifier breakout | 1f: gateway arrival sound | | ordered | [AliExpress](https://a.aliexpress.com/_mP9VDx5) | | Wiring in `doc/gateway-sound.md` (BCLK GPIO 4, LRC 5, DIN 6) |
-| Speaker, 2 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
-| Speaker, 3 W | 1f: gateway arrival sound | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 2 W one |
+| MAX98357A I2S amplifier breakout | 1f: gateway arrival sound | 1 | owned | [AliExpress](https://a.aliexpress.com/_mP9VDx5) | | Wiring in `doc/gateway-sound.md` (BCLK GPIO 4, LRC 5, DIN 6) |
+| Speaker, 2 W | 1f: gateway arrival sound | 1 | owned | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Neither speaker wire goes to GND |
+| Speaker, 3 W | 1f: gateway arrival sound | 1 | owned | [AliExpress](https://a.aliexpress.com/_mM6gVP5) | | Same listing as the 2 W one |
 | M5Stack Glass2 Unit (1.51" transparent OLED) | not assigned yet | 1 | ordered | [AliExpress](https://a.aliexpress.com/_mMLk7yB) | | Official M5Stack unit |
 | Breadboards, 400-point | prototyping (for example the I2S amp) | 2 | owned | | | [Same kind on AliExpress](https://a.aliexpress.com/_mKoI6iJ). Quantity "a couple" |
-| Jumper wire kit, 240 pieces (male-female, male-male, female-female; 10 and 20 cm) | prototyping; 1f: I2S amp to the display carrier (5 male-female) | 1 kit | ordered, due 2026-12-27 | [Amazon.ca](https://www.amazon.ca/dp/B0BTT48V7P) | CA$15.99 | |
+| Jumper wire kit, 240 pieces (male-female, male-male, female-female; 10 and 20 cm) | prototyping; 1f: I2S amp to the display carrier (5 male-female) | 1 kit | owned | [Amazon.ca](https://www.amazon.ca/dp/B0BTT48V7P) | CA$15.99 | |
 | Male pin header strips | soldering headers onto boards and breakouts | a bag | owned | | | |
 | USB hub | powers and connects the boards | 1 | owned | | | [Similar one on AliExpress](https://a.aliexpress.com/_m01Z7A3) |
 | microSD card | 0: M5Launcher apps on the Cardputer | 1 | owned | | | See COMMANDS.md, "Cardputer with M5Launcher" |
