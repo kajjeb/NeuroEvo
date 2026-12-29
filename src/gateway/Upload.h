@@ -127,9 +127,6 @@ inline int64_t connectAndSync(const Config& c) {
             return h;
         };
         Serial.printf("[upload] saved name bytes: %s\n", hex(c.ssid).c_str());
-        for (int i = 0; i < n; i++)
-            if (WiFi.SSID(i).startsWith("Elkai") || WiFi.SSID(i).startsWith("ElKai"))
-                Serial.printf("[upload] seen name bytes:  %s (ch %d)\n", hex(WiFi.SSID(i)).c_str(), (int)WiFi.channel(i));
         WiFi.scanDelete();
         return 0;
     }
