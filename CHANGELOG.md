@@ -173,3 +173,4 @@ Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour 
 - 2026-12-27  `[gateway]` `[docs]` Step 1f sound works on the N16R8 ADAC (gateway 1.9.1, MAX98357A on the display carrier); carrier wiring added to doc/gateway-sound.md.
 - 2026-12-27  `[gateway]` Gateway 1.9.2: add the Let's Encrypt roots so the site upload works again (this PR); not flashed yet.
 - 2026-12-28  `[gateway]` Gateway 1.9.3: retro screen with the five-player Tournament of Power layout (this PR).
+- 2026-12-28  `[docs]` Project 2 started: step 2a (PC simulator) is in the Bobiverse repository (PR 18 there); glossary terms added here (this PR).

@@ -380,6 +380,19 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | 4-bit quantisation | Storing each weight in 4 bits instead of 8 (int8) or 32 (float): half the size of int8, with some loss of precision. |
 | embedding | A lookup table that turns each token into a list of numbers the network can work with. "Per-layer embeddings" give each layer its own table, which can stay in flash. |
 
+## Bobiverse simulator (Von-Neumann-probe-Bobiverse- repository, lib/BobSim)
+
+| Name | Meaning |
+|---|---|
+| BobSim | *Bob simulator*: plays one probe among the real nearby stars, on the PC now and on a board later. |
+| TICK | The fleet's clock step. BobNet sends one an hour. |
+| policy | Whatever picks the probe's action from its inputs: a fixed rule now, the 9-6-3 network at step b. |
+| scenario, seed | A seed is a starting number for randomness. The world built from it (a scenario) is the same every time. |
+| hazard, hull | A hazard is a star's chance of damaging a probe; the hull is how much damage the probe can still take. |
+| hop | One direct flight from a star to another. |
+| Dijkstra | A standard method for finding the shortest way through points joined by steps, named after Edsger Dijkstra. |
+| ra, dec, ly | *Right ascension* and *declination*: a star's longitude and latitude on the sky. *ly*: light year. |
+
 ## NDT projects (3, 4 and 5)
 
 NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).

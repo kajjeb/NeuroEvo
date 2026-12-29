@@ -146,7 +146,7 @@ Each is tried on the PC first and kept only if it measures better.
 - [ ] Job B (own thread): cleanup, and measure the speed of training and play on the boards.
 
 ### Projects 2 to 5
-- Project 2, Bobiverse: starts after project 1, with step 2a (the environment simulator), then 2b (the 9-6-3 network). Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site. Step 2j, creature brains: a mood score per probe, then a journal written on BobNet.
+- Project 2, Bobiverse: started 2026-12-28. Step 2a (the environment simulator) is done; next is 2b (the 9-6-3 network), which first needs inputs 8 and 9 chosen. Plan, site assets and next steps are in [its repository](https://github.com/kajjeb/Von-Neumann-probe-Bobiverse-); the "intranet café" look moves to its BobNet site. Step 2j, creature brains: a mood score per probe, then a journal written on BobNet.
 - Projects 3, 4 and 5: moved to the separate NDT project (2026-12-18). Next steps and open questions are in the private repository's README.
 
 ### Open questions (not decided)
