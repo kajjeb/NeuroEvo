@@ -386,6 +386,7 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 |---|---|
 | BobSim | *Bob simulator*: plays one probe among the real nearby stars, on the PC now and on a board later. |
 | TICK | The fleet's clock step. BobNet sends one an hour. |
+| BobBrain | *Bob brain*: a probe's 9-6-3 network and the way it is scored while it evolves. |
 | policy | Whatever picks the probe's action from its inputs: a fixed rule now, the 9-6-3 network at step b. |
 | scenario, seed | A seed is a starting number for randomness. The world built from it (a scenario) is the same every time. |
 | hazard, hull | A hazard is a star's chance of damaging a probe; the hull is how much damage the probe can still take. |

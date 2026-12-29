@@ -175,3 +175,4 @@ Not merged: NeuroEvo #8 (serial training log for long runs; used for the 2-hour 
 - 2026-12-28  `[gateway]` Gateway 1.9.3: retro screen with the five-player Tournament of Power layout (this PR).
 - 2026-12-28  `[docs]` Project 2 started: step 2a (PC simulator) is in the Bobiverse repository (PR 18 there); glossary terms added here (this PR).
 - 2026-12-28  `[docs]` Bobiverse inputs decided: ore and mood are inputs 8 and 9; four personality traits fixed at birth (this PR).
+- 2026-12-28  `[docs]` Bobiverse step 2b, PC part (Bobiverse PR 20): glossary term BobBrain (this PR).
