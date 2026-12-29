@@ -394,6 +394,15 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | Dijkstra | A standard method for finding the shortest way through points joined by steps, named after Edsger Dijkstra. |
 | ra, dec, ly | *Right ascension* and *declination*: a star's longitude and latitude on the sky. *ly*: light year. |
 
+## BobNet radio (Von-Neumann-probe-Bobiverse- repository, lib/BobLink)
+
+| Term | Meaning |
+| --- | --- |
+| BobNet | The Bobiverse gateway: the board (ADAC) that keeps the world's clock and events and talks to the probes. |
+| Tick, Report | The two BobNet messages: the clock step with the world's seed (gateway to probe), and a probe's position and choice (probe to gateway). |
+| world seed | The starting number that builds the same stars, ore and hazards on every board. |
+| slot (BobNet) | A probe's place in BobNet's list; it sets when the probe answers a TICK, so probes do not all send at once. |
+
 ## NDT projects (3, 4 and 5)
 
 NDT (nondestructive testing), ADR (automated defect recognition), RT (X-ray), UT (ultrasound) and the other terms of projects 3 to 5 are explained in the glossary of the private repository kajjeb/ESP32-RT-ADR-ndt-evaluation (`doc/glossary.md`).
