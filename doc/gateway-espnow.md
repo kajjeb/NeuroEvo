@@ -20,7 +20,7 @@ The protocol logic never touches the radio or the clock: the firmware passes in 
 
 | Env | What |
 |---|---|
-| `gateway` | Screen and touch on (step a), plus ESP-NOW. Moves are paced (0.6 s per move, 2.5 s between games) so the board can be followed. |
+| `gateway` | Screen and touch on (step a), plus ESP-NOW. Play runs at link speed; a tap on the board slows it to 0.6 s a move for a minute (gateway 1.9.3). |
 | `gateway_headless` | No screen code at all (`GW_DISPLAY=0`), serial only, no pacing. For a bare N16R8. |
 | `gateway_cardputer` | The headless gateway on the Cardputer (no PSRAM, 8 MB flash), for testing before the N16R8 is ready. |
 | `fake_node` | A stand-in player node for any ESP32-S3. |

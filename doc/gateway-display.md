@@ -3,10 +3,15 @@
 Firmware: `src/gateway/` (env `gateway`). Screen logic: `lib/GatewayUi/` (tested on the PC in `test/test_gateway/`).
 
 ## What it does
-- 320x240 landscape. Board on the left (3 x 72 px cells), panel on the right: game number, both player names in the colour of their mark (X green, O red), wins, draws, whose turn or the result, the mode, and a footer for the link state.
-- Two touch buttons at the bottom right: **START** (tournament now; needs two players) and **+BOT** (adds a stand-in player that runs inside the gateway, two at most). A magenta dot shows where a tap landed.
+Retro arcade look (steps 1f and 1h, gateway 1.9.3), 320x240 landscape, drawn by `lib/GatewayUi/src/RetroView.cpp` from a plain `View` that `lib/TttGateway/src/ScreenModel.h` fills.
+- **Header:** title, what is on ("PRELIM ROUND 3/5", "SEMIFINAL", "STANDBY"), nodes joined, ESP-NOW channel, firmware version.
+- **Top:** the board on the left (3 x 44 px cells, X green, O magenta, winning three in yellow) and the two fighters of the match on the right, with a bar and number for their match points (win 2, draw 1) and the games played.
+- **Bottom:** standings of up to five players, with the one resting; during the playoffs, the bracket.
+- **After a tournament** that ran to its end: the champion screen, until a tap or the next tournament.
+- **Speed:** tournaments run at full speed and the screen is repainted about 7 times a second, so not every move is seen. **Tap the board** to slow play down (0.6 s a move) for one minute, or tap again to stop. The minute limit keeps a slow spell from eating the tournament's 20-minute limit.
+- With `parallelMatches` on, the screen follows the first of the two matches.
+- Two touch buttons at the bottom right: **START** (tournament now; needs two players) and **+BOT** (adds a stand-in player that runs inside the gateway, two at most).
 - Tournaments with stand-in players are not uploaded to the results site.
-- The footer shows nodes joined and the ESP-NOW channel.
 - Touch calibration: on the first boot (or when you hold a finger on the screen while it starts) the gateway shows three crosses, top-left, top-right and bottom-left. Tap the centre of each. It works out which touch axis is which and saves the result in flash (NVS namespace `gw_touch`). Taps that cannot be right (the same spot twice, a diagonal slip) are refused and it asks again.
 - Serial (115200, native USB port) prints every tap with raw and screen coordinates, the calibration, and every result.
 

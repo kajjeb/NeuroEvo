@@ -1,5 +1,5 @@
 #pragma once
-// The gateway screen: the board, score and buttons on the ILI9341, taps from
+// The gateway screen: the retro view (lib/GatewayUi/RetroView) on the ILI9341, taps from
 // the XPT2046. With GW_DISPLAY 0 every call is an empty inline, so main.cpp
 // needs no #if of its own.
 #include <GatewayUi.h>
@@ -11,14 +11,13 @@ namespace screen {
 // Starts the panel and touch; runs touch calibration on the first boot or
 // when the screen is held at power-up.
 void begin();
-void drawAll(const gwui::Match& m, const gwui::PanelExtras& e);
-void drawMove(const gwui::Match& m, int previousLastMove, const gwui::PanelExtras& e);
-// Call every few ms. Returns the button tapped, or kNone.
-gwui::Button pollTap(uint32_t nowMs);
+// Paints what changed since the last call.
+void draw(const gwui::View& v);
+// Call every few ms. True on a tap, with the screen point in x, y.
+bool pollTap(uint32_t nowMs, int& x, int& y);
 #else
 inline void begin() {}
-inline void drawAll(const gwui::Match&, const gwui::PanelExtras&) {}
-inline void drawMove(const gwui::Match&, int, const gwui::PanelExtras&) {}
-inline gwui::Button pollTap(uint32_t) { return gwui::Button::kNone; }
+inline void draw(const gwui::View&) {}
+inline bool pollTap(uint32_t, int&, int&) { return false; }
 #endif
 }  // namespace screen

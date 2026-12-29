@@ -28,6 +28,7 @@ static GatewayLcd lcd;
 static LcdCanvas canvas(lcd);
 static Xpt2046 touch(tpins::kClk, tpins::kCs, tpins::kDin, tpins::kDout);
 static gwui::TapDetector taps;
+static gwui::RetroView view;
 static uint32_t lastPollMs = 0;
 
 static const char* kCalNamespace = "gw_touch";
@@ -136,23 +137,21 @@ void begin() {
     }
 }
 
-void drawAll(const gwui::Match& m, const gwui::PanelExtras& e) { gwui::BoardView::drawAll(canvas, m, e); }
-
-void drawMove(const gwui::Match& m, int previousLastMove, const gwui::PanelExtras& e) {
-    gwui::BoardView::drawMove(canvas, m, previousLastMove, e);
+void draw(const gwui::View& v) {
+    lcd.startWrite();   // one SPI transaction for the whole update
+    view.draw(canvas, v);
+    lcd.endWrite();
 }
 
-gwui::Button pollTap(uint32_t nowMs) {
-    if (nowMs - lastPollMs < kTouchPollMs) return gwui::Button::kNone;
+bool pollTap(uint32_t nowMs, int& x, int& y) {
+    if (nowMs - lastPollMs < kTouchPollMs) return false;
     lastPollMs = nowMs;
     int rawX = 0, rawY = 0, z = 0;
     bool pressed = touch.read(rawX, rawY, z);
-    if (!taps.feed(pressed)) return gwui::Button::kNone;
-    int x, y;
+    if (!taps.feed(pressed)) return false;
     touchCal.map(rawX, rawY, x, y);
     Serial.printf("tap raw %d,%d z %d -> screen %d,%d\n", rawX, rawY, z, x, y);
-    lcd.fillCircle(x, y, 2, TFT_MAGENTA);   // shows where the tap landed, until the next redraw
-    return gwui::BoardView::buttonAt(x, y);
+    return true;
 }
 
 }  // namespace screen
