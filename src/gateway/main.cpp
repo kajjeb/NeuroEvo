@@ -14,7 +14,7 @@
 
 // Firmware version <project>.<step>.<n>, see CHANGELOG.md. Raise n with each
 // merged change to this firmware; n restarts at 0 on a new step.
-#define FW_VERSION "1.9.2"
+#define FW_VERSION "1.9.3"
 
 #include <Arduino.h>
 #include <Gateway.h>
@@ -23,6 +23,7 @@
 #include <Journal.h>
 #include <TicTacToe.h>
 #include <PowerReport.h>
+#include <ScreenModel.h>
 #include <TournamentReport.h>
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
@@ -88,12 +89,67 @@ static void printRadioLine(const char* tag) {
                   (unsigned long)p.refused(), (unsigned long)p.dropped());
 }
 
-// The panel's extra lines: mode, nodes and channel ("ch"), firmware version.
-static gwui::PanelExtras extras() {
-    static char footer[24];
-    snprintf(footer, sizeof footer, "nodes %d/%d ch%u", gw->nodeCount(), gw->settings().maxPlayers, (unsigned)GW_CHANNEL);
-    bool on = gw->phase() != tttgw::Phase::Idle;
-    return {on ? "PLAY" : "TRAIN", footer, "fw " FW_VERSION};
+// ---------------------------------------------------------------------------
+// The screen. Tournaments run at full speed and the screen shows where they are a few times a
+// second. Tapping the board slows the game down for a while so people can follow it.
+
+static constexpr uint32_t kFrameMs = 150;
+static constexpr uint32_t kWatchMs = 60000;   // slow play ends by itself, so it cannot eat the time limit
+static constexpr uint32_t kWatchMoveGapMs = 600, kWatchGameGapMs = 2500;
+static constexpr uint32_t kMoveGapMs = 0, kGameGapMs = 100;
+static uint32_t watchUntilMs = 0;   // 0 = full speed
+static gwui::View champion;         // the result screen, kept until a tap or the next tournament
+static bool showChampion = false;
+
+static void setWatch(bool on) {
+    watchUntilMs = on ? (millis() + kWatchMs) | 1 : 0;
+    gw->settings().moveGapMs = on ? kWatchMoveGapMs : kMoveGapMs;
+    gw->settings().gameGapMs = on ? kWatchGameGapMs : kGameGapMs;
+}
+
+// The header's second line and the text under the progress bar.
+static void fillTexts(gwui::View& v) {
+    snprintf(v.version, sizeof v.version, "fw " FW_VERSION);
+    snprintf(v.status, sizeof v.status, "nodes %d/%d  ch%u", gw->nodeCount(), gw->settings().maxPlayers, (unsigned)GW_CHANNEL);
+    if (watchUntilMs) snprintf(v.speed, sizeof v.speed, "WATCH %lus (tap: max)", (unsigned long)((int32_t)(watchUntilMs - millis()) / 1000));
+    else snprintf(v.speed, sizeof v.speed, "tap board to watch");
+    if (v.screen == gwui::View::kLobby) {
+        int32_t left = (int32_t)(gw->nextTickMs() - millis()) / 60000;
+        snprintf(v.speed, sizeof v.speed, "next in %ld min", (long)(left < 0 ? 0 : left + 1));
+    }
+}
+
+static void updateScreen(uint32_t now) {
+    static uint32_t lastMs = 0;
+    if (watchUntilMs && (int32_t)(now - watchUntilMs) >= 0) setWatch(false);
+    if (now - lastMs < kFrameMs) return;
+    lastMs = now;
+    if (showChampion && gw->phase() == tttgw::Phase::Idle) {
+        screen::draw(champion);
+        return;
+    }
+    static gwui::View v;
+    tttgw::fillView(*gw, v);
+    fillTexts(v);
+    screen::draw(v);
+}
+
+// Keeps the final places on screen after a tournament that ran to its end.
+static void keepResult() {
+    tttgw::fillView(*gw, champion);
+    champion.screen = gwui::View::kChampion;
+    champion.nRows = 0;
+    for (int i = 0; i < tttgw::kMaxPlayers; i++) {
+        const tttgw::Node& n = gw->node(i);
+        if (!n.used || !n.rank) continue;
+        gwui::Row& r = champion.rows[champion.nRows++];
+        tttgw::copyName(r.name, sizeof r.name, n.name);
+        r.rank = n.rank;
+    }
+    snprintf(champion.title, sizeof champion.title, "FINAL RESULT");
+    fillTexts(champion);
+    snprintf(champion.status, sizeof champion.status, "%u games played", (unsigned)gw->gamesPlayed());
+    showChampion = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +163,6 @@ public:
         // "A legendary Champion has entered the arena!" Only for a new node: one
         // that reboots keeps its slot and is not announced again.
         announcer.play(gwsound::Clip::Arrival);
-        screen::drawAll(gw->match(), extras());
     }
     void nodeRefused(const tttlink::Mac& mac) override {
         if (refusedOnce_) return;   // a third node keeps broadcasting: say it once
@@ -151,7 +206,8 @@ public:
     }
     void tournamentStarted(uint16_t id) override {
         startMs_ = millis();
-        if (gw->powerMode()) {   // the screen is still two-player; the site file has its own recorder
+        showChampion = false;
+        if (gw->powerMode()) {   // the site file has its own recorder for this
             powerRec.begin(id, FW_VERSION);
             for (int i = 0; i < tttgw::kMaxPlayers; i++) {
                 const tttgw::Node& n = gw->node(i);
@@ -188,21 +244,18 @@ public:
     void tournamentSkipped(const char* why) override {
         Serial.printf("[tick %lu] no tournament: %s\n", (unsigned long)gw->tick(), why);
     }
-    // With parallelMatches two games are on at once: each lane keeps its own move list (cells_, moves_),
-    // and the screen follows lane 0 only.
+    // With parallelMatches two games are on at once: each lane keeps its own move list (cells_, moves_).
     void gameStarted(const gwui::Match& m) override {
         int l = lane(m);
         nMoves_[l] = 0;
         len_[l] = snprintf(moves_[l], sizeof moves_[l], "%s[game %u] X %s, O %s:", l ? "[lane 2] " : "", m.gameId(),
                            m.name(m.playerOf(1)), m.name(m.playerOf(-1)));
-        if (l == 0) screen::drawAll(m, extras());
     }
     void moved(const gwui::Match& m, int previousLastMove) override {
         int l = lane(m);
         if (nMoves_[l] < 9) cells_[l][nMoves_[l]++] = (uint8_t)m.lastMove();
         if (len_[l] < (int)sizeof moves_[l] - 4)
             len_[l] += snprintf(moves_[l] + len_[l], sizeof moves_[l] - len_[l], " %d", m.lastMove());
-        if (l == 0) screen::drawMove(m, previousLastMove, extras());
     }
     void rejected(int slot, tttlink::AckCode code) override {
         static const char* names[] = {"ok", "illegal move", "stale", "wrong mode"};
@@ -219,7 +272,6 @@ public:
         const char* why = m.forfeited() ? " (forfeit)" : "";
         if (st == ttt::kDraw) Serial.printf("%s -> draw\n", moves_[l]);
         else Serial.printf("%s -> %s wins%s\n", moves_[l], m.name(m.playerOf(st == ttt::kXWins ? 1 : -1)), why);
-        if (l == 0) screen::drawAll(m, extras());
     }
     // Traffic test counters of the tournament that just ended (doc/step1h-options.md, "Later test").
     void printTraffic() {
@@ -233,6 +285,7 @@ public:
                       (unsigned long)(EspNowRadio::sendErrors() - errorsAtStart_));
     }
     void tournamentEnded(uint16_t id, bool completed) override {
+        if (completed) keepResult();
         const tttgw::Node& a = gw->node(0);
         const tttgw::Node& b = gw->node(1);
         if (gw->powerMode()) {
@@ -300,7 +353,6 @@ public:
             delay(200);
             ESP.restart();
         }
-        screen::drawAll(gw->match(), extras());
     }
 
     // Tournament of Power: places, streaks and moods for every player, then the file waits for the upload.
@@ -657,9 +709,8 @@ void setup() {
     radio.setPaced(true);
 
     tttgw::Settings s;
-    // With a screen, slow down so people can follow; headless, play at link speed.
-    s.moveGapMs = GW_DISPLAY ? 600 : 0;
-    s.gameGapMs = GW_DISPLAY ? 2500 : 100;
+    s.moveGapMs = kMoveGapMs;   // link speed; a tap on the board slows it for a while (setWatch)
+    s.gameGapMs = kGameGapMs;
     gw = new tttgw::Gateway(radio, events, s, uint16_t(esp_random()));
 
     // The pio env is based on the 8 MB DevKitC board definition; these show the N16R8 settings took.
@@ -669,7 +720,6 @@ void setup() {
     Serial.printf("[boot] site upload: %s\n", netCfg.ready() ? "wifi and token set" : "not set up (:net)");
     printStatus();
     printHelp();
-    screen::drawAll(gw->match(), extras());
 }
 
 void loop() {
@@ -719,10 +769,13 @@ void loop() {
             default: break;
         }
     }
-    switch (screen::pollTap(now)) {
-        case gwui::Button::kNew: handleCommand('t'); break;    // NEW: tournament now
-        case gwui::Button::kMode: handleCommand('l'); break;   // MODE: add a stand-in player
-        default: break;
+    int x, y;
+    if (screen::pollTap(now, x, y)) {
+        if (showChampion && gw->phase() == tttgw::Phase::Idle) showChampion = false;   // any tap leaves the result
+        else if (gwui::RetroView::buttonAt(x, y) == gwui::Button::kNew) handleCommand('t');    // START: tournament now
+        else if (gwui::RetroView::buttonAt(x, y) == gwui::Button::kMode) handleCommand('l');   // +BOT: add a stand-in player
+        else if (gwui::RetroView::cellAt(x, y) >= 0) setWatch(!watchUntilMs);
     }
+    updateScreen(now);
     delay(1);
 }

@@ -1,5 +1,6 @@
 // Gateway screen tests: refereeing, touch mapping, tap detection, layout and
 // drawing (recorded, not shown). No display, no touch chip.
+#include <stdio.h>
 #include <initializer_list>
 
 #include <GatewayUi.h>
@@ -161,66 +162,83 @@ static void test_tap_fires_once_per_press() {
 
 static void test_cell_and_button_hit_tests() {
     for (int i = 0; i < 9; i++) {
-        Rect r = BoardView::cellRect(i);
-        TEST_ASSERT_EQUAL(i, BoardView::cellAt(r.x + r.w / 2, r.y + r.h / 2));
+        Rect r = RetroView::cellRect(i);
+        TEST_ASSERT_EQUAL(i, RetroView::cellAt(r.x + r.w / 2, r.y + r.h / 2));
     }
-    Rect c0 = BoardView::cellRect(0);
-    TEST_ASSERT_EQUAL(-1, BoardView::cellAt(c0.x + c0.w, c0.y + 10));   // on a grid line
-    TEST_ASSERT_EQUAL(-1, BoardView::cellAt(300, 100));                 // panel
+    TEST_ASSERT_EQUAL(-1, RetroView::cellAt(200, 100));   // the fighters' panel
     const Rect& nb = layout::kNewButton;
     const Rect& mb = layout::kModeButton;
-    TEST_ASSERT_EQUAL((int)Button::kNew, (int)BoardView::buttonAt(nb.x + 5, nb.y + 5));
-    TEST_ASSERT_EQUAL((int)Button::kMode, (int)BoardView::buttonAt(mb.x + 5, mb.y + 5));
-    TEST_ASSERT_EQUAL((int)Button::kNone, (int)BoardView::buttonAt(100, 100));
+    TEST_ASSERT_EQUAL((int)Button::kNew, (int)RetroView::buttonAt(nb.x + 5, nb.y + 5));
+    TEST_ASSERT_EQUAL((int)Button::kMode, (int)RetroView::buttonAt(mb.x + 5, mb.y + 5));
+    TEST_ASSERT_EQUAL((int)Button::kNone, (int)RetroView::buttonAt(100, 100));
 }
 
-static void test_layout_fits_the_screen() {
-    Rect screen = {0, 0, layout::kWidth, layout::kHeight};
-    Rect last = BoardView::cellRect(8);
-    TEST_ASSERT_TRUE(last.x + last.w <= layout::kPanelX);      // board left of the panel
-    TEST_ASSERT_TRUE(layout::kModeButton.x + layout::kModeButton.w <= layout::kWidth);
+// A full view with the longest names and biggest numbers, for the given screen.
+static View crowded(View::Screen screen) {
+    View v{};
+    v.screen = screen;
+    v.nRows = 5;
+    snprintf(v.title, sizeof v.title, "PRELIM ROUND 5/5");
+    snprintf(v.status, sizeof v.status, "nodes 5/5  ch13");
+    snprintf(v.version, sizeof v.version, "fw 10.8.345");
+    snprintf(v.speed, sizeof v.speed, "WATCH 60s (tap: max)");
+    snprintf(v.resting, sizeof v.resting, "WWWWWWWWWWWW");
+    for (int i = 0; i < 9; i++) v.board[i] = i % 2 ? 1 : -1;
+    v.lastMove = 8;
+    v.winLine = 7;
+    for (int s = 0; s < 2; s++) {
+        snprintf(v.fighter[s], sizeof v.fighter[s], "WWWWWWWWWWWW");
+        v.mark[s] = 1;
+        v.score[s] = 1000;
+    }
+    v.game = v.games = 500;
+    for (int i = 0; i < 5; i++) {
+        Row& r = v.rows[i];
+        snprintf(r.name, sizeof r.name, "WWWWWWWWWWWW");
+        r.points = r.wins = r.draws = r.losses = r.generation = 65535;
+        r.rank = uint8_t(i + 1);
+        r.seat = -1;
+    }
+    v.treeSize = 8;
+    v.live = 1;
+    for (int k = 1; k < 16; k++) snprintf(v.tree[k], sizeof v.tree[k], "WWWWWWW");
+    for (int k : {4, 6, 7, 10, 11}) v.seed[k] = 5;
+    return v;
+}
 
-    Match m("Vegeta", "Goku");
-    play(m, {4, 0, 8, 2, 6, 1});               // a full-ish board, O wins the top row
-    RecordingCanvas c;
-    PanelExtras e = {"TOUCH", "nodes: none", "fw 10.12.345"};   // a long version still fits
-    BoardView::drawAll(c, m, e);
-    for (int i = 0; i < c.n; i++) {
-        const auto& b = c.boxes[i];
-        TEST_ASSERT_TRUE_MESSAGE(screen.contains(b.x0, b.y0) && screen.contains(b.x1, b.y1), "drawn off screen");
-        // panel text must not spill into the board
-        if (b.x0 >= layout::kPanelX) TEST_ASSERT_TRUE(b.x1 < layout::kWidth);
-        // panel text stays above the buttons (the version line is the lowest)
-        if (b.x0 >= layout::kPanelX && b.y0 < layout::kNewButton.y) TEST_ASSERT_TRUE(b.y1 < layout::kNewButton.y);
+static void test_every_screen_stays_on_the_screen() {
+    Rect screen = {0, 0, layout::kWidth, layout::kHeight};
+    for (int s = View::kLobby; s <= View::kChampion; s++) {
+        static RecordingCanvas c;
+        c.n = 0;
+        RetroView view;
+        view.draw(c, crowded(View::Screen(s)));
+        TEST_ASSERT_TRUE(c.n > 0 && c.n < 2000);
+        for (int i = 0; i < c.n; i++) {
+            const auto& b = c.boxes[i];
+TEST_ASSERT_TRUE_MESSAGE(screen.contains(b.x0, b.y0) && screen.contains(b.x1, b.y1), "drawn off screen");
+        }
     }
 }
 
-static void test_marks_land_in_their_cells() {
-    Match m("A", "B");
-    play(m, {4, 0});                            // X centre, O corner
-    RecordingCanvas c;
-    BoardView::drawAll(c, m, {"DEMO", ""});
-    TEST_ASSERT_TRUE(c.anyColorIn(color::kGreen, BoardView::cellRect(4)));
-    TEST_ASSERT_TRUE(c.anyColorIn(color::kRed, BoardView::cellRect(0)));
-    TEST_ASSERT_FALSE(c.anyColorIn(color::kRed, BoardView::cellRect(4)));
-    TEST_ASSERT_TRUE(c.anyColorIn(color::kCyan, BoardView::cellRect(0)));   // last move marked
-
-    RecordingCanvas c2;
-    int before = m.lastMove();
-    play(m, {8});
-    BoardView::drawMove(c2, m, before, {"DEMO", ""});
-    TEST_ASSERT_TRUE(c2.anyColorIn(color::kGreen, BoardView::cellRect(8)));
-    TEST_ASSERT_FALSE(c2.anyColorIn(color::kCyan, BoardView::cellRect(0)));  // old marker cleared
-}
-
-static void test_win_line_spans_the_winning_cells() {
-    Match m("A", "B");
-    play(m, {2, 0, 4, 1, 6});                   // X wins the 2-4-6 diagonal
-    RecordingCanvas c;
-    BoardView::drawAll(c, m, {"DEMO", ""});
-    Rect a = BoardView::cellRect(2), b = BoardView::cellRect(6);
-    Rect span = {b.x, a.y, (int16_t)(a.x + a.w - b.x), (int16_t)(b.y + b.h - a.y)};
-    TEST_ASSERT_TRUE(c.anyColorIn(color::kYellow, span));
+static void test_only_what_changed_is_repainted() {
+    static RecordingCanvas c;
+    RetroView view;
+    View v = crowded(View::kPrelim);
+    v.winLine = v.lastMove = -1;
+    for (int i = 0; i < 9; i++) v.board[i] = 0;
+    c.n = 0;
+    view.draw(c, v);
+    c.n = 0;
+    view.draw(c, v);
+    TEST_ASSERT_EQUAL(0, c.n);   // nothing changed, nothing drawn
+    v.board[4] = 1;
+    view.draw(c, v);
+    TEST_ASSERT_TRUE(c.n > 0);
+    Rect cell = RetroView::cellRect(4);
+    for (int i = 0; i < c.n; i++)
+        TEST_ASSERT_TRUE(cell.contains(c.boxes[i].x0, c.boxes[i].y0) && cell.contains(c.boxes[i].x1, c.boxes[i].y1));
+    TEST_ASSERT_TRUE(c.anyColorIn(color::kGreen, cell));
 }
 
 int main() {
@@ -234,8 +252,7 @@ int main() {
     RUN_TEST(test_bad_calibration_taps_are_refused);
     RUN_TEST(test_tap_fires_once_per_press);
     RUN_TEST(test_cell_and_button_hit_tests);
-    RUN_TEST(test_layout_fits_the_screen);
-    RUN_TEST(test_marks_land_in_their_cells);
-    RUN_TEST(test_win_line_spans_the_winning_cells);
+    RUN_TEST(test_every_screen_stays_on_the_screen);
+    RUN_TEST(test_only_what_changed_is_repainted);
     return UNITY_END();
 }

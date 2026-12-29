@@ -159,6 +159,13 @@ public:
     // Which lane a match belongs to (the events hand out the lane's Match), -1 if none.
     int laneOf(const gwui::Match& m) const { return &m == &lane_[0].match ? 0 : &m == &lane_[1].match ? 1 : -1; }
     int lanesInUse() const { return lanes_; }
+    // For the screen: a lane's match and score, where the prelims are, and the playoff bracket.
+    const Lane& lane(int l) const { return lane_[l]; }
+    int prelimRound() const { return roundIdx_ + 1; }   // counts from 1
+    int prelimRounds() const { return roundCount(np_); }
+    int restingSlot() const { return round_.bye < 0 ? -1 : part_[round_.bye]; }   // -1: nobody rests
+    const Bracket& bracket() const { return bracket_; }
+    int slotOfSeed(int seed) const { return part_[seedPart_[seed]]; }   // seed 0 = best, playoffs only
     const Traffic& traffic() const { return traffic_; }
     bool inPlayoffs() const { return stage_ == Stage::Playoff; }
     // True during and after a tournament with three or more players ("Tournament of Power").

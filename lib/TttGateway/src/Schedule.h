@@ -103,6 +103,11 @@ public:
         who_[node_] = int8_t(winner);
         advance();
     }
+    // The tree, for drawing it: place 1 is the champion, the two places under k are 2k and 2k+1,
+    // and places size()..2*size()-1 are the start. at(k) = seed there, -1 = empty, -2 = not decided yet.
+    int size() const { return p_; }
+    int at(int k) const { return who_[k]; }
+    int node() const { return done_ ? 0 : node_; }   // place the match being played feeds, 0 = none
     bool finished() const { return done_; }
     int champion() const { return champion_; }
     // How far a seed got: 0 = still in or champion, otherwise the round it lost in (the bigger, the further).

@@ -1,7 +1,9 @@
 // Step 1h: tournaments with 3 to 5 nodes over a simulated ESP-NOW link: prelim rounds, playoff
 // bracket, points, ranks, nodes that go silent. No radio, no hardware. The two-node behaviour is
 // covered by test_gateway_link.
+#include <string.h>
 #include <Gateway.h>
+#include <ScreenModel.h>
 #include <TicTacToe.h>
 #include <TttLink.h>
 #include <TttNode.h>
@@ -463,6 +465,34 @@ static void test_parallel_time_limit_ends_cleanly() {
     for (int i = 0; i < 5; i++) TEST_ASSERT_TRUE(w.node[i]->mode() == Mode::Train);
 }
 
+// The screen's view follows a whole tournament: standings in the prelims, then the bracket.
+static void test_the_screen_view_follows_a_tournament() {
+    World w(5, small(5, 4, 4));
+    w.run(100);
+    gwui::View v;
+    tttgw::fillView(*w.gw, v);
+    TEST_ASSERT_EQUAL(gwui::View::kLobby, v.screen);
+    TEST_ASSERT_EQUAL(5, v.nRows);
+    TEST_ASSERT_TRUE(w.gw->startTournament(w.now));
+    bool prelim = false, quarter = false, final_ = false;
+    for (int i = 0; i < 200000 && w.rec.ended == 0; i++) {
+        w.step();
+        tttgw::fillView(*w.gw, v);
+        if (v.screen == gwui::View::kPrelim) {
+            prelim = true;
+            TEST_ASSERT_EQUAL(5, v.nRows);
+            TEST_ASSERT_TRUE(v.resting[0]);
+            TEST_ASSERT_EQUAL(4, v.games);
+        }
+        if (v.screen == gwui::View::kPlayoff) {
+            TEST_ASSERT_EQUAL(8, v.treeSize);
+            quarter = quarter || strcmp(v.title, "QUARTERFINAL") == 0;
+            final_ = final_ || strcmp(v.title, "FINAL") == 0;
+        }
+    }
+    TEST_ASSERT_TRUE(prelim && quarter && final_);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_five_nodes_join_and_a_sixth_is_refused);
@@ -483,5 +513,6 @@ int main() {
     RUN_TEST(test_parallel_with_three_players_uses_one_lane);
     RUN_TEST(test_parallel_a_silent_node_does_not_stop_the_other_lane);
     RUN_TEST(test_parallel_time_limit_ends_cleanly);
+    RUN_TEST(test_the_screen_view_follows_a_tournament);
     return UNITY_END();
 }

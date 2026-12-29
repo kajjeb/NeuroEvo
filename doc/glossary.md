@@ -237,7 +237,12 @@ Loop letters used everywhere: `i` = input, `h` = hidden neuron, `o` = output, `p
 | bit-bang | Driving a bus by toggling pins in code instead of using the chip's SPI hardware. |
 | SPI | A 4-wire serial bus used by the LCD and the touch chip. |
 | `TapDetector` | Turns a stream of pressed / not pressed readings into single taps. |
-| `PanelExtras` | Text the firmware adds to the score panel (mode, footer, version). |
+| `View` | Plain data with everything the screen shows; two are compared to repaint only what changed. |
+| `RetroView` | Draws a `View` in the retro arcade style. |
+| `fillView` (`ScreenModel.h`) | Copies the gateway's state into a `View`. |
+| sprite | A small picture made of big square "pixels" (the X, the O, the cup). |
+| standby | The screen between tournaments, listing the players. |
+| seed, bracket, bye | Playoff words: your rank going in; the tree of matches; a round you skip. |
 
 ## Player node (lib/TttNode, src/node)
 

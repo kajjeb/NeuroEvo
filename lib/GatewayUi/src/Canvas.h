@@ -10,14 +10,16 @@ namespace gwui {
 
 namespace color {
 constexpr uint16_t kBlack = 0x0000;
-constexpr uint16_t kWhite = 0xFFFF;
-constexpr uint16_t kGrey = 0x7BEF;
-constexpr uint16_t kDarkGrey = 0x39E7;
-constexpr uint16_t kGreen = 0x07E0;
-constexpr uint16_t kRed = 0xF800;
-constexpr uint16_t kYellow = 0xFFE0;
-constexpr uint16_t kCyan = 0x07FF;
-constexpr uint16_t kOrange = 0xFD20;
+constexpr uint16_t kBack = 0x0845;      // very dark navy, the background
+constexpr uint16_t kWhite = 0xF79E;
+constexpr uint16_t kDim = 0x73D5;       // grey-blue, for small print
+constexpr uint16_t kBlue = 0x2214;
+constexpr uint16_t kGreen = 0x378C;
+constexpr uint16_t kMagenta = 0xFA18;
+constexpr uint16_t kRed = 0xF9C7;
+constexpr uint16_t kYellow = 0xFEC0;
+constexpr uint16_t kOrange = 0xFC60;
+constexpr uint16_t kCyan = 0x075F;
 }  // namespace color
 
 class Canvas {
